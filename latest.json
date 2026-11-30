@@ -1,27 +1,40 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "46238359049.1",
+    "buildId": "46429588930.1",
     "version": "1.3.13",
     "commit": "2538befb0b38c4cf0bed9da1e73a0f4515c682a8",
-    "digest": "sha256:d002e647b276bcb32fe8b813ab33296b9fcae85e01111fde1f9cb5cd58e2db1b",
+    "digest": "sha256:796a7779629266562fd55e855744304a78fcc3409bf4c881a568bf8fa0d54d44",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-11-29T07:31:24Z",
-    "kind": "release",
-    "notes": [
-      "Bump chart.js from 4.6.1 to 4.6.2 (#466)",
-      "Phocos Any-Grid: grid power over RS232; findable over Bluetooth (#465)",
-      "Solar forecast: the figures add up; Sign out link (#464)"
-    ],
+    "builtAt": "2026-11-30T13:33:43Z",
+    "kind": "rebuild",
+    "notes": [],
     "attestation": {
-      "id": "73639965",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/73639965",
+      "id": "74085982",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/74085982",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:d002e647b276bcb32fe8b813ab33296b9fcae85e01111fde1f9cb5cd58e2db1b"
+      "subject": "irunmole/epilykos@sha256:796a7779629266562fd55e855744304a78fcc3409bf4c881a568bf8fa0d54d44"
     }
   },
   "history": [
+    {
+      "buildId": "46429588930.1",
+      "version": "1.3.13",
+      "commit": "2538befb0b38c4cf0bed9da1e73a0f4515c682a8",
+      "digest": "sha256:796a7779629266562fd55e855744304a78fcc3409bf4c881a568bf8fa0d54d44",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-11-30T13:33:43Z",
+      "kind": "rebuild",
+      "notes": [],
+      "attestation": {
+        "id": "74085982",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/74085982",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:796a7779629266562fd55e855744304a78fcc3409bf4c881a568bf8fa0d54d44"
+      }
+    },
     {
       "buildId": "46238359049.1",
       "version": "1.3.13",
@@ -495,16 +508,6 @@
       "notes": [
         "Battery bank energy totals are published in kWh (#307)"
       ]
-    },
-    {
-      "buildId": "42609145789.1",
-      "version": "1.2.1",
-      "commit": "4f4df99da095b0b15544cd7be35604a527bc473f",
-      "digest": "sha256:c007e01544fe4fdc7550a01cc5861ae6c6185a7e8a29f015769bf5cc0f3ede47",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-09T11:27:39Z",
-      "kind": "rebuild",
-      "notes": []
     }
   ]
 }
