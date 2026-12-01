@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "46237748802.1",
-    "version": "1.3.13-dev+326009c",
-    "commit": "326009c8d0b8b8a53eb4784cfdded95592eb259a",
-    "digest": "sha256:c33d5b3d5e653ed17d48f516fd5da81dafc15170d0d4872d4f5a2b41f623da4b",
+    "buildId": "46665608771.1",
+    "version": "1.3.14-dev+07c5534",
+    "commit": "07c55348412bc07b33022901c8abc45ad623d074",
+    "digest": "sha256:f67e4fdced2d65ef0ee263a0ed21070c11cba56b4fcbcf53e98967e388046dcf",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-11-29T07:23:27Z",
+    "builtAt": "2026-12-01T14:17:31Z",
     "kind": "release",
     "notes": [
-      "Bump chart.js from 4.6.1 to 4.6.2 (#466)"
+      "Prepaid meter: midnight, glitches, days left from power (#468)"
     ],
     "attestation": {
-      "id": "73638823",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/73638823",
+      "id": "74662765",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/74662765",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:c33d5b3d5e653ed17d48f516fd5da81dafc15170d0d4872d4f5a2b41f623da4b"
+      "subject": "irunmole/epilykos@sha256:f67e4fdced2d65ef0ee263a0ed21070c11cba56b4fcbcf53e98967e388046dcf"
     }
   },
   "history": [
+    {
+      "buildId": "46665608771.1",
+      "version": "1.3.14-dev+07c5534",
+      "commit": "07c55348412bc07b33022901c8abc45ad623d074",
+      "digest": "sha256:f67e4fdced2d65ef0ee263a0ed21070c11cba56b4fcbcf53e98967e388046dcf",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-01T14:17:31Z",
+      "kind": "release",
+      "notes": [
+        "Prepaid meter: midnight, glitches, days left from power (#468)"
+      ],
+      "attestation": {
+        "id": "74662765",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/74662765",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:f67e4fdced2d65ef0ee263a0ed21070c11cba56b4fcbcf53e98967e388046dcf"
+      }
+    },
     {
       "buildId": "46237748802.1",
       "version": "1.3.13-dev+326009c",
@@ -493,16 +512,6 @@
       "notes": [
         "Log how each evening-summary figure was derived (#434)"
       ]
-    },
-    {
-      "buildId": "45481221399.1",
-      "version": "1.3.10-dev+07bdc38",
-      "commit": "07bdc3811d32f433c1c78f1c8a284fd4d91eacef",
-      "digest": "sha256:e9ae562fb871058be16d81f4a752b980cdd4ff94cd3675878a585359ca294545",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-24T20:29:09Z",
-      "kind": "release",
-      "notes": []
     }
   ]
 }
