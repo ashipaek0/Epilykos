@@ -28,6 +28,7 @@ const CONFIG_KEY = 'prepaid_meter';        // { settings, state }: small, writte
 const LEDGER_KEY = 'prepaid_ledger';       // the entries: written only when one is added or undone
 const MAX_LEDGER = 200;
 const MAX_STEP_S = 600;                    // power mode: a longer gap between polls counts as 10 minutes
+const GLITCH_WINDOW_S = 600;               // counter mode: a counter back at the level it dropped from within 10 minutes had a glitch
 const AVG_DAYS = 7;
 const MAX_UNITS = 100000;
 const FACTOR_RANGE = [0.5, 1.5];
@@ -58,7 +59,10 @@ function cleanState(raw) {
   if (finite(raw.factor)) s.factor = clamp(Number(raw.factor), FACTOR_RANGE[0], FACTOR_RANGE[1]);
   s.usedDay = typeof raw.usedDay === 'string' ? raw.usedDay : '';
   if (raw.cal && typeof raw.cal === 'object') s.cal = { start: finite(raw.cal.start) ? Number(raw.cal.start) : null, recharged: finite(raw.cal.recharged) ? Number(raw.cal.recharged) : 0, measured: finite(raw.cal.measured) ? Number(raw.cal.measured) : 0 };
-  if (raw.last && typeof raw.last === 'object') s.last = { counter: finite(raw.last.counter) ? Number(raw.last.counter) : null, day: typeof raw.last.day === 'string' ? raw.last.day : '', ts: finite(raw.last.ts) ? Number(raw.last.ts) : 0 };
+  if (raw.last && typeof raw.last === 'object') {
+    s.last = { counter: finite(raw.last.counter) ? Number(raw.last.counter) : null, day: typeof raw.last.day === 'string' ? raw.last.day : '', ts: finite(raw.last.ts) ? Number(raw.last.ts) : 0 };
+    for (const k of ['dropFrom', 'droppedAt', 'countedSinceDrop', 'owed']) if (finite(raw.last[k])) s.last[k] = Number(raw.last[k]);
+  }
   s.alerted = ['low', 'out'].includes(raw.alerted) ? raw.alerted : '';
   return s;
 }
@@ -66,17 +70,50 @@ function cleanState(raw) {
 // ── Counting the energy drawn ────────────────────────────────────────────
 
 /**
- * The energy drawn since the previous reading of a daily counter (a total that counts up through the day and starts again
- * at midnight): the difference on the same day; the whole value on a new day or when it went back (the counter was reset).
- * The first reading has nothing before it, so it counts for nothing.
+ * One reading of a daily counter (a total that counts up through the day and starts again at midnight): the energy drawn
+ * since the previous reading, and the counter's state to keep. What the counter rose by counts; when it went back, it was
+ * reset, and all it shows now is new.
+ *
+ * The date is not what decides: many inverters keep showing yesterday's total for a while after midnight before they reset
+ * it, and a source that stopped updating keeps its last value. Counting the whole value on a new day counted yesterday's
+ * total a second time (in "used today" and off the balance).
+ *
+ * A glitch, a counter that reads 0 (or less) for a moment and then comes back, would count the day again on its way back.
+ * So a drop is remembered: the level it fell from, when, and what has been counted since. When the counter comes back to
+ * that level within GLITCH_WINDOW_S, only the energy beyond it counts, and what was counted in between (not real) is owed:
+ * taken off the next rises. The first reading has nothing before it, so it counts for nothing.
+ * @returns {{kwh: number, last: object}}
  */
-function counterDelta(last, counter, day) {
-  if (!finite(counter) || Number(counter) < 0) return 0;
+function stepCounter(last, counter, day, nowS) {
+  if (!finite(counter) || Number(counter) < 0) return { kwh: 0, last };
   const now = Number(counter);
-  if (last.counter === null || !last.day) return 0;
-  if (day !== last.day) return now;
-  return now >= last.counter ? now - last.counter : now;
+  const next = { counter: now, day, ts: finite(nowS) ? nowS : 0 };
+  if (last.counter === null || !last.day) return { kwh: 0, last: next };
+  const watching = finite(last.dropFrom) && finite(last.droppedAt) && finite(nowS) && nowS - last.droppedAt <= GLITCH_WINDOW_S;
+  let kwh;
+  if (now < last.counter) {
+    kwh = now;   // reset: what it shows is new
+    next.dropFrom = watching ? Math.max(last.dropFrom, last.counter) : last.counter;
+    next.droppedAt = finite(nowS) ? nowS : 0;
+    next.countedSinceDrop = kwh + (watching ? (last.countedSinceDrop || 0) : 0);
+  } else if (watching && now >= last.dropFrom) {
+    // Back at the level it fell from: a glitch, and what was counted since the drop was not real. Only what lies beyond
+    // that level is new; what was counted too much is owed, and taken off the next rises.
+    const beyond = now - last.dropFrom - (last.countedSinceDrop || 0);
+    kwh = Math.max(0, beyond);
+    if (beyond < 0) next.owed = -beyond;
+  } else {
+    const rise = now - last.counter;
+    const pay = Math.min(last.owed || 0, rise);
+    kwh = rise - pay;
+    if ((last.owed || 0) - pay > 1e-9) next.owed = last.owed - pay;
+    if (watching) { next.dropFrom = last.dropFrom; next.droppedAt = last.droppedAt; next.countedSinceDrop = (last.countedSinceDrop || 0) + kwh; }
+  }
+  return { kwh, last: next };
 }
+
+/** The energy drawn since the previous reading of a daily counter (stepCounter's kWh). */
+function counterDelta(last, counter, day, nowS) { return stepCounter(last, counter, day, nowS).kwh; }
 
 /** Take `kwh` (as measured) off the balance, with the learned factor, and count it for today. Returns the effective kWh. */
 function applyUsage(state, kwh, day) {
@@ -213,10 +250,17 @@ const latest = name => { try { return db().getDb().prepare('SELECT value, timest
 /** The money symbol set in Settings > Prices and savings. */
 function currencySymbol() { try { return String(require('./solarValue').savingsSettings().currency || ''); } catch (e) { return ''; } }
 
-function averageDaily(now) {
+/**
+ * From the reading the balance is counted from: the daily counter's totals, or with only a power reading, its energy per day
+ * (without this, a meter counted from power never had an average, so it never showed the days left).
+ */
+function averageDaily(now, src = sourceOf(latest)) {
   try {
     const { averagePerDay } = require('./dailyAverages');
-    const r = averagePerDay(db().getDb(), { inputs: [roleMetric('daily_grid_import')], daily: 'total', days: AVG_DAYS }, new Date(now * 1000));
+    const def = src.mode === 'power'
+      ? { inputs: [src.metric], daily: 'energy', days: AVG_DAYS }
+      : { inputs: [roleMetric('daily_grid_import')], daily: 'total', days: AVG_DAYS };
+    const r = averagePerDay(db().getDb(), def, new Date(now * 1000));
     return r && Number.isFinite(r.value) ? r.value : null;
   } catch (e) { return null; }
 }
@@ -258,13 +302,16 @@ function tick(now = Math.floor(Date.now() / 1000)) {
   const src = sourceOf(latest);
   const day = localDateString(new Date(now * 1000));
   let kwh = 0;
-  if (src.mode === 'counter') { kwh = counterDelta(m.state.last, Number(src.row.value), day); m.state.last = { counter: Number(src.row.value), day, ts: now }; }
+  if (src.mode === 'counter') {
+    const step = stepCounter(m.state.last, Number(src.row.value), day, now);
+    kwh = step.kwh; m.state.last = step.last;
+  }
   else if (src.mode === 'power') {
     const dt = m.state.last.ts && m.state.last.counter === null ? clamp(now - m.state.last.ts, 0, MAX_STEP_S) : 0;   // the first reading in this mode has nothing before it
     kwh = Math.max(0, Number(src.row.value)) / 1000 * dt / 3600; m.state.last = { counter: null, day, ts: now };
   }
   if (m.state.started) applyUsage(m.state, kwh, day);
-  const view = summarize(m.state, m.settings, m.ledger, averageDaily(now), now);
+  const view = summarize(m.state, m.settings, m.ledger, averageDaily(now, src), now);
   if (m.state.started) { publish(m, view, now); raiseEvents(m, view, now); }
   if (kwh > 0 || now - lastPersist >= PERSIST_EVERY_S) { saveState(m); lastPersist = now; }
   return { enabled: true, mode: src.mode, kwh };
@@ -276,7 +323,7 @@ function view({ authed = false, now = Math.floor(Date.now() / 1000) } = {}) {
   if (!m.settings.enabled) return { enabled: false, canEdit: authed };
   if (m.settings.privateBalance && !authed) return { enabled: true, hidden: true };
   const src = sourceOf(latest);
-  const out = summarize(m.state, m.settings, m.ledger, averageDaily(now), now);
+  const out = summarize(m.state, m.settings, m.ledger, averageDaily(now, src), now);
   out.canEdit = authed;
   out.currency = currencySymbol();
   out.source = src.mode;
@@ -326,7 +373,7 @@ const undoLast = () => mutate(m => {
 });
 
 module.exports = {
-  cleanSettings, cleanState, emptyState, counterDelta, applyUsage, recharge, correct, undo, levelOf, summarize,
+  cleanSettings, cleanState, emptyState, counterDelta, stepCounter, applyUsage, recharge, correct, undo, levelOf, summarize,
   tick, view, settingsView, saveSettings, addRecharge, addCorrection, undoLast, METRICS, CONFIG_KEY, LEDGER_KEY, MAX_LEDGER,
   resetPrepaidMeter: () => { lastPersist = 0; }
 };
