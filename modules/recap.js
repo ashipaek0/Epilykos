@@ -589,6 +589,38 @@ function availableYears(db = getDb(), now = new Date()) {
   return out;
 }
 
+// ── "Your recap is ready" ─────────────────────────────────────────────────
+// Once a year, from 10:00 on 1 January (or the first poll after it in January), the year just ended is worked out and,
+// when it has figures, the 'recap.ready' event goes to the Notifications rules. Remembered in config recap_notified.
+const READY_HOUR = 10;
+let tickBusy = false, lastTickCheck = 0;
+
+/** Called with every poll; does its work at most every 10 minutes, and sends at most once a year. */
+function tick(now = new Date()) {
+  if (tickBusy || now.getTime() - lastTickCheck < 10 * 60 * 1000) return;
+  lastTickCheck = now.getTime();
+  if (now.getMonth() !== 0 || (now.getDate() === 1 && now.getHours() < READY_HOUR)) return;
+  const year = now.getFullYear() - 1;
+  if (Number(getConfig('recap_notified')) >= year) return;
+  const settings = loadSettings();
+  if (!settings.notify) return;
+  tickBusy = true;
+  getRecap(year, { now, settings })
+    .then(r => {
+      setConfig('recap_notified', String(year));
+      if (!r.recap || !r.recap.energy || !r.recap.energy.available) return;
+      const e = r.recap.energy;
+      const produced = e.producedKwh >= 1000 ? `${(e.producedKwh / 1000).toFixed(1)} MWh` : `${Math.round(e.producedKwh)} kWh`;
+      require('./notifications/events').emitEvent('recap.ready', {
+        title: `Your ${year} recap is ready`, subject: String(year),
+        message: `Your system produced ${produced} in ${year}. Open Epilykos to see the year in a few stories.`,
+        data: { year },
+      });
+    })
+    .catch(err => { try { require('./logger').warn(`[recap] could not prepare the ${year} recap: ${err.message}`); } catch (_) { /* no logger */ } })
+    .finally(() => { tickBusy = false; });
+}
+
 // ── Kept figures ──────────────────────────────────────────────────────────
 // A finished year's recap is worked out once and kept. It is worked out again when anything it depends on changes: the
 // settings, the role mapping, the battery capacity or install date, or the year's history itself (an import, a restore
@@ -635,6 +667,7 @@ function forVisitor(recap, seesAll) {
 }
 
 module.exports = {
+  tick, resetTickForTests: () => { lastTickCheck = 0; tickBusy = false; },
   getRecap, forVisitor, inputsHash, pvgisExpectation, pvgisInputs, comparison,
   setFetchForTests: fn => { fetchJson = fn || defaultFetchJson; pvgisFailed.clear(); },
   DEFAULTS, cleanSettings, loadSettings, saveSettings,

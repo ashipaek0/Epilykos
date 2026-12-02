@@ -50,6 +50,7 @@
       <li><a href="#forecast" class="st-nav-link" data-section="forecast"><span data-icon="sun" data-size="18"></span><span class="st-nav-label">Forecast and weather</span><span class="st-nav-meta"></span></a></li>
       <li><a href="#savings" class="st-nav-link" data-section="savings"><span data-icon="coin" data-size="18"></span><span class="st-nav-label">Prices and savings</span><span class="st-nav-meta"></span></a></li>
       <li><a href="#prepaid" class="st-nav-link" data-section="prepaid"><span data-icon="gauge" data-size="18"></span><span class="st-nav-label">Prepaid meter</span><span class="st-nav-meta"></span></a></li>
+      <li><a href="#recap" class="st-nav-link" data-section="recap"><span data-icon="sun" data-size="18"></span><span class="st-nav-label">Annual recap</span><span class="st-nav-meta"></span></a></li>
       <li><a href="#appearance" class="st-nav-link" data-section="appearance"><span data-icon="monitor" data-size="18"></span><span class="st-nav-label">Appearance</span><span class="st-nav-meta"></span></a></li>
       <li><a href="#uploads" class="st-nav-link" data-section="uploads"><span data-icon="upload" data-size="18"></span><span class="st-nav-label">Uploads</span><span class="st-nav-meta"></span></a></li>
       <li><a href="#notifications" class="st-nav-link" data-section="notifications"><span data-icon="bell" data-size="18"></span><span class="st-nav-label">Notifications</span><span class="st-nav-meta"></span></a></li>
@@ -360,6 +361,16 @@
             <div class="st-card-head"><h2>Prepaid meter</h2></div>
             <p class="st-help">Tracks the balance on a prepaid grid meter (1 unit = 1 kWh).</p>
             <div id="pm-root"><p class="st-help">Loading…</p></div>
+          </div>
+        </section>
+
+        <!-- ════════════ ANNUAL RECAP ════════════ -->
+        <section class="st-section" id="section-recap" data-section="recap" aria-labelledby="h-recap" hidden>
+          <div class="st-section-head">
+            <div><h1 id="h-recap">Annual recap</h1><p class="st-lede">Your year in a few stories, ready on 1 January.</p></div>
+          </div>
+          <div class="st-card" id="recap-card" data-own-save>
+            <div id="rc-root"><p class="st-help">Loading…</p></div>
           </div>
         </section>
 
@@ -1135,6 +1146,7 @@
 <script src="js/combined-metrics.js?v=9"></script>
 <script src="js/battery-estimator.js?v=3"></script>
 <script src="js/prepaid-settings.js?v=2"></script>
+<script src="js/recap-settings.js?v=1"></script>
 <script src="js/cloud-backup.js?v=1"></script>
 <script src="js/pv-arrays.js?v=1"></script>
 <script src="js/notifications-settings.js?v=5"></script>

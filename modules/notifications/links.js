@@ -19,6 +19,7 @@ const PATHS = {
   'update.available': '/settings#updates',
   'prepaid.low': '/settings#prepaid', 'prepaid.out': '/settings#prepaid',
   'system.started': '/settings#logs',
+  'recap.ready': '/',
 };
 
 /** The page for an event type; the dashboard when there is nothing more specific. */
