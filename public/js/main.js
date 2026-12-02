@@ -26,6 +26,11 @@ async function loadConfigWithRetry() {
         // Fetch fresh API data on connect
         const { updateAllComponents } = await import('./updater.js');
         updateAllComponents();
+      },
+      // Back from the background: the state over HTTP at once, while the live connection comes back.
+      onResume: async () => {
+        const { updateAllComponents } = await import('./updater.js');
+        updateAllComponents();
       }
     });
 

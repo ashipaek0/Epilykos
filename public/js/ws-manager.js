@@ -16,6 +16,11 @@ const RECONNECT_DELAYS = [1000, 2000, 5000, 10000, 30000]; // exponential-ish
 const FAST_RECONNECT_ATTEMPTS = 30; // about 13 minutes at the delays above
 const SLOW_RECONNECT_MS = 60000;    // after that: once a minute, for as long as the page is open
 const LIVE_MS = 35000;              // a connection that delivered something this recently is alive
+// Coming back to the page (a phone that slept, an app brought to the front): the network is often still waking up, so the
+// first attempt can fail. Those attempts are retried quickly before the outage pace above applies; before, a failed first
+// attempt waited 1 s, 2 s, 5 s, 10 s: about 20 seconds of an old page.
+const RESUME_DELAYS = [300, 700, 1500, 2500, 4000];
+const CONNECT_TIMEOUT_MS = 5000;    // an attempt that has not opened by then is given up and tried again
 
 let ws = null;
 let reconnectAttempt = 0;
@@ -26,6 +31,9 @@ let onConnect = null;     // callback: () => void
 let db = null;
 let currentState = null; // live state must work even when IndexedDB is unavailable
 let lastMessageAt = 0;    // when the server last sent anything on the live connection
+let onResumeRefresh = null; // callback: () => void, fetches the state over HTTP while the connection comes back
+let resumeAttempts = -1;  // ≥ 0 while reconnecting after a resume: how many quick attempts have been made
+let connectTimer = null;
 
 // ── IndexedDB setup ──────────────────────────────────────────────────
 async function openDB() {
@@ -70,9 +78,10 @@ async function loadCachedState() {
 }
 
 // ── Connect ──────────────────────────────────────────────────────────
-export function connectWebSocket({ onMessage, onOpen }) {
+export function connectWebSocket({ onMessage, onOpen, onResume }) {
   onStateUpdate = onMessage;
   onConnect = onOpen;
+  onResumeRefresh = onResume || null;
   reconnectAttempt = 0;
   doConnect();
 }
@@ -93,9 +102,21 @@ function doConnect() {
   ws = new WebSocket(wsUrl);
   const socket = ws;
   currentState = null; // a reconnect starts with a fresh full snapshot
+  // A connection over a route that is gone can hang far longer than this before the browser gives up on it.
+  if (connectTimer) clearTimeout(connectTimer);
+  connectTimer = setTimeout(() => {
+    connectTimer = null;
+    if (socket !== ws || socket.readyState === 1) return;
+    console.debug('[WSManager] Connection attempt timed out');
+    socket.onclose = null;
+    try { socket.close(); } catch (_) { /* already closing */ }
+    scheduleReconnect();
+  }, CONNECT_TIMEOUT_MS);
 
   ws.onopen = () => {
     console.debug('[WSManager] Connected');
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+    resumeAttempts = -1;
     reconnectAttempt = 0;
     connectionFailureLogged = false;
     if (reconnectTimer) clearTimeout(reconnectTimer);
@@ -136,11 +157,21 @@ function doConnect() {
 
   ws.onclose = () => {
     console.debug('[WSManager] Disconnected');
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
     scheduleReconnect();
   };
 }
 
 function scheduleReconnect() {
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  // Just back from the background: a few quick tries first.
+  if (resumeAttempts >= 0 && resumeAttempts < RESUME_DELAYS.length) {
+    const delay = RESUME_DELAYS[resumeAttempts++];
+    console.debug(`[WSManager] Reconnecting in ${delay}ms (after resume)`);
+    reconnectTimer = setTimeout(() => { reconnectTimer = null; doConnect(); }, delay);
+    return;
+  }
+  resumeAttempts = -1;
   // Never give up: a dashboard left on a wall must find the box again after a
   // long outage without someone reloading it. Past the first attempts it only
   // tries once a minute.
@@ -151,9 +182,26 @@ function scheduleReconnect() {
   const delay = baseDelay + jitter;
   console.debug(`[WSManager] Reconnecting in ${delay}ms (attempt ${reconnectAttempt + 1})`);
   reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
     reconnectAttempt++;
     doConnect();
   }, delay);
+}
+
+/**
+ * The page is back in front, or the network is back: unless the connection is plainly alive, fetch the state over HTTP at
+ * once (so the page is current within a second or two, whatever the connection does) and reconnect, quickly.
+ */
+function resume(reason) {
+  // A phone that slept can leave a connection that looks open but is dead, so one that has been quiet is replaced. One
+  // that is plainly alive is kept: replacing it on every tab switch redrew the whole dashboard for nothing.
+  if (liveWithin(LIVE_MS)) return;
+  console.debug(`[WSManager] ${reason} — refreshing and reconnecting`);
+  if (onResumeRefresh) { try { onResumeRefresh(); } catch (e) { /* the connection still comes back */ } }
+  reconnectAttempt = 0;
+  resumeAttempts = 0;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  doConnect();
 }
 
 /** True when the live connection is open and delivered something in the last `ms`. */
@@ -243,28 +291,21 @@ export function setupBackgroundSync() {
     }
   });
 
-  // Handle visibility change — reconnect WS when app comes to foreground
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      // A phone that slept can leave a connection that looks open but is dead,
-      // so one that has been quiet is replaced. One that is plainly alive is kept:
-      // replacing it on every tab switch redrew the whole dashboard for nothing.
-      if (liveWithin(LIVE_MS)) return;
-      console.debug('[WSManager] App resumed — reconnecting WS');
-      reconnectAttempt = 0;
-      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-      doConnect();
-    }
-  });
+  // Back in front: the app brought back, the page restored from the back/forward cache, or the network back.
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') resume('App resumed'); });
+  if (typeof window.addEventListener === 'function') {
+    window.addEventListener('pageshow', e => { if (e && e.persisted) resume('Page restored'); });
+    window.addEventListener('online', () => resume('Network back'));
+  }
 
-  // Register periodic background sync if supported
-  if (self.registration && 'periodicSync' in self.registration) {
-    self.registration.periodicSync.register('refresh-metrics', {
-      minInterval: 1 * 60 * 1000 // 1 minute
-    }).then(() => {
-      console.debug('[WSManager] Periodic background sync registered');
-    }).catch(err => {
-      console.warn('[WSManager] Periodic sync not available:', err.message);
-    });
+  // Periodic background sync, where the browser offers it (an installed app in Chrome; the browser decides how often,
+  // usually a few times a day at most). It is the service worker's registration: the page has none of its own.
+  const sw = typeof navigator !== 'undefined' && navigator.serviceWorker;
+  if (sw && sw.ready) {
+    sw.ready.then(reg => {
+      if (!reg || !('periodicSync' in reg)) return;
+      return reg.periodicSync.register('refresh-metrics', { minInterval: 15 * 60 * 1000 })
+        .then(() => console.debug('[WSManager] Periodic background sync registered'));
+    }).catch(err => console.debug('[WSManager] Periodic sync not available:', err && err.message));
   }
 }
