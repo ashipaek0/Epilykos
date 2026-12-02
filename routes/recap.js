@@ -24,19 +24,19 @@ router.get('/years', (req, res, next) => {
   } catch (e) { next(e); }
 });
 
-router.get('/:year', (req, res, next) => {
+router.get('/:year', async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
     if (!mayRead(req)) return res.status(401).json({ error: 'Sign in to see the recap' });
-    const r = recap.getRecap(yearOf(req));
+    const r = await recap.getRecap(yearOf(req));
     if (r.error) return res.status(r.status).json({ error: r.error });
     res.json(authed(req) ? r.recap : recap.forVisitor(r.recap, publicMetrics.seesAll(req)));
   } catch (e) { next(e); }
 });
 
-router.post('/:year/recompute', isAuthenticated, (req, res, next) => {
+router.post('/:year/recompute', isAuthenticated, async (req, res, next) => {
   try {
-    const r = recap.getRecap(yearOf(req), { fresh: true });
+    const r = await recap.getRecap(yearOf(req), { fresh: true });
     if (r.error) return res.status(r.status).json({ error: r.error });
     res.json(r.recap);
   } catch (e) { next(e); }

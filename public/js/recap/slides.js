@@ -88,10 +88,25 @@ const RENDER = {
     const p = r.peakSolarDay, c = r.comparison;
     const top = card('solar-power', 'Best solar day', 'Your best solar day of the year', `<div class="recap-sub">${dayText(p.day, true)}</div>${bigEnergy(p.kwh)}`);
     let compare;
-    if (c && c.available && c.pctOfExpected) {
-      compare = card('flash', 'How it compares', c.pctOfExpected >= 100 ? 'Your system beat what PVGIS expects for your roof. Solid.' : 'How your year compares with what PVGIS expects for your roof.',
-        `${big(String(c.pctOfExpected), '%', 'of the expected yield')}${c.specificYield ? `<div class="recap-sub">${num(c.specificYield)} kWh per kWp</div>` : ''}`,
-        c.expectedKwh ? `<small>Expected</small><strong>${energyText(c.expectedKwh)} for ${esc(c.kwp)} kWp</strong>` : '');
+    if (c && c.available && c.kind === 'pvgis') {
+      const actual = r.solar && r.solar.monthly ? r.solar.monthly : [];
+      const max = Math.max(1, ...actual.filter(v => v !== null), ...c.monthlyExpected.filter(v => v !== null));
+      const bw = 300 / 12;
+      const bars = c.monthlyExpected.map((e, m) => {
+        const a = actual[m];
+        const he = e ? Math.round(80 * e / max) : 0, ha = a ? Math.round(80 * a / max) : 0;
+        return `<rect class="is-expected" x="${(m * bw + 3).toFixed(1)}" y="${90 - he}" width="${(bw / 2 - 3).toFixed(1)}" height="${he}"/>`
+          + `<rect class="${a >= (e || 0) ? 'is-you' : ''}" style="--i:${m}" x="${(m * bw + bw / 2).toFixed(1)}" y="${90 - ha}" width="${(bw / 2 - 3).toFixed(1)}" height="${ha}"/>`;
+      }).join('');
+      compare = card('flash', 'How it compares', c.pctOfExpected >= 100 ? 'Your system beat what PVGIS expects for your roof. Solid.' : 'Your year against what PVGIS expects for your roof.',
+        `${big(String(c.pctOfExpected), '%', `of the expected yield · ${num(c.specificYield)} kWh per kWp`)}
+         <svg class="recap-hist recap-vs" viewBox="0 0 300 90" role="img" aria-label="Your solar and the expected solar by month">${bars}</svg>
+         ${axis()}<div class="recap-legend"><span class="is-expected">Expected</span><span class="is-solar">Yours</span></div>`,
+        `<small>Expected${c.wholeYear ? '' : ' over the days recorded'}</small><strong>${energyText(c.expectedKwh)} from ${esc(c.kwp)} kWp (PVGIS)</strong>`);
+    } else if (c && c.available && c.kind === 'lastYear') {
+      const up = c.pctOfLastYear >= 100;
+      compare = card('flash', 'How it compares', up ? 'Your system beat last year. Solid.' : 'Your year against the year before.',
+        `${big(`${up ? '+' : ''}${c.pctOfLastYear - 100}`, '%', `on ${r.year - 1}`)}<div class="recap-sub">${energyText(r.solar.totalKwh)} against ${energyText(c.lastYearKwh)}</div>`);
     } else {
       const h = histogram(p.dailyKwh, p.kwh);
       const max = Math.max(1, ...h.counts);

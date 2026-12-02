@@ -40,12 +40,14 @@ const DEFAULTS = Object.freeze({
   evEnergyMetric: null,     // or its energy counter (kWh)
   evEnergyKind: 'daily',    // 'daily': starts again each day; 'lifetime': counts up for ever
   evSessionMinW: 1000,      // the charger is charging above this
+  pvgis: true,              // compare the year with what PVGIS expects for the roof (asks PVGIS once per set-up)
+  pvKwp: null,              // the panels' peak power, kWp (unset: the solar forecast's arrays)
   public: false,         // visitors may see the recap
   notify: true,          // a notification when a year's recap is ready
 });
 const RANGES = {
   co2GPerKwh: [0, 2000], kgCo2PerTree: [1, 1000], evKwhPerKm: [0.01, 2], homeKwhPerDay: [0.1, 1000], phoneChargeWh: [1, 1000],
-  xmasTreeW: [1, 10000], batteryUsableKwh: [0.1, 100000], lifetimeBaselineKwh: [0, 1e9], evSessionMinW: [10, 1e6],
+  xmasTreeW: [1, 10000], batteryUsableKwh: [0.1, 100000], pvKwp: [0.1, 100000], lifetimeBaselineKwh: [0, 1e9], evSessionMinW: [10, 1e6],
 };
 const METRIC_KEYS = ['lifetimeMetric', 'evPowerMetric', 'evEnergyMetric'];
 const CHOICES = { evPowerUnit: ['W', 'kW'], evEnergyKind: ['daily', 'lifetime'] };
@@ -57,7 +59,7 @@ function cleanSettings(raw = {}) {
     const v = Number(raw[k]);
     if (raw[k] !== null && raw[k] !== '' && Number.isFinite(v) && v >= lo && v <= hi) out[k] = v;
   }
-  for (const k of ['public', 'notify']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
+  for (const k of ['public', 'notify', 'pvgis']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
   for (const k of METRIC_KEYS) if (typeof raw[k] === 'string' && raw[k].trim() && raw[k].length <= 200) out[k] = raw[k].trim();
   for (const [k, list] of Object.entries(CHOICES)) if (list.includes(raw[k])) out[k] = raw[k];
   if (typeof raw.installDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.installDate) && !Number.isNaN(new Date(raw.installDate).getTime())) out.installDate = raw.installDate;
@@ -456,7 +458,7 @@ function perspective(kwh, settings = cleanSettings({})) {
 }
 
 /** The recap of a local calendar year. */
-function computeRecap(year, { db = getDb(), now = new Date(), settings = loadSettings(), roles } = {}) {
+function computeRecap(year, { db = getDb(), now = new Date(), settings = loadSettings(), roles, expectation = null } = {}) {
   const roleSet = roles || mappedRoles();
   const { days, mapped } = readYear(db, year, roleSet);
   const soc = roleSet.has('battery_soc') ? monthlySoc(db, year) : null;
@@ -471,7 +473,111 @@ function computeRecap(year, { db = getDb(), now = new Date(), settings = loadSet
     ? lifetimeSection({ year, daily: counter.daily, baselineKwh: counter.baselineKwh, installDate, avgDayKwh })
     : lifetimeSection({ year, daily: recordedSolar(db, year, roleSet), baselineKwh: settings.lifetimeBaselineKwh, installDate, avgDayKwh });
   out.lifetime.installDateConfirmed = Boolean(settings.installDate);
+  out.comparison = comparison({ days, solar: out.solar, expectation, previous: () => readYear(db, year - 1, roleSet).days });
   return out;
+}
+
+// ── How the year compares ─────────────────────────────────────────────────
+// A self-hosted Epilykos has no fleet of other systems to rank against, so the year is set against what PVGIS (the
+// European Commission's solar model) expects for the same panels at the same place, over the days that were recorded;
+// without that, against the year before.
+const PVGIS_URL = 'https://re.jrc.ec.europa.eu/api/v5_3/PVcalc';
+let fetchJson = defaultFetchJson;
+const PVGIS_RETRY_MS = 6 * 3600 * 1000;   // after a failed question, PVGIS is left alone this long (the recap opens at once)
+const pvgisFailed = new Map();            // inputs key -> when asking last failed
+
+function defaultFetchJson(url) {
+  return new Promise((resolve, reject) => {
+    const req = require('https').get(url, { timeout: 20000, headers: { Accept: 'application/json' } }, res => {
+      if (res.statusCode !== 200) { res.resume(); reject(new Error(`HTTP ${res.statusCode}`)); return; }
+      let body = ''; res.setEncoding('utf8');
+      res.on('data', c => { body += c; if (body.length > 2e6) req.destroy(new Error('Too large')); });
+      res.on('end', () => { try { resolve(JSON.parse(body)); } catch (_) { reject(new Error('Invalid JSON')); } });
+    });
+    req.on('timeout', () => req.destroy(new Error('Timeout')));
+    req.on('error', reject);
+  });
+}
+
+/** The panels and their place, as PVGIS is asked about them, or null when something needed is not set. */
+function pvgisInputs(settings) {
+  const lat = Number(getConfig('solar_latitude')), lon = Number(getConfig('solar_longitude'));
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || (lat === 0 && lon === 0)) return null;
+  let arrays = [];
+  try { arrays = require('./solar').getArrays(); } catch (_) { arrays = []; }
+  if (settings.pvKwp) {
+    const first = arrays[0] || { tilt: 30, azimuth: lat >= 0 ? 180 : 0 };
+    arrays = [{ kwp: settings.pvKwp, tilt: first.tilt, azimuth: first.azimuth }];
+  }
+  arrays = arrays.filter(a => a.kwp > 0);
+  if (!arrays.length) return null;
+  const lossFactor = parseFloat(getConfig('solar_loss_factor')) || 0.9;
+  const loss = Math.max(0, Math.min(50, Math.round((1 - lossFactor) * 100)));
+  return { lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4, loss, arrays: arrays.map(a => ({ kwp: a.kwp, tilt: a.tilt, azimuth: a.azimuth })) };
+}
+
+/** PVGIS's aspect: 0 = south, -90 = east, 90 = west (from a compass bearing, 180 = south). */
+const aspectOf = compass => { let a = Number(compass) - 180; while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
+
+/**
+ * What PVGIS expects each month for these panels: { kwp, monthly: [12 kWh] }, asked once and kept (config
+ * recap_pvgis) until the panels or the place change. null when it is off, not set up, or PVGIS cannot be reached.
+ */
+async function pvgisExpectation(settings = loadSettings()) {
+  if (!settings.pvgis) return null;
+  const inputs = pvgisInputs(settings);
+  if (!inputs) return null;
+  const key = JSON.stringify(inputs);
+  try { const kept = JSON.parse(getConfig('recap_pvgis') || 'null'); if (kept && kept.key === key && Array.isArray(kept.monthly)) return { kwp: kept.kwp, monthly: kept.monthly }; } catch (_) { /* asked again */ }
+  if (Date.now() - (pvgisFailed.get(key) || 0) < PVGIS_RETRY_MS) return null;
+  try {
+    const monthly = Array(12).fill(0);
+    for (const a of inputs.arrays) {
+      const q = new URLSearchParams({ lat: inputs.lat, lon: inputs.lon, peakpower: a.kwp, loss: inputs.loss, angle: a.tilt, aspect: aspectOf(a.azimuth), outputformat: 'json' });
+      const raw = await fetchJson(`${PVGIS_URL}?${q}`);
+      const rows = raw && raw.outputs && raw.outputs.monthly && raw.outputs.monthly.fixed;
+      if (!Array.isArray(rows) || rows.length !== 12) throw new Error('Unexpected PVGIS answer');
+      for (const r of rows) { const m = Number(r.month) - 1, e = Number(r.E_m); if (m >= 0 && m < 12 && Number.isFinite(e)) monthly[m] += e; }
+    }
+    const kwp = Math.round(inputs.arrays.reduce((t, a) => t + a.kwp, 0) * 100) / 100;
+    const out = { kwp, monthly: monthly.map(v => Math.round(v * 10) / 10) };
+    setConfig('recap_pvgis', JSON.stringify({ key, ...out, at: Math.floor(Date.now() / 1000) }));
+    return out;
+  } catch (e) {
+    pvgisFailed.set(key, Date.now());
+    try { require('./logger').warn(`[recap] PVGIS could not be asked: ${e.message}`); } catch (_) { /* no logger in tests */ }
+    return null;
+  }
+}
+
+/**
+ * The year against PVGIS's expectation over the recorded days (a month with half its days recorded expects half its
+ * energy), or else against the year before when both are near enough whole.
+ */
+function comparison({ days, solar, expectation, previous }) {
+  if (!solar || !solar.available) return { available: false };
+  if (expectation && expectation.kwp > 0) {
+    const seen = Array(12).fill(0), length = Array(12).fill(0);
+    for (const d of days) { const m = Number(d.day.slice(5, 7)) - 1; length[m]++; if (d.solar !== null) seen[m]++; }
+    const expectedKwh = expectation.monthly.reduce((t, e, m) => t + (length[m] ? e * seen[m] / length[m] : 0), 0);
+    if (expectedKwh > 0) {
+      return {
+        available: true, kind: 'pvgis', kwp: expectation.kwp,
+        expectedKwh: r1(expectedKwh), pctOfExpected: Math.round(solar.totalKwh / expectedKwh * 100),
+        specificYield: Math.round(solar.totalKwh / expectation.kwp),
+        monthlyExpected: expectation.monthly.map((e, m) => (seen[m] ? r1(e * seen[m] / length[m]) : null)),
+        wholeYear: seen.every((n, m) => n === length[m]),
+      };
+    }
+  }
+  const thisYear = days.filter(d => d.solar !== null).length;
+  if (thisYear < 300) return { available: false };
+  const before = previous();
+  const lastDays = before.filter(d => d.solar !== null && d.parts > 0);
+  if (lastDays.length < 300) return { available: false };
+  const lastKwh = sumOf(lastDays, 'solar');
+  if (!(lastKwh > 0)) return { available: false };
+  return { available: true, kind: 'lastYear', lastYearKwh: r1(lastKwh), pctOfLastYear: Math.round(solar.totalKwh / lastKwh * 100) };
 }
 
 /** The finished years with history, newest first (a year's recap is shown once the year is over). */
@@ -487,14 +593,14 @@ function availableYears(db = getDb(), now = new Date()) {
 // A finished year's recap is worked out once and kept. It is worked out again when anything it depends on changes: the
 // settings, the role mapping, the battery capacity or install date, or the year's history itself (an import, a restore
 // or a purge), which the fingerprint of the year's rows catches.
-function inputsHash(db, year, settings) {
+function inputsHash(db, year, settings, expectation = null) {
   const [from, to] = yearBounds(year);
   const h5 = db.prepare(`SELECT COUNT(*) AS n, TOTAL(daily_solar_last) AS s, TOTAL(daily_consumption_last) AS c, TOTAL(solar_avg) AS p
     FROM history_5m WHERE bucket_start >= ? AND bucket_start < ?`).get(from, to);
   const raw = db.prepare('SELECT COUNT(*) AS n, TOTAL(daily_solar) AS s, TOTAL(solar) AS p FROM history WHERE timestamp >= ? AND timestamp < ?').get(from, to);
   const ev = [settings.evPowerMetric, settings.evEnergyMetric, settings.lifetimeMetric].filter(Boolean).map(m =>
     db.prepare('SELECT COUNT(*) AS n, TOTAL(value_avg) AS v FROM metrics_5m WHERE metric = ? AND bucket_start < ?').get(m, to));
-  const parts = [settings, getConfig('role_metrics') || '', getConfig('battery_capacity_kwh') || '', getConfig('solar_install_date') || '', h5, raw, ev, RECAP_VERSION];
+  const parts = [settings, getConfig('role_metrics') || '', getConfig('battery_capacity_kwh') || '', getConfig('solar_install_date') || '', h5, raw, ev, expectation, RECAP_VERSION];
   return require('crypto').createHash('sha1').update(JSON.stringify(parts)).digest('hex');
 }
 const RECAP_VERSION = 1;   // bumped when the figures are worked out differently, so kept recaps are redone
@@ -503,16 +609,17 @@ const RECAP_VERSION = 1;   // bumped when the figures are worked out differently
  * The recap of a finished year: { recap } kept or worked out now, or { error, status } for a year still running or with
  * no history.
  */
-function getRecap(year, { db = getDb(), now = new Date(), settings = loadSettings(), roles, fresh = false } = {}) {
+async function getRecap(year, { db = getDb(), now = new Date(), settings = loadSettings(), roles, fresh = false } = {}) {
   if (!Number.isInteger(year)) return { status: 400, error: 'Not a year' };
   if (year >= now.getFullYear()) return { status: 404, error: `The ${year} recap is ready on 1 January ${year + 1}` };
   if (!availableYears(db, now).includes(year)) return { status: 404, error: `No history for ${year}` };
-  const hash = inputsHash(db, year, settings);
+  const expectation = await pvgisExpectation(settings);
+  const hash = inputsHash(db, year, settings, expectation);
   if (!fresh) {
     const kept = db.prepare('SELECT inputs_hash, json FROM recap_cache WHERE year = ?').get(year);
     if (kept && kept.inputs_hash === hash) { try { return { recap: JSON.parse(kept.json) }; } catch (_) { /* worked out again */ } }
   }
-  const recap = computeRecap(year, { db, now, settings, roles });
+  const recap = computeRecap(year, { db, now, settings, roles, expectation });
   db.prepare('INSERT OR REPLACE INTO recap_cache (year, computed_at, inputs_hash, json) VALUES (?, ?, ?, ?)')
     .run(year, Math.floor(now.getTime() / 1000), hash, JSON.stringify(recap));
   return { recap };
@@ -528,7 +635,8 @@ function forVisitor(recap, seesAll) {
 }
 
 module.exports = {
-  getRecap, forVisitor, inputsHash,
+  getRecap, forVisitor, inputsHash, pvgisExpectation, pvgisInputs, comparison,
+  setFetchForTests: fn => { fetchJson = fn || defaultFetchJson; pvgisFailed.clear(); },
   DEFAULTS, cleanSettings, loadSettings, saveSettings,
   yearBounds, yearDays, dayParts, dailyCoverage, readYear, energyFromPower,
   summarise, perspective, computeRecap, availableYears, MONTHS,
