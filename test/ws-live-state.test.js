@@ -12,7 +12,8 @@ function fixture(storage) {
     window: { location: { protocol: 'http:', host: 'localhost' }, dispatchEvent(e) { partial.push(JSON.parse(JSON.stringify(e.detail.state))); } },
     CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
     WebSocket: class { constructor() { sockets.push(this); } close() {} },
-    setTimeout, clearTimeout, navigator: {}, document: {}, self: {},
+    // Unref'd: these connections never open, and an attempt's 5 s limit must not keep the test running.
+    setTimeout: (fn, ms) => { const t = setTimeout(fn, ms); t.unref(); return t; }, clearTimeout, navigator: {}, document: {}, self: {},
   };
   vm.runInNewContext(script, context);
   const connect = () => context.connectWebSocket({ onMessage: s => full.push(JSON.parse(JSON.stringify(s))) });

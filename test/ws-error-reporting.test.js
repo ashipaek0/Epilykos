@@ -36,9 +36,11 @@ assert.strictEqual(errors.length, 1, 'errors in one outage are logged once');
 assert.strictEqual(errors[0].length, 1, 'log is one concise string, not an event');
 assert.strictEqual(errors[0][0], '[WSManager] Connection failed; retrying');
 first.onclose();
-assert.strictEqual(timers.length, 1, 'close still schedules reconnect');
-assert.strictEqual(timers[0].delay >= 1000 && timers[0].delay < 1300, true);
-timers[0].fn();
+// Each attempt also has a 5 s limit of its own (CONNECT_TIMEOUT_MS); the reconnect is the other timer.
+const retries = timers.filter(t => t.delay !== 5000);
+assert.strictEqual(retries.length, 1, 'close still schedules reconnect');
+assert.strictEqual(retries[0].delay >= 1000 && retries[0].delay < 1300, true);
+retries[0].fn();
 const second = sockets[1];
 second.onopen();
 assert.strictEqual(openCount, 1, 'onOpen callback runs when the WebSocket opens');
