@@ -197,7 +197,9 @@ check('a poll cycle writes enabled definitions, chained in the same cycle, and s
 
 check('a poll cycle keeps the day\u2019s peak, writes it to the history, and a restart does not lose it', () => {
   const db = database.getDb();
-  const now = Math.floor(Date.now() / 1000);
+  // Midday today: run near midnight, a minute later is the next day, and the peak starts again (as it should).
+  const d = new Date();
+  const now = Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12).getTime() / 1000);
   const put = (m, v, t) => db.prepare('INSERT OR REPLACE INTO latest_metrics (metric, value, timestamp) VALUES (?, ?, ?)').run(m, v, t);
   database.setConfig('combined_metrics_state', '{}');
   database.setConfig('combined_metrics', JSON.stringify([
