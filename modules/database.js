@@ -186,6 +186,12 @@ function initializeDatabase({ filePath = DB_PATH } = {}) {
   `);
 
   db.exec(`
+    CREATE TABLE IF NOT EXISTS recap_cache (
+      year        INTEGER PRIMARY KEY,
+      computed_at INTEGER NOT NULL,
+      inputs_hash TEXT    NOT NULL,
+      json        TEXT    NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS history_5m (
       bucket_start INTEGER PRIMARY KEY,
       consumption_avg REAL, consumption_min REAL, consumption_max REAL, consumption_count INTEGER NOT NULL CHECK (consumption_count >= 0),
