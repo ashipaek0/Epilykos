@@ -281,6 +281,8 @@ mountPrivatePages(app);
 // Ahead of express.static, which would otherwise answer / with the plain file.
 const { sendPage } = require('./modules/pagePreload');
 app.get(['/', '/index.html'], (req, res) => sendPage(res, path.join(__dirname, 'public', 'index.html'), '/'));
+// A year's recap: the dashboard with the recap open over it.
+app.get(/^\/recap\/(\d{4})\/?$/, (req, res) => res.redirect(302, `/?recap=${req.params[0]}`));
 // Each module page's scripts as one file (modules/pageBundles.js); signed-in
 // pages' bundles are under /private/bundles/ (routes/privatePages.js).
 const pageBundles = require('./modules/pageBundles');

@@ -37,6 +37,9 @@ async function loadConfigWithRetry() {
     // 3. Setup background sync (SW periodic + visibility change)
     setupBackgroundSync();
 
+    // The annual recap: its link, its January banner and /?recap=YYYY (loaded only now, and only its entry points).
+    import('./recap/entry.js').then(m => m.initRecapEntry()).catch(e => console.warn('[recap] entry failed:', e));
+
     // 4. Fallback poll every 30s, for when the live connection is down or has
     // gone quiet. While it is delivering, asking again only makes the box
     // build the same page twice.
