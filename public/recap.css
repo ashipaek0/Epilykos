@@ -119,6 +119,9 @@ dialog.recap::backdrop { background: rgba(0, 0, 0, 0.7); }
 .recap-hist { width: 100%; height: auto; margin-top: 10px; }
 .recap-hist rect { fill: var(--r-solar); opacity: 0.8; transform-box: fill-box; transform-origin: bottom; animation: recap-grow 0.5s ease both; animation-delay: calc(var(--i) * 25ms + 0.2s); }
 .recap-hist rect.is-you { fill: var(--r-solar-best); opacity: 1; }
+.recap-vs rect { fill: var(--r-solar); opacity: 0.9; }
+.recap-vs rect.is-expected { fill: rgba(255, 255, 255, 0.28); animation: none; }
+.recap-legend .is-expected::before { background: rgba(255, 255, 255, 0.28); }
 
 /* Facts */
 .recap-facts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

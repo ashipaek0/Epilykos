@@ -68,8 +68,11 @@ export function overviewTiles(r) {
     const e = energy(r.energy.producedKwh);
     tiles.push({ id: 'produced', icon: 'solar-power', label: 'Produced', value: e.value, unit: e.unit, sub: `vs. ${energyText(r.energy.consumedKwh)} used` });
   }
-  if (r.comparison && r.comparison.available && r.comparison.pctOfExpected) {
+  if (r.comparison && r.comparison.available && r.comparison.kind === 'pvgis') {
     tiles.push({ id: 'compare', icon: 'flash', label: 'Against expected', value: `${r.comparison.pctOfExpected}`, unit: '%', sub: 'of what PVGIS expects' });
+  } else if (r.comparison && r.comparison.available && r.comparison.kind === 'lastYear') {
+    const d = r.comparison.pctOfLastYear - 100;
+    tiles.push({ id: 'compare', icon: 'flash', label: 'Against last year', value: `${d >= 0 ? '+' : ''}${d}`, unit: '%', sub: `solar on ${r.year - 1}` });
   } else if (r.peakSolarDay && r.peakSolarDay.available) {
     const e = energy(r.peakSolarDay.kwh);
     tiles.push({ id: 'best', icon: 'flash', label: 'Best solar day', value: e.value, unit: e.unit, sub: dayText(r.peakSolarDay.day) });
