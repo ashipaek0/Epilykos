@@ -52,7 +52,7 @@ database.setConfig('battery_capacity_kwh', '10');
   });
   try {
     // Signed out, not shared: nothing.
-    for (const [m, p] of [['GET', '/api/recap/years'], ['GET', `/api/recap/${YEAR}`], ['GET', '/api/recap/settings'], ['POST', '/api/recap/settings'], ['POST', `/api/recap/${YEAR}/recompute`]]) {
+    for (const [m, p] of [['GET', '/api/recap/years'], ['GET', `/api/recap/${YEAR}`], ['GET', '/api/recap/settings'], ['POST', '/api/recap/settings'], ['POST', `/api/recap/${YEAR}/recompute`], ['GET', '/api/recap/setup']]) {
       assert.strictEqual((await call(m, p, m === 'POST' ? {} : undefined)).status, 401, `${m} ${p} signed out`);
     }
     await call('GET', '/signin');
@@ -85,6 +85,11 @@ database.setConfig('battery_capacity_kwh', '10');
     r = await call('POST', `/api/recap/${YEAR}/recompute`);
     assert.strictEqual(r.body.energy.producedKwh, 300, 'recompute on request');
     console.log('ok - a finished year is kept, and worked out again when its history or the settings change');
+    r = await call('GET', '/api/recap/setup');
+    assert.strictEqual(r.status, 200);
+    assert.ok(Array.isArray(r.body.metrics) && r.body.years.includes(YEAR));
+    assert.strictEqual(r.body.fallbacks.batteryKwh, 10, 'the Prices and savings capacity, shown as the fallback');
+    assert.strictEqual(r.body.pvgisReady, false, 'no location set');
 
     // Shared with visitors.
     await call('POST', '/api/recap/settings', { public: true });

@@ -14,6 +14,21 @@ const mayRead = req => authed(req) || recap.loadSettings().public === true;
 const yearOf = req => (/^\d{4}$/.test(req.params.year) ? Number(req.params.year) : NaN);
 
 router.get('/settings', isAuthenticated, (req, res, next) => { try { res.json(recap.loadSettings()); } catch (e) { next(e); } });
+// The settings page: the settings, the metric names to pick from, and what they fall back to when left empty.
+router.get('/setup', isAuthenticated, (req, res, next) => {
+  try {
+    const db = require('../modules/database');
+    const metrics = db.getDb().prepare('SELECT metric FROM latest_metrics ORDER BY metric').all().map(r => r.metric);
+    let kwp = null;
+    try { kwp = Math.round(require('../modules/solar').getArrays().reduce((t, a) => t + a.kwp, 0) * 100) / 100 || null; } catch (_) { kwp = null; }
+    const pv = recap.pvgisInputs({ ...recap.loadSettings(), pvgis: true });
+    res.json({
+      settings: recap.loadSettings(), metrics, years: recap.availableYears(),
+      fallbacks: { batteryKwh: Number(db.getConfig('battery_capacity_kwh')) || null, installDate: db.getConfig('solar_install_date') || null, kwp },
+      pvgisReady: Boolean(pv),
+    });
+  } catch (e) { next(e); }
+});
 router.post('/settings', isAuthenticated, (req, res, next) => { try { res.json(recap.saveSettings(req.body || {})); } catch (e) { next(e); } });
 
 router.get('/years', (req, res, next) => {
