@@ -14,7 +14,8 @@
  */
 
 const { getDb, getConfig, setConfig } = require('./database');
-const { readDailySnapshots, readHistorySeries } = require('./timeseriesReader');
+const { readDailySnapshots, readHistorySeries, readMetricSeries } = require('./timeseriesReader');
+const { dailyFigures, firstReading } = require('./dailyAverages');
 const { localDateString } = require('./localTime');
 
 const DAY_PART_SECONDS = 900;
@@ -29,12 +30,25 @@ const DEFAULTS = Object.freeze({
   evKwhPerKm: 0.18,      // an electric car's use per km
   homeKwhPerDay: 8,      // a typical home's day
   phoneChargeWh: 15,     // one phone charge
+  xmasTreeW: 25,         // a string of Christmas-tree lights
+  batteryUsableKwh: null,   // the battery's usable capacity (unset: the Prices and savings battery capacity)
+  installDate: null,        // 'YYYY-MM-DD' the system was installed (unset: the solar forecast's install date)
+  lifetimeBaselineKwh: 0,   // solar produced before Epilykos began recording
+  lifetimeMetric: null,     // or: the inverter's own lifetime solar counter (kWh)
+  evPowerMetric: null,      // the EV charger's power
+  evPowerUnit: 'W',
+  evEnergyMetric: null,     // or its energy counter (kWh)
+  evEnergyKind: 'daily',    // 'daily': starts again each day; 'lifetime': counts up for ever
+  evSessionMinW: 1000,      // the charger is charging above this
   public: false,         // visitors may see the recap
   notify: true,          // a notification when a year's recap is ready
 });
 const RANGES = {
   co2GPerKwh: [0, 2000], kgCo2PerTree: [1, 1000], evKwhPerKm: [0.01, 2], homeKwhPerDay: [0.1, 1000], phoneChargeWh: [1, 1000],
+  xmasTreeW: [1, 10000], batteryUsableKwh: [0.1, 100000], lifetimeBaselineKwh: [0, 1e9], evSessionMinW: [10, 1e6],
 };
+const METRIC_KEYS = ['lifetimeMetric', 'evPowerMetric', 'evEnergyMetric'];
+const CHOICES = { evPowerUnit: ['W', 'kW'], evEnergyKind: ['daily', 'lifetime'] };
 
 function cleanSettings(raw = {}) {
   const out = { ...DEFAULTS };
@@ -44,6 +58,9 @@ function cleanSettings(raw = {}) {
     if (raw[k] !== null && raw[k] !== '' && Number.isFinite(v) && v >= lo && v <= hi) out[k] = v;
   }
   for (const k of ['public', 'notify']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
+  for (const k of METRIC_KEYS) if (typeof raw[k] === 'string' && raw[k].trim() && raw[k].length <= 200) out[k] = raw[k].trim();
+  for (const [k, list] of Object.entries(CHOICES)) if (list.includes(raw[k])) out[k] = raw[k];
+  if (typeof raw.installDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.installDate) && !Number.isNaN(new Date(raw.installDate).getTime())) out.installDate = raw.installDate;
   return out;
 }
 
@@ -112,7 +129,7 @@ function energyFromPower(db, field, from, to) {
   return out;
 }
 
-const FLOWS = ['solar', 'consumption', 'grid_import', 'grid_export', 'generator'];
+const FLOWS = ['solar', 'consumption', 'grid_import', 'grid_export', 'generator', 'battery_charge', 'battery_discharge'];
 
 /**
  * The year's days: { day, parts, solar, consumption, grid_import, grid_export, generator } in kWh (null where the role is
@@ -177,7 +194,7 @@ const monthRef = (m, totals) => (m === null ? null : { month: m + 1, name: MONTH
 /**
  * Every figure of the recap from the year's days. Pure: `days` from readYear, `mapped` the flows that have a role.
  */
-function summarise({ year, days, mapped, settings = cleanSettings({}), now = new Date() }) {
+function summarise({ year, days, mapped, settings = cleanSettings({}), now = new Date(), soc = null, capacityKwh = null, ev = null, lifetime = null }) {
   const [, end] = yearBounds(year);
   const withData = days.filter(d => d.parts > 0);
   const has = f => Boolean(mapped[f]) && days.some(d => d[f] !== null);
@@ -261,7 +278,172 @@ function summarise({ year, days, mapped, settings = cleanSettings({}), now = new
     };
   }
 
-  return { year, generatedAt: Math.floor(now.getTime() / 1000), period, energy, consumption, highs, solar, peakSolarDay, impact };
+  const battery = batterySection(days, has, soc, capacityKwh);
+  return {
+    year, generatedAt: Math.floor(now.getTime() / 1000), period, energy, consumption, highs, solar, peakSolarDay, impact, battery,
+    ev: ev || { available: false, reason: 'not set up' },
+    lifetime: lifetime || { available: false },
+  };
+}
+
+/**
+ * The battery's year: the energy in and out, the cycles (energy discharged ÷ usable capacity), the month with the most,
+ * and the average charge level of each month. Without a capacity there are no cycles, but the charge levels still show.
+ */
+function batterySection(days, has, soc, capacityKwh) {
+  const hasFlow = has('battery_discharge');
+  const hasSoc = Array.isArray(soc) && soc.some(v => v !== null);
+  if (!hasFlow && !hasSoc) return { available: false };
+  const out = { available: true, capacityKwh: capacityKwh || null };
+  if (hasFlow) {
+    out.dischargedKwh = r1(sumOf(days, 'battery_discharge'));
+    out.chargedKwh = has('battery_charge') ? r1(sumOf(days, 'battery_charge')) : null;
+    if (capacityKwh > 0 && out.dischargedKwh > 0) {
+      const mo = monthly(days, 'battery_discharge');
+      out.cycles = Math.round(out.dischargedKwh / capacityKwh);
+      const weeks = days.filter(d => d.battery_discharge !== null).length / 7;
+      out.cyclesPerWeek = weeks > 0 ? r1(out.dischargedKwh / capacityKwh / weeks) : null;
+      out.monthlyCycles = mo.totals.map(v => (v === null ? null : r1(v / capacityKwh)));
+      const m = pick(rankable(mo), mo.totals, (a, b) => a > b);
+      out.mostCyclesMonth = m === null ? null : { month: m + 1, name: MONTHS[m], cycles: Math.round(mo.totals[m] / capacityKwh) };
+    } else {
+      out.cycles = null; out.reason = capacityKwh > 0 ? undefined : 'no capacity';
+    }
+  }
+  if (hasSoc) {
+    out.monthlySocAvg = soc;
+    const m = soc.reduce((best, v, i) => (v !== null && (best === null || v > soc[best]) ? i : best), null);
+    out.fullestMonth = { month: m + 1, name: MONTHS[m], socPct: soc[m] };
+  }
+  return out;
+}
+
+/** Each month's average battery charge level (%), weighted by readings; 0 is the poller's "no reading", not a level. */
+function monthlySoc(db, year) {
+  const [from, to] = yearBounds(year);
+  const acc = Array.from({ length: 12 }, () => ({ sum: 0, n: 0 }));
+  for (const row of readHistorySeries(db, { from, to, fields: ['battery_soc'] })) {
+    const v = row.battery_soc, w = Number(row.battery_soc_count) || 0;
+    if (!(v > 0) || !(w > 0)) continue;
+    const m = new Date(row.timestamp * 1000).getMonth();
+    acc[m].sum += v * w; acc[m].n += w;
+  }
+  return acc.map(a => (a.n ? Math.round(a.sum / a.n) : null));
+}
+
+// ── EV charging ───────────────────────────────────────────────────────────
+const EARTH_KM = 40075;
+const SESSION_GAP_S = 30 * 60;     // a pause shorter than this is the same session
+const SESSION_MIN_KWH = 0.1;
+
+/** Charging sessions from the charger's power: runs above the threshold, a pause of under 30 minutes kept within one. */
+function evSessions(series, minW, toW = 1) {
+  const sessions = [];
+  let cur = null;
+  for (let i = 0; i < series.length; i++) {
+    const w = Number(series[i].value) * toW, t = series[i].timestamp;
+    if (!(w >= minW)) continue;
+    const next = i + 1 < series.length ? series[i + 1].timestamp : t + 300;
+    const kwh = w * Math.min(Math.max(0, next - t), 300) / 3.6e6;   // a reading stands for at most a 5-minute bucket
+    if (cur && t - cur.end <= SESSION_GAP_S) { cur.end = t; cur.kwh += kwh; } else { cur = { start: t, end: t, kwh }; sessions.push(cur); }
+  }
+  return sessions.filter(s => s.kwh >= SESSION_MIN_KWH);
+}
+
+/** The year at the EV charger: sessions (from its power) and energy (from its energy counter, or else its power). */
+function evYear(db, year, settings) {
+  if (!settings.evPowerMetric && !settings.evEnergyMetric) return { available: false, reason: 'not set up' };
+  const [from, to] = yearBounds(year);
+  let sessions = null, kwh = null;
+  if (settings.evPowerMetric) {
+    const toW = settings.evPowerUnit === 'kW' ? 1000 : 1;
+    const list = evSessions(readMetricSeries(db, { metric: settings.evPowerMetric, from, to }), settings.evSessionMinW, toW);
+    sessions = list.length;
+    kwh = list.reduce((s, x) => s + x.kwh, 0);
+  }
+  if (settings.evEnergyMetric) {
+    const peaks = dailyFigures(db, settings.evEnergyMetric, 'total', from - 86400, to - 1);
+    const ordered = [...peaks.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    let total = 0;
+    for (let i = 0; i < ordered.length; i++) {
+      const [day, v] = ordered[i];
+      if (!day.startsWith(String(year))) continue;
+      if (settings.evEnergyKind === 'daily') total += Math.max(0, v);
+      else if (i > 0) total += Math.max(0, v - ordered[i - 1][1]);   // a lifetime counter: what it rose by (a reset adds 0)
+    }
+    if (ordered.some(([day]) => day.startsWith(String(year)))) kwh = total;
+  }
+  if (!(kwh > 0) && !sessions) return { available: false, reason: 'no charging' };
+  kwh = kwh || 0;
+  const km = Math.round(kwh / settings.evKwhPerKm);
+  return {
+    available: true, sessions, kwh: r1(kwh), km, worldPct: Math.round(km / EARTH_KM * 100),
+    xmasTreeYears: r1(kwh * 1000 / (settings.xmasTreeW * 8760)),
+  };
+}
+
+// ── Lifetime milestones ───────────────────────────────────────────────────
+const MILESTONES_KWH = [1, 2.5, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000].map(m => m * 1000);
+
+/**
+ * Solar produced since the system was installed, to the end of `year`, and the dates it passed each milestone.
+ * `daily` is [{ day, kwh }] of everything recorded, oldest first, through the end of the year. Production before the
+ * first recorded day (the baseline) is spread evenly from the install date, so a milestone inside it gets an estimated
+ * date. The next milestone gets an expected date from the year's average day.
+ */
+function lifetimeSection({ year, daily, baselineKwh = 0, installDate = null, avgDayKwh = null }) {
+  const firstDay = daily.length ? daily[0].day : null;
+  const since = installDate && (!firstDay || installDate < firstDay) ? installDate : firstDay;
+  if (!since) return { available: false };
+  const milestones = [];
+  let total = baselineKwh, k = 0;
+  // Inside the baseline: spread over the install date to the first recorded day.
+  while (k < MILESTONES_KWH.length && MILESTONES_KWH[k] <= baselineKwh) {
+    const a = new Date(`${since}T12:00:00`).getTime(), b = new Date(`${firstDay || since}T12:00:00`).getTime();
+    const at = new Date(a + (b - a) * (MILESTONES_KWH[k] / Math.max(baselineKwh, 1)));
+    milestones.push({ kwh: MILESTONES_KWH[k], date: localDateString(at).slice(0, 7), estimated: true });
+    k++;
+  }
+  for (const d of daily) {
+    total += d.kwh;
+    while (k < MILESTONES_KWH.length && total >= MILESTONES_KWH[k]) {
+      milestones.push({ kwh: MILESTONES_KWH[k], date: d.day.slice(0, 7), thisYear: d.day.startsWith(String(year)) });
+      k++;
+    }
+  }
+  if (total <= 0) return { available: false };
+  let next = null;
+  if (k < MILESTONES_KWH.length) {
+    next = { kwh: MILESTONES_KWH[k], expected: null };
+    if (avgDayKwh > 0) {
+      const at = new Date(year + 1, 0, 1 + Math.round((MILESTONES_KWH[k] - total) / avgDayKwh));
+      next.expected = localDateString(at).slice(0, 7);
+    }
+  }
+  return { available: true, since: since.slice(0, 7), totalKwh: r1(total), baselineKwh, milestones, next };
+}
+
+/** Every recorded day's solar, from the first year with history to the end of `year`: [{ day, kwh }]. */
+function recordedSolar(db, year, roles) {
+  const out = [];
+  const first = db.prepare(`SELECT MIN(t) AS t FROM (SELECT MIN(timestamp) AS t FROM history UNION ALL SELECT MIN(bucket_start) AS t FROM history_5m)`).get();
+  if (!first || !Number.isFinite(first.t)) return out;
+  for (let y = new Date(first.t * 1000).getFullYear(); y <= year; y++) {
+    for (const d of readYear(db, y, roles).days) if (d.solar !== null && d.parts > 0) out.push({ day: d.day, kwh: d.solar });
+  }
+  return out;
+}
+
+/** The daily rise of the inverter's own lifetime counter through the end of `year`, the first day's reading as baseline. */
+function counterSolar(db, year, metric) {
+  const first = firstReading(db, metric);
+  if (first === null) return null;
+  const [, to] = yearBounds(year);
+  const peaks = [...dailyFigures(db, metric, 'total', first, to - 1).entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  if (!peaks.length) return null;
+  const daily = [];
+  for (let i = 1; i < peaks.length; i++) daily.push({ day: peaks[i][0], kwh: Math.max(0, peaks[i][1] - peaks[i - 1][1]) });
+  return { baselineKwh: Math.max(0, peaks[0][1]), daily };
 }
 
 /** What `kwh` is enough for: km in an electric car, days of a typical home, phone charges. */
@@ -275,8 +457,21 @@ function perspective(kwh, settings = cleanSettings({})) {
 
 /** The recap of a local calendar year. */
 function computeRecap(year, { db = getDb(), now = new Date(), settings = loadSettings(), roles } = {}) {
-  const { days, mapped } = readYear(db, year, roles || mappedRoles());
-  return summarise({ year, days, mapped, settings, now });
+  const roleSet = roles || mappedRoles();
+  const { days, mapped } = readYear(db, year, roleSet);
+  const soc = roleSet.has('battery_soc') ? monthlySoc(db, year) : null;
+  const configured = Number(getConfig('battery_capacity_kwh'));
+  const capacityKwh = settings.batteryUsableKwh || (configured > 0 ? configured : null);
+  const ev = evYear(db, year, settings);
+  const out = summarise({ year, days, mapped, settings, now, soc, capacityKwh, ev });
+  const installDate = settings.installDate || getConfig('solar_install_date') || null;
+  const avgDayKwh = out.peakSolarDay.available ? out.peakSolarDay.avgDayKwh : null;
+  const counter = settings.lifetimeMetric ? counterSolar(db, year, settings.lifetimeMetric) : null;
+  out.lifetime = counter
+    ? lifetimeSection({ year, daily: counter.daily, baselineKwh: counter.baselineKwh, installDate, avgDayKwh })
+    : lifetimeSection({ year, daily: recordedSolar(db, year, roleSet), baselineKwh: settings.lifetimeBaselineKwh, installDate, avgDayKwh });
+  out.lifetime.installDateConfirmed = Boolean(settings.installDate);
+  return out;
 }
 
 /** The finished years with history, newest first (a year's recap is shown once the year is over). */
@@ -292,4 +487,5 @@ module.exports = {
   DEFAULTS, cleanSettings, loadSettings, saveSettings,
   yearBounds, yearDays, dayParts, dailyCoverage, readYear, energyFromPower,
   summarise, perspective, computeRecap, availableYears, MONTHS,
+  monthlySoc, evSessions, evYear, lifetimeSection, MILESTONES_KWH,
 };
