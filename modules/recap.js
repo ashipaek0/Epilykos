@@ -483,7 +483,52 @@ function availableYears(db = getDb(), now = new Date()) {
   return out;
 }
 
+// ── Kept figures ──────────────────────────────────────────────────────────
+// A finished year's recap is worked out once and kept. It is worked out again when anything it depends on changes: the
+// settings, the role mapping, the battery capacity or install date, or the year's history itself (an import, a restore
+// or a purge), which the fingerprint of the year's rows catches.
+function inputsHash(db, year, settings) {
+  const [from, to] = yearBounds(year);
+  const h5 = db.prepare(`SELECT COUNT(*) AS n, TOTAL(daily_solar_last) AS s, TOTAL(daily_consumption_last) AS c, TOTAL(solar_avg) AS p
+    FROM history_5m WHERE bucket_start >= ? AND bucket_start < ?`).get(from, to);
+  const raw = db.prepare('SELECT COUNT(*) AS n, TOTAL(daily_solar) AS s, TOTAL(solar) AS p FROM history WHERE timestamp >= ? AND timestamp < ?').get(from, to);
+  const ev = [settings.evPowerMetric, settings.evEnergyMetric, settings.lifetimeMetric].filter(Boolean).map(m =>
+    db.prepare('SELECT COUNT(*) AS n, TOTAL(value_avg) AS v FROM metrics_5m WHERE metric = ? AND bucket_start < ?').get(m, to));
+  const parts = [settings, getConfig('role_metrics') || '', getConfig('battery_capacity_kwh') || '', getConfig('solar_install_date') || '', h5, raw, ev, RECAP_VERSION];
+  return require('crypto').createHash('sha1').update(JSON.stringify(parts)).digest('hex');
+}
+const RECAP_VERSION = 1;   // bumped when the figures are worked out differently, so kept recaps are redone
+
+/**
+ * The recap of a finished year: { recap } kept or worked out now, or { error, status } for a year still running or with
+ * no history.
+ */
+function getRecap(year, { db = getDb(), now = new Date(), settings = loadSettings(), roles, fresh = false } = {}) {
+  if (!Number.isInteger(year)) return { status: 400, error: 'Not a year' };
+  if (year >= now.getFullYear()) return { status: 404, error: `The ${year} recap is ready on 1 January ${year + 1}` };
+  if (!availableYears(db, now).includes(year)) return { status: 404, error: `No history for ${year}` };
+  const hash = inputsHash(db, year, settings);
+  if (!fresh) {
+    const kept = db.prepare('SELECT inputs_hash, json FROM recap_cache WHERE year = ?').get(year);
+    if (kept && kept.inputs_hash === hash) { try { return { recap: JSON.parse(kept.json) }; } catch (_) { /* worked out again */ } }
+  }
+  const recap = computeRecap(year, { db, now, settings, roles });
+  db.prepare('INSERT OR REPLACE INTO recap_cache (year, computed_at, inputs_hash, json) VALUES (?, ?, ?, ?)')
+    .run(year, Math.floor(now.getTime() / 1000), hash, JSON.stringify(recap));
+  return { recap };
+}
+
+/** A recap as a visitor sees it: no lifetime baseline, and the battery and EV charging only when every reading is shared. */
+function forVisitor(recap, seesAll) {
+  const out = { ...recap, lifetime: { ...recap.lifetime } };
+  delete out.lifetime.baselineKwh;
+  delete out.lifetime.installDateConfirmed;
+  if (!seesAll) { out.battery = { available: false }; out.ev = { available: false }; }
+  return out;
+}
+
 module.exports = {
+  getRecap, forVisitor, inputsHash,
   DEFAULTS, cleanSettings, loadSettings, saveSettings,
   yearBounds, yearDays, dayParts, dailyCoverage, readYear, energyFromPower,
   summarise, perspective, computeRecap, availableYears, MONTHS,
