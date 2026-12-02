@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "46988142257.1",
-    "version": "1.3.14-dev+fee2f19",
-    "commit": "fee2f1940ef7772d92b42a73f4bc74bfdb2644a2",
-    "digest": "sha256:cb08cb4e7ab29c6988dd69839890605f496337a12dacf6ef3142e4af4158892b",
+    "buildId": "46989370373.1",
+    "version": "1.3.14-dev+0ba9d43",
+    "commit": "0ba9d4331f292a63f7e70c47652c60697b0e381c",
+    "digest": "sha256:29c2b183ccd6298107b1d48f160deafe96d8de229ac97b437844d763ce16ed6a",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-02T22:45:47Z",
+    "builtAt": "2026-12-02T22:53:19Z",
     "kind": "release",
     "notes": [
-      "Annual recap 4/7: the story player, overview and sharing (#473)"
+      "Annual recap 5/7: how the year compares with PVGIS (#474)"
     ],
     "attestation": {
-      "id": "75476148",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/75476148",
+      "id": "75479357",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/75479357",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:cb08cb4e7ab29c6988dd69839890605f496337a12dacf6ef3142e4af4158892b"
+      "subject": "irunmole/epilykos@sha256:29c2b183ccd6298107b1d48f160deafe96d8de229ac97b437844d763ce16ed6a"
     }
   },
   "history": [
+    {
+      "buildId": "46989370373.1",
+      "version": "1.3.14-dev+0ba9d43",
+      "commit": "0ba9d4331f292a63f7e70c47652c60697b0e381c",
+      "digest": "sha256:29c2b183ccd6298107b1d48f160deafe96d8de229ac97b437844d763ce16ed6a",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-02T22:53:19Z",
+      "kind": "release",
+      "notes": [
+        "Annual recap 5/7: how the year compares with PVGIS (#474)"
+      ],
+      "attestation": {
+        "id": "75479357",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/75479357",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:29c2b183ccd6298107b1d48f160deafe96d8de229ac97b437844d763ce16ed6a"
+      }
+    },
     {
       "buildId": "46988142257.1",
       "version": "1.3.14-dev+fee2f19",
@@ -534,18 +553,6 @@
       "kind": "release",
       "notes": [
         "Refactor: move the Home Assistant and MQTT routes out of server.js into routes/integrations.js (#442)"
-      ]
-    },
-    {
-      "buildId": "45504312037.1",
-      "version": "1.3.11-dev+a02c4bd",
-      "commit": "a02c4bdc70d622cfadfc223bea6cc6bccaa675f7",
-      "digest": "sha256:b4eb04773ee5d86917c239c1a2ee497d0e2d7343b8875f7b729b9b83e2de6c5b",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-24T22:48:34Z",
-      "kind": "release",
-      "notes": [
-        "Refactor: move the settings routes out of server.js into routes/settings.js (#441)"
       ]
     }
   ]
