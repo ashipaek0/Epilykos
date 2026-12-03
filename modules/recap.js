@@ -461,6 +461,11 @@ function perspective(kwh, settings = cleanSettings({})) {
 function computeRecap(year, { db = getDb(), now = new Date(), settings = loadSettings(), roles, expectation = null } = {}) {
   const roleSet = roles || mappedRoles();
   const { days, mapped } = readYear(db, year, roleSet);
+  // The year still running counts to the day before: today is not over.
+  if (year === now.getFullYear()) {
+    const today = localDateString(now);
+    for (const d of days) if (d.day >= today) { d.parts = 0; d.complete = false; for (const f of FLOWS) d[f] = null; }
+  }
   const soc = roleSet.has('battery_soc') ? monthlySoc(db, year) : null;
   const configured = Number(getConfig('battery_capacity_kwh'));
   const capacityKwh = settings.batteryUsableKwh || (configured > 0 ? configured : null);
@@ -581,16 +586,24 @@ function comparison({ days, solar, expectation, previous }) {
 }
 
 /** The finished years with history, newest first (a year's recap is shown once the year is over). */
+/** The year in December, when its recap opens (as on VRM): it runs to the day before. */
+const RECAP_MONTH = 11;
+const isOpen = (year, now) => year < now.getFullYear() || (year === now.getFullYear() && now.getMonth() >= RECAP_MONTH);
+
+/** The years with a recap, newest first: every earlier year with history, and this year from 1 December. */
 function availableYears(db = getDb(), now = new Date()) {
   const first = db.prepare(`SELECT MIN(t) AS t FROM (SELECT MIN(timestamp) AS t FROM history UNION ALL SELECT MIN(bucket_start) AS t FROM history_5m)`).get();
   if (!first || !Number.isFinite(first.t)) return [];
+  const has = (y) => { const [from, to] = yearBounds(y); return Boolean(
+    db.prepare('SELECT 1 FROM history_5m WHERE bucket_start >= ? AND bucket_start < ? LIMIT 1').get(from, to)
+    || db.prepare('SELECT 1 FROM history WHERE timestamp >= ? AND timestamp < ? LIMIT 1').get(from, to)); };
   const out = [];
-  for (let y = now.getFullYear() - 1; y >= new Date(first.t * 1000).getFullYear(); y--) out.push(y);
+  for (let y = now.getFullYear(); y >= new Date(first.t * 1000).getFullYear(); y--) if (isOpen(y, now) && has(y)) out.push(y);
   return out;
 }
 
 // ── "Your recap is ready" ─────────────────────────────────────────────────
-// Once a year, from 10:00 on 1 January (or the first poll after it in January), the year just ended is worked out and,
+// Once a year, from 10:00 on 1 December (or the first poll after it in December), the year so far is worked out and,
 // when it has figures, the 'recap.ready' event goes to the Notifications rules. Remembered in config recap_notified.
 const READY_HOUR = 10;
 let tickBusy = false, lastTickCheck = 0;
@@ -599,8 +612,8 @@ let tickBusy = false, lastTickCheck = 0;
 function tick(now = new Date()) {
   if (tickBusy || now.getTime() - lastTickCheck < 10 * 60 * 1000) return;
   lastTickCheck = now.getTime();
-  if (now.getMonth() !== 0 || (now.getDate() === 1 && now.getHours() < READY_HOUR)) return;
-  const year = now.getFullYear() - 1;
+  if (now.getMonth() !== RECAP_MONTH || (now.getDate() === 1 && now.getHours() < READY_HOUR)) return;
+  const year = now.getFullYear();
   if (Number(getConfig('recap_notified')) >= year) return;
   const settings = loadSettings();
   if (!settings.notify) return;
@@ -625,14 +638,17 @@ function tick(now = new Date()) {
 // A finished year's recap is worked out once and kept. It is worked out again when anything it depends on changes: the
 // settings, the role mapping, the battery capacity or install date, or the year's history itself (an import, a restore
 // or a purge), which the fingerprint of the year's rows catches.
-function inputsHash(db, year, settings, expectation = null) {
+function inputsHash(db, year, settings, expectation = null, now = new Date()) {
   const [from, to] = yearBounds(year);
   const h5 = db.prepare(`SELECT COUNT(*) AS n, TOTAL(daily_solar_last) AS s, TOTAL(daily_consumption_last) AS c, TOTAL(solar_avg) AS p
     FROM history_5m WHERE bucket_start >= ? AND bucket_start < ?`).get(from, to);
   const raw = db.prepare('SELECT COUNT(*) AS n, TOTAL(daily_solar) AS s, TOTAL(solar) AS p FROM history WHERE timestamp >= ? AND timestamp < ?').get(from, to);
   const ev = [settings.evPowerMetric, settings.evEnergyMetric, settings.lifetimeMetric].filter(Boolean).map(m =>
     db.prepare('SELECT COUNT(*) AS n, TOTAL(value_avg) AS v FROM metrics_5m WHERE metric = ? AND bucket_start < ?').get(m, to));
-  const parts = [settings, getConfig('role_metrics') || '', getConfig('battery_capacity_kwh') || '', getConfig('solar_install_date') || '', h5, raw, ev, expectation, RECAP_VERSION];
+  // The year still running is worked out once a day (to the day before); a finished one when its history changes.
+  const running = year === now.getFullYear();
+  const data = running ? localDateString(now) : [h5, raw, ev];
+  const parts = [settings, getConfig('role_metrics') || '', getConfig('battery_capacity_kwh') || '', getConfig('solar_install_date') || '', data, expectation, RECAP_VERSION];
   return require('crypto').createHash('sha1').update(JSON.stringify(parts)).digest('hex');
 }
 const RECAP_VERSION = 1;   // bumped when the figures are worked out differently, so kept recaps are redone
@@ -643,10 +659,10 @@ const RECAP_VERSION = 1;   // bumped when the figures are worked out differently
  */
 async function getRecap(year, { db = getDb(), now = new Date(), settings = loadSettings(), roles, fresh = false } = {}) {
   if (!Number.isInteger(year)) return { status: 400, error: 'Not a year' };
-  if (year >= now.getFullYear()) return { status: 404, error: `The ${year} recap is ready on 1 January ${year + 1}` };
+  if (!isOpen(year, now)) return { status: 404, error: `The ${year} recap is ready on 1 December ${year}` };
   if (!availableYears(db, now).includes(year)) return { status: 404, error: `No history for ${year}` };
   const expectation = await pvgisExpectation(settings);
-  const hash = inputsHash(db, year, settings, expectation);
+  const hash = inputsHash(db, year, settings, expectation, now);
   if (!fresh) {
     const kept = db.prepare('SELECT inputs_hash, json FROM recap_cache WHERE year = ?').get(year);
     if (kept && kept.inputs_hash === hash) { try { return { recap: JSON.parse(kept.json) }; } catch (_) { /* worked out again */ } }

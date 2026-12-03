@@ -106,8 +106,18 @@ const empty = R.computeRecap(2024, { db, now: NOW, roles: counters, settings: R.
 assert.equal(empty.energy.available, false); assert.equal(empty.solar.available, false); assert.equal(empty.highs.available, false);
 assert.equal(empty.period.daysWithData, 0);
 assert.deepEqual(R.availableYears(db, NOW), [2025], 'only finished years with history');
-assert.deepEqual(R.availableYears(db, new Date(2025, 11, 31)), [], 'not the year still running');
-console.log('ok - no figures without a role or without data, and only finished years are offered');
+assert.deepEqual(R.availableYears(db, new Date(2025, 10, 30)), [], 'not the year still running before December');
+assert.deepEqual(R.availableYears(db, new Date(2025, 11, 1)), [2025], 'from 1 December, as on VRM');
+console.log('ok - no figures without a role or without data; a year is offered from 1 December');
+
+// ── The year still running: from 1 December, to the day before ──
+const dec10 = new Date(2025, 11, 10, 15);
+const running = R.computeRecap(YEAR, { db, now: dec10, roles: counters, settings: R.cleanSettings({}) });
+assert.equal(running.period.lastDataDay, '2025-12-09', 'today is not over: up to yesterday');
+assert.equal(running.period.complete, false);
+close(running.energy.producedKwh, sum(solarOf, days.filter(d => d < '2025-12-10')), 0.5, 'produced so far');
+assert.equal(running.solar.lowestMonth.name, 'November', 'December (a third of it) is not ranked');
+console.log('ok - the year still running counts to the day before');
 
 // ── Settings ──
 assert.deepEqual(R.cleanSettings({ co2GPerKwh: '300', kgCo2PerTree: -1, public: true, evKwhPerKm: 'x' }),

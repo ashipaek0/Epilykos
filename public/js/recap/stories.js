@@ -151,12 +151,12 @@ export function monthBars(monthly, highlight, { w = 300, h = 140, gap = 4 } = {}
 }
 
 /**
- * The recap year to offer on the dashboard: last year, through January (the recap of a year is ready once it is over).
- * `years` from /api/recap/years.
+ * The recap year to offer on the dashboard: this year through December (its recap opens on 1 December, as on VRM),
+ * and last year through January. `years` from /api/recap/years.
  */
 export function bannerYear(now, years) {
-  const last = now.getFullYear() - 1;
-  return now.getMonth() === 0 && (years || []).includes(last) ? last : null;
+  const y = now.getMonth() === 11 ? now.getFullYear() : now.getMonth() === 0 ? now.getFullYear() - 1 : null;
+  return y !== null && (years || []).includes(y) ? y : null;
 }
 
 /** The year asked for in the address (?recap=2025), or null. */

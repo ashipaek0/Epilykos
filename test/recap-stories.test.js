@@ -75,9 +75,10 @@ assert.ok(!/^\s*import\s/m.test(src), 'stories.js stays free of imports');
 
   assert.equal(S.bannerYear(new Date(2026, 0, 15), [2025, 2024]), 2025, 'January: last year');
   assert.equal(S.bannerYear(new Date(2026, 1, 1), [2025]), null, 'February: no banner');
-  assert.equal(S.bannerYear(new Date(2025, 11, 20), [2024]), null, 'December: the year is not over');
+  assert.equal(S.bannerYear(new Date(2025, 11, 1), [2025, 2024]), 2025, 'December: this year, as on VRM');
+  assert.equal(S.bannerYear(new Date(2025, 11, 20), [2024]), null, 'December: only when this year has a recap');
   assert.equal(S.bannerYear(new Date(2026, 0, 5), [2023]), null, 'only when last year has a recap');
   assert.equal(S.yearFromQuery('?recap=2025'), 2025); assert.equal(S.yearFromQuery('?a=1&recap=2024&b=2'), 2024); assert.equal(S.yearFromQuery('?recap=20x5'), null);
-  console.log('ok - the banner shows through January for the year just ended');
+  console.log('ok - the banner shows from 1 December to the end of January');
   checks.done();
 })().catch(e => { console.error(e); process.exit(1); });
