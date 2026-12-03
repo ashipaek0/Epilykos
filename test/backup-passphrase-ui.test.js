@@ -100,7 +100,7 @@ test('the Backup page has a toggle switch with two fields, and the shell wires b
   assert.match(page, /id="backup-passphrase-fields" hidden/);
   assert.match(page, /id="backup-pass"[^>]*type="password"|type="password" id="backup-pass"/);
   assert.doesNotMatch(page.slice(page.indexOf('id="backup-protect"') - 200, page.indexOf('id="backup-protect"') + 900), /type="radio"/);
-  assert.match(page, /settings-shell\.js\?v=10/);
+  assert.match(page, /settings-shell\.js\?v=11/);
   assert.match(page, /restore-upload\.js\?v=2/);
   assert.match(shell, /'\/api\/backup\/protect'/);
   assert.match(shell, /\/api\/backup\?protect=1/);

@@ -41,21 +41,21 @@ export function monthText(ym) {
  */
 export function buildStories(r) {
   if (!r || !r.period) return [];
-  const out = [{ id: 'intro', tone: 'intro', title: `Your energy in ${r.year}` }];
-  if (r.energy && r.energy.available) out.push({ id: 'flow', tone: 'energy', title: 'Production and consumption' });
-  if (r.consumption && r.consumption.available) out.push({ id: 'use', tone: 'energy', title: 'Your energy use this year', chart: true });
-  if (r.highs && r.highs.available) out.push({ id: 'highs', tone: 'energy', title: 'Highs and lows' });
-  if (r.solar && r.solar.available) out.push({ id: 'solar', tone: 'solar', title: 'Your solar year', chart: true });
+  const out = [{ id: 'intro', tone: 'intro', title: `${r.year} in energy` }];
+  if (r.energy && r.energy.available) out.push({ id: 'flow', tone: 'energy', title: 'Made and used' });
+  if (r.consumption && r.consumption.available) out.push({ id: 'use', tone: 'energy', title: 'Use by month', chart: true });
+  if (r.highs && r.highs.available) out.push({ id: 'highs', tone: 'energy', title: 'Busiest and quietest days' });
+  if (r.solar && r.solar.available) out.push({ id: 'solar', tone: 'solar', title: 'Solar by month', chart: true });
   if (r.peakSolarDay && r.peakSolarDay.available) {
-    out.push({ id: 'best', tone: 'solar', title: 'Your peak solar day', chart: true });
-    out.push({ id: 'perspective', tone: 'solar', title: 'Your peak solar day' });
+    out.push({ id: 'best', tone: 'solar', title: 'Best solar day', chart: true });
+    out.push({ id: 'perspective', tone: 'solar', title: 'What that day could do' });
   }
-  if (r.impact && r.impact.available) out.push({ id: 'impact', tone: 'impact', title: 'Your impact' });
-  if (r.battery && r.battery.available) out.push({ id: 'battery', tone: 'storage', title: 'Your battery’s year', chart: true });
-  if (r.ev && r.ev.available) out.push({ id: 'ev', tone: 'storage', title: 'Charged and ready' });
-  if (r.lifetime && r.lifetime.available) out.push({ id: 'lifetime', tone: 'storage', title: 'How far you’ve come' });
-  out.push({ id: 'thanks', tone: 'end', title: 'One last thing' });
-  out.push({ id: 'overview', tone: 'end', title: `Your ${r.year} on Epilykos`, last: true });
+  if (r.impact && r.impact.available) out.push({ id: 'impact', tone: 'impact', title: 'CO\u2082 avoided' });
+  if (r.battery && r.battery.available) out.push({ id: 'battery', tone: 'storage', title: 'The battery', chart: true });
+  if (r.ev && r.ev.available) out.push({ id: 'ev', tone: 'storage', title: 'EV charging' });
+  if (r.lifetime && r.lifetime.available) out.push({ id: 'lifetime', tone: 'storage', title: 'Since day one' });
+  out.push({ id: 'thanks', tone: 'end', title: `That was ${r.year}` });
+  out.push({ id: 'overview', tone: 'end', title: `${r.year} at a glance`, last: true });
   return out.map(s => ({ ...s, duration: s.last ? 0 : s.chart ? 8000 : 6000 }));
 }
 
@@ -66,35 +66,35 @@ export function overviewTiles(r) {
   const tiles = [];
   if (r.energy && r.energy.available) {
     const e = energy(r.energy.producedKwh);
-    tiles.push({ id: 'produced', icon: 'solar-power', label: 'Produced', value: e.value, unit: e.unit, sub: `vs. ${energyText(r.energy.consumedKwh)} used` });
+    tiles.push({ id: 'produced', icon: 'sun', color: '--color-solar', label: 'Solar produced', value: e.value, unit: e.unit, sub: `vs. ${energyText(r.energy.consumedKwh)} used` });
   }
   if (r.comparison && r.comparison.available && r.comparison.kind === 'pvgis') {
-    tiles.push({ id: 'compare', icon: 'flash', label: 'Against expected', value: `${r.comparison.pctOfExpected}`, unit: '%', sub: 'of what PVGIS expects' });
+    tiles.push({ id: 'compare', icon: 'chartLine', color: '--accent', label: 'Against expected', value: `${r.comparison.pctOfExpected}`, unit: '%', sub: 'of what PVGIS expects' });
   } else if (r.comparison && r.comparison.available && r.comparison.kind === 'lastYear') {
     const d = r.comparison.pctOfLastYear - 100;
-    tiles.push({ id: 'compare', icon: 'flash', label: 'Against last year', value: `${d >= 0 ? '+' : ''}${d}`, unit: '%', sub: `solar on ${r.year - 1}` });
+    tiles.push({ id: 'compare', icon: 'chartLine', color: '--accent', label: 'Against last year', value: `${d >= 0 ? '+' : ''}${d}`, unit: '%', sub: `solar on ${r.year - 1}` });
   } else if (r.peakSolarDay && r.peakSolarDay.available) {
     const e = energy(r.peakSolarDay.kwh);
-    tiles.push({ id: 'best', icon: 'flash', label: 'Best solar day', value: e.value, unit: e.unit, sub: dayText(r.peakSolarDay.day) });
+    tiles.push({ id: 'best', icon: 'sun', color: '--color-solar', label: 'Best solar day', value: e.value, unit: e.unit, sub: dayText(r.peakSolarDay.day) });
   }
   if (r.impact && r.impact.available) {
     const c = co2(r.impact.co2AvoidedKg);
-    tiles.push({ id: 'co2', icon: 'sprout', label: 'CO₂ savings', value: c.value, unit: c.unit, sub: `about ${num(r.impact.trees)} trees` });
+    tiles.push({ id: 'co2', icon: 'cloud', color: '--success', label: 'CO\u2082 avoided', value: c.value, unit: c.unit, sub: `about ${num(r.impact.trees)} trees' worth` });
   }
   if (r.ev && r.ev.available) {
     tiles.push(r.ev.sessions
-      ? { id: 'ev', icon: 'ev-station', label: 'EV charging', value: num(r.ev.sessions), unit: 'sessions', sub: `${num(r.ev.km)} km of driving` }
-      : { id: 'ev', icon: 'ev-station', label: 'EV charging', value: energy(r.ev.kwh).value, unit: energy(r.ev.kwh).unit, sub: `${num(r.ev.km)} km of driving` });
+      ? { id: 'ev', icon: 'plug', color: '--sky-500', label: 'EV charging', value: num(r.ev.sessions), unit: 'sessions', sub: `${num(r.ev.km)} km of driving` }
+      : { id: 'ev', icon: 'plug', color: '--sky-500', label: 'EV charging', value: energy(r.ev.kwh).value, unit: energy(r.ev.kwh).unit, sub: `${num(r.ev.km)} km of driving` });
   }
   if (r.lifetime && r.lifetime.available) {
     const reached = (r.lifetime.milestones || []).filter(m => m.thisYear).pop();
-    if (reached) tiles.push({ id: 'milestone', icon: 'flash', label: 'Milestone', value: energy(reached.kwh).value, unit: energy(reached.kwh).unit, sub: `reached in ${monthText(reached.date).split(' ')[0]}` });
-    else { const e = energy(r.lifetime.totalKwh); tiles.push({ id: 'milestone', icon: 'flash', label: 'Since day one', value: e.value, unit: e.unit, sub: 'produced in all' }); }
+    if (reached) tiles.push({ id: 'milestone', icon: 'calendar', color: '--accent', label: 'Milestone', value: energy(reached.kwh).value, unit: energy(reached.kwh).unit, sub: `reached in ${monthText(reached.date).split(' ')[0]}` });
+    else { const e = energy(r.lifetime.totalKwh); tiles.push({ id: 'milestone', icon: 'calendar', color: '--accent', label: 'Since day one', value: e.value, unit: e.unit, sub: 'produced in all' }); }
   }
   if (r.battery && r.battery.available && r.battery.cycles) {
-    tiles.push({ id: 'battery', icon: 'battery', label: 'Battery', value: num(r.battery.cycles), unit: 'cycles', sub: `about ${Math.round(r.battery.cyclesPerWeek)} a week` });
+    tiles.push({ id: 'battery', icon: 'chartArea', color: '--color-battery', label: 'Battery', value: num(r.battery.cycles), unit: 'cycles', sub: `about ${Math.round(r.battery.cyclesPerWeek)} a week` });
   } else if (r.energy && r.energy.available && r.energy.selfSufficiencyPct !== null && r.energy.selfSufficiencyPct !== undefined) {
-    tiles.push({ id: 'self', icon: 'home-lightning-bolt', label: 'Self-sufficiency', value: String(r.energy.selfSufficiencyPct), unit: '%', sub: 'of the energy you used' });
+    tiles.push({ id: 'self', icon: 'flow', color: '--color-home', label: 'Self-sufficiency', value: String(r.energy.selfSufficiencyPct), unit: '%', sub: 'of the energy you used' });
   }
   return tiles.slice(0, 6);
 }

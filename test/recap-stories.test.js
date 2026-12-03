@@ -36,7 +36,7 @@ assert.ok(!/^\s*import\s/m.test(src), 'stories.js stays free of imports');
   const tiles = S.overviewTiles(full);
   assert.deepEqual(tiles.map(t => t.id), ['produced', 'best', 'co2', 'ev', 'milestone', 'battery']);
   assert.deepEqual([tiles[0].value, tiles[0].unit, tiles[0].sub], ['42.9', 'MWh', 'vs. 29.3 MWh used']);
-  assert.deepEqual([tiles[2].value, tiles[2].unit, tiles[2].sub], ['21.5', 't', 'about 1,073 trees']);
+  assert.deepEqual([tiles[2].value, tiles[2].unit, tiles[2].sub], ['21.5', 't', "about 1,073 trees' worth"]);
   assert.equal(tiles[4].sub, 'reached in February');
   const withCompare = S.overviewTiles({ ...full, comparison: { available: true, kind: 'pvgis', pctOfExpected: 104 } });
   assert.equal(withCompare[1].id, 'compare'); assert.equal(withCompare[1].value, '104');
