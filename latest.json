@@ -1,23 +1,64 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "46429588930.1",
-    "version": "1.3.13",
-    "commit": "2538befb0b38c4cf0bed9da1e73a0f4515c682a8",
-    "digest": "sha256:796a7779629266562fd55e855744304a78fcc3409bf4c881a568bf8fa0d54d44",
+    "buildId": "47102198070.1",
+    "version": "1.3.14",
+    "commit": "ae4e2a469b8a020c9a76199348391dfbc65e5596",
+    "digest": "sha256:0cb975c83cef21954fe4074b396ab1cdd9ad9093332a79c8922a3a92c5bd1f32",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-11-30T13:33:43Z",
-    "kind": "rebuild",
-    "notes": [],
+    "builtAt": "2026-12-03T12:06:09Z",
+    "kind": "release",
+    "notes": [
+      "Annual recap: the dashboard's own look; Settings section opens (#479)",
+      "Prepaid meter test: the power readings on recent days (#478)",
+      "Annual recap: open the year's recap on 1 December (#476)",
+      "Annual recap 6/7: Settings and the 1 January notification (#475)",
+      "Annual recap 5/7: how the year compares with PVGIS (#474)",
+      "Annual recap 4/7: the story player, overview and sharing (#473)",
+      "Annual recap 3/7: kept years and the API (#472)",
+      "Annual recap 2/7: battery, EV charging, lifetime milestones (#471)",
+      "Annual recap 1/7: the year's figures (#470)",
+      "PWA: catch up quickly when the app comes back (#469)",
+      "Prepaid meter: midnight, glitches, days left from power (#468)"
+    ],
     "attestation": {
-      "id": "74085982",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/74085982",
+      "id": "75763172",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/75763172",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:796a7779629266562fd55e855744304a78fcc3409bf4c881a568bf8fa0d54d44"
+      "subject": "irunmole/epilykos@sha256:0cb975c83cef21954fe4074b396ab1cdd9ad9093332a79c8922a3a92c5bd1f32"
     }
   },
   "history": [
+    {
+      "buildId": "47102198070.1",
+      "version": "1.3.14",
+      "commit": "ae4e2a469b8a020c9a76199348391dfbc65e5596",
+      "digest": "sha256:0cb975c83cef21954fe4074b396ab1cdd9ad9093332a79c8922a3a92c5bd1f32",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-03T12:06:09Z",
+      "kind": "release",
+      "notes": [
+        "Annual recap: the dashboard's own look; Settings section opens (#479)",
+        "Prepaid meter test: the power readings on recent days (#478)",
+        "Annual recap: open the year's recap on 1 December (#476)",
+        "Annual recap 6/7: Settings and the 1 January notification (#475)",
+        "Annual recap 5/7: how the year compares with PVGIS (#474)",
+        "Annual recap 4/7: the story player, overview and sharing (#473)",
+        "Annual recap 3/7: kept years and the API (#472)",
+        "Annual recap 2/7: battery, EV charging, lifetime milestones (#471)",
+        "Annual recap 1/7: the year's figures (#470)",
+        "PWA: catch up quickly when the app comes back (#469)",
+        "Prepaid meter: midnight, glitches, days left from power (#468)"
+      ],
+      "attestation": {
+        "id": "75763172",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/75763172",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:0cb975c83cef21954fe4074b396ab1cdd9ad9093332a79c8922a3a92c5bd1f32"
+      }
+    },
     {
       "buildId": "46429588930.1",
       "version": "1.3.13",
@@ -495,18 +536,6 @@
         "Bluetooth: restart the helper when its D-Bus connection is lost (#312)",
         "Layout editor: a slider or knob on an inverter or battery setting can be saved (#310)",
         "Control cards: a setting off the card's step is no longer refused; say why a card is locked (#309)"
-      ]
-    },
-    {
-      "buildId": "42621348534.1",
-      "version": "1.2.2",
-      "commit": "e2d8330a76fac21cde567534024698cd070dae3c",
-      "digest": "sha256:cb90f28a2849bd8e544acbd6b24938842b3c50ec34eece3582d3b667dc4ec4ba",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-09T12:58:14Z",
-      "kind": "release",
-      "notes": [
-        "Battery bank energy totals are published in kWh (#307)"
       ]
     }
   ]
