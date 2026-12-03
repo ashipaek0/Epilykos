@@ -1,0 +1,129 @@
+/* The annual recap (js/recap/*): a full-screen story player over the dashboard in the dashboard's own look — its
+   background, tiles, line icons, role colours and type, in the light or dark theme — plus its banner and header link.
+   Nothing of the dashboard itself is restyled. */
+
+/* The banner, like the setup banner above it. */
+.recap-banner {
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  margin: 0.75rem 0; padding: 0.75rem 1rem;
+  background: var(--card-bg); color: var(--text); border: 1px solid var(--border); border-bottom: 2px solid var(--accent);
+  border-radius: var(--radius, 12px); box-shadow: var(--shadow);
+  font-size: calc(0.95rem * var(--card-font-scale, 1));
+}
+.recap-banner-btn {
+  margin-left: auto; padding: 0.4rem 0.9rem; border: 0; cursor: pointer;
+  background: var(--accent, #f59e0b); color: #fff; border-radius: 8px; font: inherit; font-weight: 600;
+}
+.recap-banner-btn:hover { background: var(--accent-strong, #b45309); }
+.recap-banner-dismiss { background: transparent; border: 0; cursor: pointer; color: inherit; opacity: 0.7; font-size: 1rem; line-height: 1; }
+.recap-banner-dismiss:hover { opacity: 1; }
+
+/* ── The player ── */
+dialog.recap {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0;
+  border: 0; background: var(--bg); color: var(--text); font-family: var(--font, system-ui, sans-serif);
+  overscroll-behavior: contain;
+}
+dialog.recap::backdrop { background: rgba(0, 0, 0, 0.45); }
+.recap-stage {
+  position: relative; box-sizing: border-box; height: 100%; max-width: 480px; margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: pan-y;
+  background: var(--bg);
+}
+@media (min-width: 560px) {
+  dialog.recap { background: transparent; }
+  .recap-stage { height: min(100%, 900px); top: 50%; transform: translateY(-50%); border-radius: calc(var(--radius) + 6px); border: 1px solid var(--border); box-shadow: var(--shadow); }
+}
+
+.recap-progress { display: flex; gap: 4px; }
+.recap-progress span { flex: 1; height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+.recap-progress i { display: block; height: 100%; width: 0; background: var(--accent); }
+.recap-top { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.recap-brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 1.05rem; }
+.recap-brand img { height: 26px; width: auto; border-radius: var(--radius-sm, 8px); }
+.recap-tools { display: inline-flex; gap: 2px; }
+.recap-tool { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.recap-tool:hover, .recap-tool:focus-visible { background: var(--accent-focus, rgba(245, 158, 11, .12)); color: var(--text); }
+.recap-tool svg { width: 22px; height: 22px; }
+.recap-title { margin: 14px 0 12px; font-size: var(--fs-large, 1.5rem); font-weight: 600; color: var(--text); min-height: 1.2em; line-height: 1.2; }
+.recap-slide { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-bottom: 4px; }
+.recap-slide.is-in > * { animation: rc-in 0.4s ease both; }
+.recap-slide.is-in > *:nth-child(2) { animation-delay: 0.12s; }
+.recap-slide.is-in > *:nth-child(3) { animation-delay: 0.24s; }
+.recap-slide.is-in > *:nth-child(n+4) { animation-delay: 0.36s; }
+@keyframes rc-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Tiles: the dashboard's tile, with a line in the role colour along the bottom. */
+.rc-tile {
+  background: var(--card-bg); border: 1px solid var(--border); border-bottom: 2px solid var(--c, var(--accent));
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+}
+.rc-label { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); }
+.rc-label.is-plain { font-weight: 500; margin-top: 4px; }
+.rc-label b { color: var(--text); }
+.rc-ic { display: inline-flex; color: var(--c, var(--accent)); }
+.rc-ic svg { width: 16px; height: 16px; }
+.rc-value { margin: 0; line-height: 1.1; color: var(--text); }
+.rc-num { font-size: 2.2rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rc-unit { font-size: 1rem; color: var(--text-secondary); }
+.rc-value.is-small .rc-num { font-size: 1.6rem; }
+.rc-note { margin: 0; font-size: 0.82rem; color: var(--text-secondary); line-height: 1.4; }
+.rc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rc-grid:empty { display: none; }
+.rc-rows { margin: 4px 0 0; padding-top: 8px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 4px; }
+.rc-rows div { display: flex; justify-content: space-between; gap: 10px; font-size: 0.82rem; }
+.rc-rows dt { color: var(--text-secondary); }
+.rc-rows dd { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.rc-track { position: relative; height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.rc-track i { position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 3px; background: var(--c, var(--accent)); transform-origin: left; animation: rc-grow-x 0.8s ease both 0.2s; }
+@keyframes rc-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Month bars, histogram, expected vs actual */
+.rc-bars { width: 100%; height: 140px; margin-top: 4px; }
+.rc-bars rect { fill: var(--c); opacity: 0.55; transform-box: fill-box; transform-origin: bottom; animation: rc-grow 0.5s ease both; animation-delay: calc(var(--i, 0) * 35ms + 0.15s); }
+.rc-bars rect.is-best { opacity: 1; }
+.rc-vs { height: 110px; } .rc-vs rect { opacity: 1; } .rc-vs rect.is-expected { fill: var(--border); animation: none; }
+.rc-hist { height: 90px; }
+@keyframes rc-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.rc-axis { display: grid; grid-template-columns: repeat(12, 1fr); text-align: center; font-size: 0.7rem; color: var(--text-secondary); }
+.rc-axis-ends { grid-template-columns: 1fr 1fr; } .rc-axis-ends span:first-child { text-align: left; } .rc-axis-ends span:last-child { text-align: right; }
+.rc-legend { display: flex; gap: 14px; font-size: 0.75rem; color: var(--text-secondary); }
+.rc-legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; background: var(--color-solar); }
+.rc-legend .is-expected::before { background: var(--border); }
+
+/* Battery line */
+.rc-line { width: 100%; height: 120px; }
+.rc-gridline { stroke: var(--border); stroke-dasharray: 3 4; }
+.rc-area { fill: var(--color-battery); opacity: 0.18; }
+.rc-stroke { fill: none; stroke: var(--color-battery); stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.rc-dot { fill: var(--card-bg); stroke: var(--color-battery); stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+/* Milestones */
+.rc-timeline { list-style: none; margin: 6px 0 0; padding: 0 0 0 28px; position: relative; display: flex; flex-direction: column; gap: 14px; }
+.rc-timeline::before { content: ''; position: absolute; left: 9px; top: 6px; bottom: 6px; width: 2px; background: var(--border); }
+.rc-timeline li { position: relative; display: flex; flex-direction: column; }
+.rc-timeline li::before { content: ''; position: absolute; left: -24px; top: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--card-bg); }
+.rc-timeline li.is-next::before { background: var(--card-bg); border: 2px dashed var(--accent); box-sizing: border-box; }
+.rc-timeline b { font-size: 1rem; } .rc-timeline span { font-size: 0.78rem; color: var(--text-secondary); }
+.rc-timeline em { position: absolute; right: 0; top: 0; font-style: normal; font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: var(--accent-focus, rgba(245, 158, 11, .12)); color: var(--accent-strong); }
+
+/* Cover pages: the first and the closing story */
+.rc-cover { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+.rc-cover-kicker { margin: 0; font-size: 1rem; font-weight: 600; color: var(--text-secondary); }
+.rc-cover-year { margin: 0; font-size: 5rem; font-weight: 700; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.rc-cover-line { margin: 6px 0 0; font-size: 1.2rem; line-height: 1.4; max-width: 22em; }
+.rc-hint { margin-top: 40px !important; font-size: 0.82rem; color: var(--text-secondary); }
+
+/* Overview */
+.rc-site { margin: -6px 0 0; color: var(--text-secondary); font-size: 0.9rem; }
+.rc-site:empty { display: none; }
+.rc-actions { display: flex; gap: 10px; margin-top: 4px; }
+.rc-btn { border: 0; border-radius: 8px; padding: 0.55rem 1.2rem; font: inherit; font-weight: 600; cursor: pointer; background: var(--accent); color: #fff; }
+.rc-btn:hover { background: var(--accent-strong); }
+.rc-btn.is-quiet { background: transparent; color: var(--text); border: 1px solid var(--border); }
+.rc-btn.is-quiet:hover { background: var(--accent-focus, rgba(245, 158, 11, .12)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .recap-stage *, .recap-stage *::before { animation: none !important; transition: none !important; }
+}

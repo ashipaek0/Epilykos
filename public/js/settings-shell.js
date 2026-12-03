@@ -182,7 +182,7 @@
 
   // ── Sections and routing ───────────────────────────────────────────────
   var SECTION_TITLES = {
-    sources: 'Sources', metrics: 'Metrics', 'virtual-battery': 'Virtual Battery', forecast: 'Forecast and weather', savings: 'Prices and savings', prepaid: 'Prepaid meter',
+    sources: 'Sources', metrics: 'Metrics', 'virtual-battery': 'Virtual Battery', forecast: 'Forecast and weather', savings: 'Prices and savings', prepaid: 'Prepaid meter', recap: 'Annual recap',
     appearance: 'Appearance', uploads: 'Uploads', notifications: 'Notifications', homeassistant: 'Home Assistant', influxdb: 'InfluxDB', network: 'Network', security: 'Security', logs: 'Logs', backup: 'Backup and restore', health: 'Health', updates: 'Updates', system: 'System', help: 'Help'
   };
   var SAVABLE = ['sources', 'metrics', 'forecast', 'savings', 'appearance', 'uploads', 'network'];

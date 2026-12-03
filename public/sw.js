@@ -16,7 +16,7 @@
 
 // Renamed when private pages stopped being cached, so caches that may hold
 // one are deleted on activate.
-const CACHE_NAME = 'epilykos-shell-2';
+const CACHE_NAME = 'epilykos-shell-3';
 const STATIC_ASSETS = [
   '/',
   '/style.css',
@@ -178,14 +178,15 @@ self.addEventListener('periodicsync', event => {
 async function refreshMetrics() {
   const baseURL = await resolveBaseURL();
   try {
-    const res = await fetch(`${baseURL}/api/current`, {
-      headers: { 'Accept': 'application/json' }
+    // The same state the page draws from (it was /api/current, a different shape the page could not use).
+    const res = await fetch(`${baseURL}/api/dashboard-state`, {
+      headers: { 'Accept': 'application/json' }, credentials: 'same-origin'
     });
     if (res.ok) {
       const data = await res.json();
-      // Store latest metrics in cache for offline display
+      // Store latest state in cache for offline display
       const cache = await caches.open(CACHE_NAME);
-      cache.put('/api/current', new Response(JSON.stringify(data), {
+      cache.put('/api/dashboard-state', new Response(JSON.stringify(data), {
         headers: { 'Content-Type': 'application/json' }
       }));
       

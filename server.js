@@ -281,6 +281,8 @@ mountPrivatePages(app);
 // Ahead of express.static, which would otherwise answer / with the plain file.
 const { sendPage } = require('./modules/pagePreload');
 app.get(['/', '/index.html'], (req, res) => sendPage(res, path.join(__dirname, 'public', 'index.html'), '/'));
+// A year's recap: the dashboard with the recap open over it.
+app.get(/^\/recap\/(\d{4})\/?$/, (req, res) => res.redirect(302, `/?recap=${req.params[0]}`));
 // Each module page's scripts as one file (modules/pageBundles.js); signed-in
 // pages' bundles are under /private/bundles/ (routes/privatePages.js).
 const pageBundles = require('./modules/pageBundles');
@@ -554,6 +556,7 @@ app.use('/api/presets', isAuthenticated, require('./routes/presets'));   // read
 app.use('/api/ha-discovery', isAuthenticated, require('./routes/haDiscovery'));   // Settings → Home Assistant
 app.use('/api/influx', isAuthenticated, require('./routes/influx'));               // Settings → InfluxDB
 app.use('/api/prepaid', require('./routes/prepaid'));   // the balance: public unless private; changes and settings: signed in
+app.use('/api/recap', require('./routes/recap'));       // the annual recap: signed in, or visitors when shared; settings: signed in
 
 app.post('/api/wizard/reset', isAuthenticated, (req, res) => {
   for (const k of ['ha_devices', 'mqtt_devices', 'dongle_config', 'rs232_devices', 'modbus_devices', 'bms_devices', 'external_sources']) {
