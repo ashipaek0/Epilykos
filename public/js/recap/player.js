@@ -44,6 +44,8 @@ export async function openRecap(year, { site = '' } = {}) {
   const stories = buildStories(recap);
   if (!stories.length) throw new Error('There is nothing to show for that year yet.');
 
+  // The dashboard's own logo (it may be a custom one), as in its header.
+  const logo = (document.getElementById('logo-img') && document.getElementById('logo-img').getAttribute('src')) || '/icons/epilykos-mark.svg';
   const dlg = document.createElement('dialog');
   dlg.className = 'recap';
   dlg.setAttribute('aria-label', `Your ${year} recap`);
@@ -51,7 +53,7 @@ export async function openRecap(year, { site = '' } = {}) {
     <div class="recap-stage">
       <div class="recap-progress">${stories.map(() => '<span><i></i></span>').join('')}</div>
       <div class="recap-top">
-        <span class="recap-brand"><img src="/icons/epilykos-mark-dark.svg" alt="" width="22" height="22"> Epilykos</span>
+        <span class="recap-brand"><img src="${logo.replace(/["<>&]/g, '')}" alt="" width="26" height="26"><span>${year}</span></span>
         <span class="recap-tools">
           <button type="button" class="recap-tool" data-recap="pause" aria-label="Pause">${mdiSvg('pause')}</button>
           <button type="button" class="recap-tool" data-recap="share" aria-label="Share">${SHARE}</button>
@@ -75,7 +77,7 @@ export async function openRecap(year, { site = '' } = {}) {
     const s = stories[index];
     stage.dataset.tone = s.tone;
     stage.dataset.story = s.id;
-    title.textContent = s.id === 'overview' || s.id === 'intro' || s.id === 'thanks' ? (s.id === 'thanks' ? s.title : '') : s.title;
+    title.textContent = s.id === 'intro' || s.id === 'thanks' ? '' : s.title;
     slide.innerHTML = renderStory(s, recap, site);
     slide.classList.remove('is-in'); void slide.offsetWidth; slide.classList.add('is-in');
     segs.forEach((seg, k) => { seg.style.width = k < index ? '100%' : '0%'; });

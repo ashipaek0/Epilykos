@@ -37,9 +37,8 @@
     ['rc-evkm', 'evKwhPerKm', NUM, 'Electric car use (kWh per km)', ''],
     ['rc-home', 'homeKwhPerDay', NUM, 'A typical home’s day (kWh)', ''],
     ['rc-phone', 'phoneChargeWh', NUM, 'A phone charge (Wh)', ''],
-    ['rc-xmas', 'xmasTreeW', NUM, 'Christmas-tree lights (W)', ''],
   ];
-  var GROUPS = [['Who sees it', 0, 2], ['Lifetime', 2, 5], ['Battery', 5, 6], ['EV charging', 6, 11], ['How the year compares', 11, 13], ['Figures', 13, 19]];
+  var GROUPS = [['Who sees it', 0, 2], ['Lifetime', 2, 5], ['Battery', 5, 6], ['EV charging', 6, 11], ['How the year compares', 11, 13], ['Figures', 13, 18]];
 
   function field(f) {
     var id = f[0], key = f[1], kind = f[2], label = f[3], help = f[4], v = data.settings[key], fb = data.fallbacks;
