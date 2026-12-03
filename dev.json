@@ -1,26 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47029434353.1",
-    "version": "1.3.14-dev+1202332",
-    "commit": "1202332b16607f469d8e38b9fe6c7e0254351bec",
-    "digest": "sha256:7713b11d32ba52ecbcc6425bcd6c1616eb41a98567c3389ca3cdf021e914b0df",
+    "buildId": "47094717110.1",
+    "version": "1.3.14-dev+3007ab3",
+    "commit": "3007ab32d6a315c64df63e31cdd83a7004349973",
+    "digest": "sha256:f6e9b099fa8e0cbb89574d61d5351727cce5c479bf26e249a5c0deb34dbb8a8b",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-03T03:40:44Z",
+    "builtAt": "2026-12-03T11:19:29Z",
     "kind": "release",
     "notes": [
-      "Annual recap: open the year's recap on 1 December (#476)",
-      "Annual recap 6/7: Settings and the 1 January notification (#475)"
+      "Prepaid meter test: the power readings on recent days (#478)"
     ],
     "attestation": {
-      "id": "75576119",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/75576119",
+      "id": "75741797",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/75741797",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:7713b11d32ba52ecbcc6425bcd6c1616eb41a98567c3389ca3cdf021e914b0df"
+      "subject": "irunmole/epilykos@sha256:f6e9b099fa8e0cbb89574d61d5351727cce5c479bf26e249a5c0deb34dbb8a8b"
     }
   },
   "history": [
+    {
+      "buildId": "47094717110.1",
+      "version": "1.3.14-dev+3007ab3",
+      "commit": "3007ab32d6a315c64df63e31cdd83a7004349973",
+      "digest": "sha256:f6e9b099fa8e0cbb89574d61d5351727cce5c479bf26e249a5c0deb34dbb8a8b",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-03T11:19:29Z",
+      "kind": "release",
+      "notes": [
+        "Prepaid meter test: the power readings on recent days (#478)"
+      ],
+      "attestation": {
+        "id": "75741797",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/75741797",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:f6e9b099fa8e0cbb89574d61d5351727cce5c479bf26e249a5c0deb34dbb8a8b"
+      }
+    },
     {
       "buildId": "47029434353.1",
       "version": "1.3.14-dev+1202332",
@@ -550,18 +568,6 @@
       "kind": "release",
       "notes": [
         "Thin anonymous metric history to the stored 5-minute resolution (#444)"
-      ]
-    },
-    {
-      "buildId": "45569820009.1",
-      "version": "1.3.11-dev+6ed854d",
-      "commit": "6ed854d9e3590e2d2db0e405041e2c344dc3be14",
-      "digest": "sha256:3466abd8a35c0a136e5a3c2b05f406de746100acc1c18b127bba6cab0ac2dd0c",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-25T07:39:31Z",
-      "kind": "release",
-      "notes": [
-        "Refactor: move the restore and snapshot routes out of server.js into routes/restore.js (#443)"
       ]
     }
   ]
