@@ -70,11 +70,14 @@ assert.equal(P.view({ authed: true, now: at(30, 9, 2) + 86400 }).usedToday, 0, '
 const db = database.getDb();
 db.prepare("DELETE FROM latest_metrics WHERE metric = 'daily_grid_import'").run();
 db.prepare("DELETE FROM metrics WHERE metric = 'daily_grid_import'").run();
-// 1 kW from the grid for 2 hours a day, on each of the 7 days before 10 November.
+// 1 kW from the grid for 2 hours a day, on each of the 8 days before today. Recent days: raw readings older than 30
+// days are read from the 5-minute summaries, which this test does not write.
 const ins = db.prepare('INSERT OR IGNORE INTO metrics (timestamp, metric, value) VALUES (?, ?, ?)');
-for (let d = 2; d <= 9; d++) for (let t = at(d, 10); t <= at(d, 12); t += 60) ins.run(t, 'grid_import', 1000);
-put('grid_import', 0, at(10, 12));
-const v = P.view({ authed: true, now: at(10, 12) });
+const today = new Date();
+const ago = (back, h) => Math.floor(new Date(today.getFullYear(), today.getMonth(), today.getDate() - back, h).getTime() / 1000);
+for (let back = 8; back >= 1; back--) for (let t = ago(back, 10); t <= ago(back, 12); t += 60) ins.run(t, 'grid_import', 1000);
+put('grid_import', 0, ago(0, 12));
+const v = P.view({ authed: true, now: ago(0, 12) });
 assert.equal(v.source, 'power');
 close(v.avgDaily, 2, 'a daily average from the power readings: 2 kWh a day');
 assert.ok(v.daysLeft > 0, 'so the days left show: ' + v.daysLeft);
