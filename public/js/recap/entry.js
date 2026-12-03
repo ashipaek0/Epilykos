@@ -1,6 +1,6 @@
 /**
- * Ways into the annual recap from the dashboard: a "Your 2025 recap" link in the header whenever a finished year has a
- * recap this visitor may see, a banner through January for the year just ended, and the address /?recap=2025 (where
+ * Ways into the annual recap from the dashboard: a "Your 2025 recap" link in the header whenever a year has a
+ * recap this visitor may see, a banner from 1 December to the end of January, and the address /?recap=2025 (where
  * /recap/2025 leads). Nothing shows for a visitor when the recap is not shared.
  */
 import { bannerYear, yearFromQuery } from './stories.js';

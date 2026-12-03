@@ -1,7 +1,7 @@
 'use strict';
 const checks = require('./_checks');
-// "Your recap is ready" (modules/recap.js tick): sent once, from 10:00 on 1 January, for the year just ended, when it has
-// figures and the notification is on; never in the rest of the year.
+// "Your recap is ready" (modules/recap.js tick): sent once, from 10:00 on 1 December, for the year so far (as on VRM), when it
+// has figures and the notification is on; never in the rest of the year.
 const assert = require('node:assert/strict');
 const fs = require('fs'), os = require('os'), path = require('path');
 const REPO = path.join(__dirname, '..');
@@ -35,28 +35,28 @@ const tick = async t => { R.resetTickForTests(); R.tick(t); await settle(); };
   assert.ok(events.EVENT_TYPES['recap.ready'], 'a Notifications event type');
   assert.equal(links.pathFor('recap.ready'), '/', 'opens the dashboard, where the recap is offered');
 
-  await tick(at(2025, 11, 31, 23));
-  await tick(at(2026, 0, 1, 9, 30));
-  assert.equal(sent.length, 0, 'not before 10:00 on 1 January');
-  await tick(at(2026, 0, 1, 10, 5));
+  await tick(at(2025, 10, 30, 23));
+  await tick(at(2025, 11, 1, 9, 30));
+  assert.equal(sent.length, 0, 'not before 10:00 on 1 December');
+  await tick(at(2025, 11, 1, 10, 5));
   assert.equal(sent.length, 1);
   assert.equal(sent[0].title, 'Your 2025 recap is ready');
-  assert.match(sent[0].message, /produced (10\.9|11\.0) MWh in 2025/);
-  await tick(at(2026, 0, 1, 11)); await tick(at(2026, 0, 20, 11));
+  assert.match(sent[0].message, /produced 10\.0 MWh in 2025/, 'the year so far: 334 days of 30 kWh');
+  await tick(at(2025, 11, 2, 11)); await tick(at(2025, 11, 20, 11));
   assert.equal(sent.length, 1, 'once a year');
   assert.equal(database.getConfig('recap_notified'), '2025');
-  await tick(at(2026, 5, 1, 11));
-  assert.equal(sent.length, 1, 'never outside January');
-  // Throttled: a second call within 10 minutes does nothing, even for a new year.
+  await tick(at(2026, 0, 5, 11)); await tick(at(2026, 5, 1, 11));
+  assert.equal(sent.length, 1, 'never outside December');
+  // Throttled: a second call within 10 minutes does nothing.
   database.setConfig('recap_notified', '');
-  R.resetTickForTests(); R.tick(at(2026, 0, 3, 12)); R.tick(at(2026, 0, 3, 12, 5)); await settle();
-  assert.equal(sent.length, 2, 'the missed one is sent later in January, once');
+  R.resetTickForTests(); R.tick(at(2025, 11, 3, 12)); R.tick(at(2025, 11, 3, 12, 5)); await settle();
+  assert.equal(sent.length, 2, 'the missed one is sent later in December, once');
   // Switched off.
   database.setConfig('recap_notified', '');
   R.saveSettings({ notify: false });
-  await tick(at(2026, 0, 4, 12));
+  await tick(at(2025, 11, 4, 12));
   assert.equal(sent.length, 2, 'off: not sent');
   assert.equal(database.getConfig('recap_notified'), '', 'and not marked as sent');
-  console.log('ok - "your recap is ready" goes once, from 10:00 on 1 January');
+  console.log('ok - "your recap is ready" goes once, from 10:00 on 1 December');
   checks.done();
 })().catch(e => { console.error(e); process.exit(1); });

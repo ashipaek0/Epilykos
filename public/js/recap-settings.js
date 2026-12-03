@@ -20,7 +20,7 @@
   var NUM = 'num', TXT = 'metric', DATE = 'date', BOOL = 'bool';
   var FIELDS = [
     ['rc-public', 'public', BOOL, 'Visitors can see the recap', 'Off: only you, when signed in. On: anyone who can see the dashboard, without your lifetime figures; the battery and EV charging only when visitors see every reading.'],
-    ['rc-notify', 'notify', BOOL, 'Tell me when it is ready', 'Sends <b>Annual recap ready</b> on 1 January to your Notifications rules.'],
+    ['rc-notify', 'notify', BOOL, 'Tell me when it is ready', 'Sends <b>Annual recap ready</b> on 1 December to your Notifications rules.'],
     ['rc-install', 'installDate', DATE, 'Installed on', ''],
     ['rc-baseline', 'lifetimeBaselineKwh', NUM, 'Solar produced before Epilykos (kWh)', 'Counted into the lifetime total and its milestones.'],
     ['rc-lifetime', 'lifetimeMetric', TXT, 'Or: the inverter’s lifetime solar counter (kWh)', 'When set, the lifetime total comes from it instead.'],
@@ -76,7 +76,7 @@
     h += '<h2 class="st-card-subhead">Your recaps</h2>';
     h += data.years.length
       ? '<ul class="st-list">' + data.years.map(function (y) { return '<li><a href="/?recap=' + y + '" target="_blank" rel="noopener">Watch ' + y + '</a> · <button type="button" class="st-btn st-btn-sm" data-recompute="' + y + '">Work it out again</button></li>'; }).join('') + '</ul>'
-      : '<p class="st-help">The first recap is ready on 1 January, for the year just ended.</p>';
+      : '<p class="st-help">The recap of the year opens on 1 December.</p>';
     root.innerHTML = h;
     FIELDS.forEach(function (f) { var el = $(f[0]); el.addEventListener(f[2] === BOOL || Array.isArray(f[2]) ? 'change' : 'input', function () { $('rc-save').disabled = saving || !changed(); }); });
     $('rc-save').addEventListener('click', save);
