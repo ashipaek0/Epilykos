@@ -1,23 +1,46 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47321558850.1",
-    "version": "1.3.15-dev+bcc78fd",
-    "commit": "bcc78fd95319b9cf48af1181a331cd82c662dc6e",
-    "digest": "sha256:bdb9e578f521499c5c8cc0d6676b8d76782971954a0336c01218b9ff63cc155e",
+    "buildId": "47358360290.1",
+    "version": "1.3.15-dev+bc9599f",
+    "commit": "bc9599ffc494728a24895f74e3c48d84f8aac3d8",
+    "digest": "sha256:70487bf55ca6504341fee6e5f088ab1c4766711a76d58f823f2664b605d69eec",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-04T11:03:06Z",
+    "builtAt": "2026-12-04T14:51:41Z",
     "kind": "release",
-    "notes": [],
+    "notes": [
+      "Sign-in page: shorter wording",
+      "Annual recap: the header link shows only from 1 December to 31 January"
+    ],
     "attestation": {
-      "id": "76329728",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/76329728",
+      "id": "76421601",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/76421601",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:bdb9e578f521499c5c8cc0d6676b8d76782971954a0336c01218b9ff63cc155e"
+      "subject": "irunmole/epilykos@sha256:70487bf55ca6504341fee6e5f088ab1c4766711a76d58f823f2664b605d69eec"
     }
   },
   "history": [
+    {
+      "buildId": "47358360290.1",
+      "version": "1.3.15-dev+bc9599f",
+      "commit": "bc9599ffc494728a24895f74e3c48d84f8aac3d8",
+      "digest": "sha256:70487bf55ca6504341fee6e5f088ab1c4766711a76d58f823f2664b605d69eec",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-04T14:51:41Z",
+      "kind": "release",
+      "notes": [
+        "Sign-in page: shorter wording",
+        "Annual recap: the header link shows only from 1 December to 31 January"
+      ],
+      "attestation": {
+        "id": "76421601",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/76421601",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:70487bf55ca6504341fee6e5f088ab1c4766711a76d58f823f2664b605d69eec"
+      }
+    },
     {
       "buildId": "47321558850.1",
       "version": "1.3.15-dev+bcc78fd",
@@ -567,25 +590,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:cac0a92ae13d8d37a41fb1af96c5dbc96ea660b25b035559637ad58b7d223827"
-      }
-    },
-    {
-      "buildId": "45579593979.1",
-      "version": "1.3.11-dev+f958408",
-      "commit": "f9584086a0bc4e8947afca114d8dc472cad07835",
-      "digest": "sha256:e80bf0f3c60903938052dfdf27a8fe637af450fb659468f18833819b6ce12133",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-25T08:49:16Z",
-      "kind": "release",
-      "notes": [
-        "Refactor: move the REST source and forecast test routes out of server.js into routes/integrations.js (#448)"
-      ],
-      "attestation": {
-        "id": "72054256",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72054256",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:e80bf0f3c60903938052dfdf27a8fe637af450fb659468f18833819b6ce12133"
       }
     }
   ]
