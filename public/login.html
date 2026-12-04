@@ -28,7 +28,7 @@
   <main class="lg-main">
     <img class="lg-mark" src="/icons/epilykos-mark.svg" alt="Epilykos">
     <h1 id="lg-title">Sign in</h1>
-    <p class="lg-lede" id="lg-lede">Settings, Controls and Automations need the admin password set when Epilykos was installed.</p>
+    <p class="lg-lede" id="lg-lede">Enter admin password</p>
 
     <form id="login-form" class="lg-form">
       <div>
@@ -83,7 +83,6 @@
           <li>Open <b>Reset Epilykos admin password</b> from the Start menu and accept the administrator prompt.</li>
           <li>Type the new password twice (12 or more characters). The service restarts by itself.</li>
         </ol>
-        <p>Before version 1.3.7 there is no reset command: see the wiki's Windows install page.</p>
       </div>
       <div class="lg-panel" role="tabpanel" id="panel-node" aria-labelledby="tab-node" hidden>
         <ol>
@@ -166,7 +165,7 @@
     codeForm.hidden = true;
     loginForm.hidden = false;
     document.getElementById('lg-title').textContent = 'Sign in';
-    document.getElementById('lg-lede').textContent = 'Settings, Controls and Automations need the admin password set when Epilykos was installed.';
+    document.getElementById('lg-lede').textContent = 'Enter admin password';
     document.getElementById('password').value = '';
     document.getElementById('password').focus();
     if (message) showError(errorDiv, message); else errorDiv.style.display = 'none';
