@@ -17,6 +17,7 @@ start-with-pass.js
 *.md
 !readme.md
 !CONTRIBUTING.md
+!CLAUDE.md
 .env.dev
 settings.db
 ui-*.html
