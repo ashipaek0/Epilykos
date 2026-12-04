@@ -2,108 +2,98 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login - Epilykos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Sign in · Epilykos</title>
+  <script data-theme-early>
+    // The saved theme before first paint, as on the other pages ('theme' is shared with the dashboard and Settings).
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('theme') || localStorage.getItem('epilykos-theme'); } catch (e) {}
+      if (t !== 'light' && t !== 'dark') t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/svg+xml" href="/icons/epilykos-mark.svg">
   <link rel="stylesheet" href="style.css">
-  <style>
-    .login-container {
-      max-width: 400px;
-      margin: 100px auto;
-      background: var(--card-bg);
-      padding: 2rem;
-      border-radius: var(--radius);
-      box-shadow: var(--shadow);
-      border: 1px solid var(--border);
-      text-align: center;
-    }
-    .login-container h2 {
-      margin-bottom: 0.5rem;
-    }
-    .login-container .subtitle {
-      margin-bottom: 1.5rem;
-      color: var(--text-secondary);
-      font-size: 0.9rem;
-    }
-    .login-container input {
-      width: 100%;
-      padding: 0.75rem;
-      margin-bottom: 1rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      color: var(--text);
-    }
-    .login-container button {
-      width: 100%;
-      background: var(--accent);
-      color: white;
-      border: none;
-      padding: 0.75rem;
-      border-radius: var(--radius-sm);
-      font-size: 1rem;
-      cursor: pointer;
-    }
-    .error {
-      color: #dc6b4a;
-      margin-bottom: 1rem;
-    }
-    .forgot {
-      margin-top: 1.25rem;
-      text-align: left;
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-    }
-    .forgot summary {
-      cursor: pointer;
-      color: var(--accent);
-      text-align: center;
-    }
-    .forgot p {
-      margin: 0.6rem 0 0;
-      line-height: 1.45;
-    }
-    .back-link {
-      display: inline-block;
-      margin-top: 1rem;
-      color: var(--accent);
-      text-decoration: none;
-    }
-    .code-help { color: var(--text-secondary, #6b7280); font-size: 0.85rem; margin: 0 0 10px; }
-    .login-container .link-btn { background: none; border: 0; color: inherit; display: block; margin-left: auto; margin-right: auto; text-decoration: underline; cursor: pointer; font-size: 0.85rem; margin-top: 8px; padding: 4px; width: auto; }
-  </style>
+  <link rel="stylesheet" href="login.css?v=1">
   <!-- CSRF protection -->
   <script defer src="js/csrf.js"></script>
   <script src="js/safe-next.js?v=1"></script>
   <script defer src="js/secret-reveal.js"></script>
 </head>
-<body>
-<div class="container">
-  <div class="login-container">
-    <h2>⚡ Epilykos</h2>
-    <div class="subtitle">Login to access settings</div>
-    <form id="login-form">
-      <input type="password" id="password" placeholder="Password" autocomplete="off">
-      <button type="submit">Login</button>
-      <div id="error-msg" class="error" style="display:none;"></div>
+<body class="lg">
+<div class="lg-wrap">
+  <a href="/" class="lg-back">‹ Dashboard</a>
+  <main class="lg-main">
+    <img class="lg-mark" src="/icons/epilykos-mark.svg" alt="Epilykos">
+    <h1 id="lg-title">Sign in</h1>
+    <p class="lg-lede" id="lg-lede">Settings, Controls and Automations need the admin password set when Epilykos was installed.</p>
+
+    <form id="login-form" class="lg-form">
+      <div>
+        <label class="lg-label" for="password">Password</label>
+        <input class="lg-input" type="password" id="password" autocomplete="current-password" autofocus>
+        <div id="error-msg" class="lg-err" style="display:none;" role="alert"></div>
+      </div>
+      <div class="lg-actions">
+        <button type="submit" class="lg-btn">Sign in</button>
+        <button type="button" class="lg-link" id="forgot-open" aria-expanded="false" aria-controls="forgot">Forgot the password?</button>
+      </div>
     </form>
-    <form id="code-form" hidden>
-      <p class="code-help" id="code-help">Enter the 6-digit code from your authenticator app.</p>
-      <input type="text" id="code" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code">
-      <button type="submit">Continue</button>
-      <button type="button" id="code-switch" class="link-btn">Use a recovery code instead</button>
-      <div id="code-error" class="error" style="display:none;"></div>
-      <div id="code-time" class="code-help" style="display:none;"></div>
+
+    <form id="code-form" class="lg-form" hidden>
+      <p class="lg-help" id="code-help">Enter the 6-digit code from your authenticator app.</p>
+      <div>
+        <label class="lg-label" for="code" id="code-label">6-digit code</label>
+        <input class="lg-input" type="text" id="code" placeholder="123456" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code">
+        <div id="code-error" class="lg-err" style="display:none;" role="alert"></div>
+        <div id="code-time" class="lg-note" style="display:none;"></div>
+      </div>
+      <div class="lg-actions">
+        <button type="submit" class="lg-btn">Continue</button>
+        <button type="button" id="code-switch" class="lg-link">Use a recovery code instead</button>
+      </div>
     </form>
-    <details class="forgot">
-      <summary>Forgot the password?</summary>
-      <p><b>On an EpilykosOS box:</b> put a file named <code>dashboard-password.txt</code> with the new password on its
-        first line on the SD card's BOOT drive, then start the box. Or, on its console (or over SSH with
-        <code>sudo</code>), run <code>epilykos-reset-password</code>.</p>
-      <p>Either way also switches off two-step sign-in, so you are not locked out.</p>
-      <p><b>With Docker:</b> set <code>SETTINGS_PASSWORD</code> for the container and restart it. If two-step sign-in is on, also add <code>RESET_TWO_STEP=true</code> to the container's <code>environment</code> in docker-compose.yaml for one start, then take it out again.</p>
-    </details>
-    <a href="/" class="back-link">← Back to Dashboard</a>
-  </div>
+
+    <section class="lg-reset" id="forgot" hidden aria-labelledby="forgot-title">
+      <h2 id="forgot-title">Forgot the password?</h2>
+      <p>Resetting it also switches off two-step sign-in, so you aren't locked out. Turn it back on in Settings → Security.</p>
+      <div class="lg-tabs" role="tablist" aria-label="How Epilykos is installed">
+        <button type="button" class="lg-tab" role="tab" id="tab-os" aria-controls="panel-os" aria-selected="true">EpilykosOS</button>
+        <button type="button" class="lg-tab" role="tab" id="tab-docker" aria-controls="panel-docker" aria-selected="false" tabindex="-1">Docker</button>
+        <button type="button" class="lg-tab" role="tab" id="tab-windows" aria-controls="panel-windows" aria-selected="false" tabindex="-1">Windows</button>
+        <button type="button" class="lg-tab" role="tab" id="tab-node" aria-controls="panel-node" aria-selected="false" tabindex="-1">Node.js</button>
+      </div>
+      <div class="lg-panel" role="tabpanel" id="panel-os" aria-labelledby="tab-os">
+        <ol>
+          <li>Put a file named <code>dashboard-password.txt</code>, with the new password on its first line, on the SD card's BOOT drive.</li>
+          <li>Start the box. Or, on its console (or over SSH), run <code>sudo epilykos-reset-password</code>.</li>
+        </ol>
+      </div>
+      <div class="lg-panel" role="tabpanel" id="panel-docker" aria-labelledby="tab-docker" hidden>
+        <ol>
+          <li>Set <code>SETTINGS_PASSWORD</code> under <code>environment:</code> in docker-compose.yaml.</li>
+          <li>If two-step sign-in is on, also add <code>RESET_TWO_STEP=true</code> there.</li>
+          <li>Restart the container. Once you're in, take <code>RESET_TWO_STEP=true</code> out again.</li>
+        </ol>
+      </div>
+      <div class="lg-panel" role="tabpanel" id="panel-windows" aria-labelledby="tab-windows" hidden>
+        <ol>
+          <li>Open <b>Reset Epilykos admin password</b> from the Start menu and accept the administrator prompt.</li>
+          <li>Type the new password twice (12 or more characters). The service restarts by itself.</li>
+        </ol>
+        <p>Before version 1.3.7 there is no reset command: see the wiki's Windows install page.</p>
+      </div>
+      <div class="lg-panel" role="tabpanel" id="panel-node" aria-labelledby="tab-node" hidden>
+        <ol>
+          <li>Stop Epilykos and start it again with <code>SETTINGS_PASSWORD='your-new-password'</code> in front of <code>node server.js</code>.</li>
+          <li>If two-step sign-in is on, add <code>RESET_TWO_STEP=true</code> for that one start.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+  <p class="lg-foot">You stay signed in for 24 hours on this device.</p>
 </div>
 <script>
   function goNext() {
@@ -118,7 +108,34 @@
   const codeInput = document.getElementById('code');
   let recoveryMode = false;
 
-  function showError(div, text) { div.textContent = text; div.style.display = 'block'; }
+  function showError(div, text) { div.textContent = text; div.style.display = 'flex'; }
+
+  // Forgot the password?: the steps for each way Epilykos is installed, one tab at a time.
+  const forgotOpen = document.getElementById('forgot-open');
+  const forgot = document.getElementById('forgot');
+  forgotOpen.addEventListener('click', () => {
+    forgot.hidden = !forgot.hidden;
+    forgotOpen.setAttribute('aria-expanded', String(!forgot.hidden));
+    if (!forgot.hidden) forgot.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  const tabs = Array.from(document.querySelectorAll('.lg-tab'));
+  function selectTab(tab) {
+    tabs.forEach(t => {
+      const on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+  }
+  tabs.forEach((t, i) => {
+    t.addEventListener('click', () => selectTab(t));
+    t.addEventListener('keydown', e => {
+      const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!step) return;
+      const next = tabs[(i + step + tabs.length) % tabs.length];
+      selectTab(next); next.focus();
+    });
+  });
 
   function setRecoveryMode(on) {
     recoveryMode = on;
@@ -131,11 +148,15 @@
       ? 'Enter one of your recovery codes. Each one works once.'
       : 'Enter the 6-digit code from your authenticator app.';
     document.getElementById('code-switch').textContent = on ? 'Use the app code instead' : 'Use a recovery code instead';
+    document.getElementById('code-label').textContent = on ? 'Recovery code' : '6-digit code';
     codeInput.focus();
   }
 
   function showCodeStep() {
     loginForm.hidden = true;
+    forgot.hidden = true;
+    document.getElementById('lg-title').textContent = 'Two-step sign-in';
+    document.getElementById('lg-lede').textContent = 'One more step: the code that proves it is you.';
     codeForm.hidden = false;
     codeError.style.display = 'none';
     setRecoveryMode(false);
@@ -144,6 +165,8 @@
   function backToPassword(message) {
     codeForm.hidden = true;
     loginForm.hidden = false;
+    document.getElementById('lg-title').textContent = 'Sign in';
+    document.getElementById('lg-lede').textContent = 'Settings, Controls and Automations need the admin password set when Epilykos was installed.';
     document.getElementById('password').value = '';
     document.getElementById('password').focus();
     if (message) showError(errorDiv, message); else errorDiv.style.display = 'none';
