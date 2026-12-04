@@ -1,7 +1,7 @@
 /**
- * Ways into the annual recap from the dashboard: a "Your 2025 recap" link in the header whenever a year has a
- * recap this visitor may see, a banner from 1 December to the end of January, and the address /?recap=2025 (where
- * /recap/2025 leads). Nothing shows for a visitor when the recap is not shared.
+ * Ways into the annual recap from the dashboard: from 1 December to the end of January, a "2025 recap" link in the
+ * header and a banner, for a recap this visitor may see; all year, the address /?recap=2025 (where /recap/2025
+ * leads). Nothing shows for a visitor when the recap is not shared.
  */
 import { bannerYear, yearFromQuery } from './stories.js';
 
@@ -59,9 +59,10 @@ export async function initRecapEntry() {
     years = (await res.json()).years || [];
   } catch (_) { return; }
   if (!years.length) return;
-  headerLink(years[0]);
+  // The header link and the banner show only in the recap season, 1 December to 31 January; the rest of the year the
+  // recaps are in Settings → Annual recap and at /recap/YYYY.
   const promoted = bannerYear(new Date(), years);
-  if (promoted) banner(promoted);
+  if (promoted) { headerLink(promoted); banner(promoted); }
   const asked = yearFromQuery(location.search);
   if (asked && years.includes(asked)) open(asked);
 }
