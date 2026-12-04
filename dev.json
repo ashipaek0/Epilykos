@@ -1,25 +1,46 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47103508515.1",
-    "version": "1.3.15-dev+831c732",
-    "commit": "831c732542513c3fbcb379b4f87df4bd23ca6868",
-    "digest": "sha256:00635237646df4c5a45966881d75ba258b4a5f636e6958bab0e834427fc3babc",
+    "buildId": "47321590432.1",
+    "version": "1.3.15-dev+0cb6fc3",
+    "commit": "0cb6fc3287c4a6fc3e4e7d75236cc17e1eacee66",
+    "digest": "sha256:7375f7b51713fbb229b2955360648d1040076cf6e8ccfe4608d961990b8c5485",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-03T12:13:49Z",
+    "builtAt": "2026-12-04T11:03:19Z",
     "kind": "release",
     "notes": [
-      "Rules for AI assistants: no attribution, ever"
+      "Sign-in page in the Settings look",
+      "Annual recap: the header link shows only from 1 December to 31 January"
     ],
     "attestation": {
-      "id": "75767140",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/75767140",
+      "id": "76329486",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/76329486",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:00635237646df4c5a45966881d75ba258b4a5f636e6958bab0e834427fc3babc"
+      "subject": "irunmole/epilykos@sha256:7375f7b51713fbb229b2955360648d1040076cf6e8ccfe4608d961990b8c5485"
     }
   },
   "history": [
+    {
+      "buildId": "47321590432.1",
+      "version": "1.3.15-dev+0cb6fc3",
+      "commit": "0cb6fc3287c4a6fc3e4e7d75236cc17e1eacee66",
+      "digest": "sha256:7375f7b51713fbb229b2955360648d1040076cf6e8ccfe4608d961990b8c5485",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-04T11:03:19Z",
+      "kind": "release",
+      "notes": [
+        "Sign-in page in the Settings look",
+        "Annual recap: the header link shows only from 1 December to 31 January"
+      ],
+      "attestation": {
+        "id": "76329486",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/76329486",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:7375f7b51713fbb229b2955360648d1040076cf6e8ccfe4608d961990b8c5485"
+      }
+    },
     {
       "buildId": "47103508515.1",
       "version": "1.3.15-dev+831c732",
@@ -571,18 +592,6 @@
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:cbe85fcd6211ececaa4ab3a183b9aa8b782da73fb667667916563e5a274a427a"
       }
-    },
-    {
-      "buildId": "45577459806.1",
-      "version": "1.3.11-dev+0ebc608",
-      "commit": "0ebc60823b23fd34392bc914d9bb4667f863fc8f",
-      "digest": "sha256:9ebd9d627584b0117587b2228e48123b55e9ebc002dd78c90e1c8daa8396d3a8",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-25T08:34:45Z",
-      "kind": "release",
-      "notes": [
-        "Fix the low-severity findings and the small bugs from the security and debugging review (#446)"
-      ]
     }
   ]
 }
