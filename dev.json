@@ -1,35 +1,62 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47564679698.1",
-    "version": "1.3.15-dev+218647a",
-    "commit": "218647a9134219a0c224a3e17a0fd0e44c905d88",
-    "digest": "sha256:85f70a23a31940daf232a7a3e3d3c08b30465165339c2f9efec3662f14c353b7",
+    "buildId": "47564698555.1",
+    "version": "1.3.15-dev+1726450",
+    "commit": "1726450c12a7af365d05b74e759bebe866b08cfe",
+    "digest": "sha256:ada194b9ed61ee059a9d93beb1942d5bb2c6d70849aa8ae6d51ed60ee07ad463",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-05T20:19:25Z",
+    "builtAt": "2026-12-05T20:19:32Z",
     "kind": "release",
     "notes": [
-      "Readable code: notices, logger, metrics and helpers",
-      "Readable code: prepaid, controls, automations, restore and cloud backup routes",
-      "Readable code: metric setup routes",
-      "Readable code: Home Assistant, MQTT and REST routes",
-      "Readable code: energy tables, peaks and history routes",
-      "Readable code: polling manager",
-      "Fix the dongle Test connection button",
-      "Readable code: dashboard state and notices routes",
-      "Readable code: server.js",
-      "Readable code: database, retention and the time-series reader",
-      "Readable code: backups, restores, snapshots, locks and sign-in"
+      "Readable code: InfluxDB import and export",
+      "Readable code: Bluetooth helper, recovery and LuxPower model",
+      "Readable code: REST source driver",
+      "Readable code: LuxPower named controls",
+      "Readable code: Tuya driver",
+      "Readable code: Home Assistant driver",
+      "Readable code: dongle driver",
+      "Readable code: Phocos Bluetooth (GATT) transport",
+      "Readable code: RS232 driver",
+      "Readable code: Modbus, MQTT and Bluetooth BMS drivers"
     ],
     "attestation": {
-      "id": "76911101",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/76911101",
+      "id": "76911135",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/76911135",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:85f70a23a31940daf232a7a3e3d3c08b30465165339c2f9efec3662f14c353b7"
+      "subject": "irunmole/epilykos@sha256:ada194b9ed61ee059a9d93beb1942d5bb2c6d70849aa8ae6d51ed60ee07ad463"
     }
   },
   "history": [
+    {
+      "buildId": "47564698555.1",
+      "version": "1.3.15-dev+1726450",
+      "commit": "1726450c12a7af365d05b74e759bebe866b08cfe",
+      "digest": "sha256:ada194b9ed61ee059a9d93beb1942d5bb2c6d70849aa8ae6d51ed60ee07ad463",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-05T20:19:32Z",
+      "kind": "release",
+      "notes": [
+        "Readable code: InfluxDB import and export",
+        "Readable code: Bluetooth helper, recovery and LuxPower model",
+        "Readable code: REST source driver",
+        "Readable code: LuxPower named controls",
+        "Readable code: Tuya driver",
+        "Readable code: Home Assistant driver",
+        "Readable code: dongle driver",
+        "Readable code: Phocos Bluetooth (GATT) transport",
+        "Readable code: RS232 driver",
+        "Readable code: Modbus, MQTT and Bluetooth BMS drivers"
+      ],
+      "attestation": {
+        "id": "76911135",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/76911135",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:ada194b9ed61ee059a9d93beb1942d5bb2c6d70849aa8ae6d51ed60ee07ad463"
+      }
+    },
     {
       "buildId": "47564679698.1",
       "version": "1.3.15-dev+218647a",
@@ -590,25 +617,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:e1125ac30190dd5a4f55ffb7e5a671b6f92c1b1db67f3b972210f9c2caac65a0"
-      }
-    },
-    {
-      "buildId": "45582848972.1",
-      "version": "1.3.11-dev+7c6bbd7",
-      "commit": "7c6bbd7ec229fb202d5074e7959369f8bdbd7d8a",
-      "digest": "sha256:8463fd596a9b3294740923a76351742926d62b190bf8a3d086dc010927c084a5",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-25T09:10:39Z",
-      "kind": "release",
-      "notes": [
-        "Refactor: move the dashboard layout routes, the metric read routes and the upload handling out of server.js (#450)"
-      ],
-      "attestation": {
-        "id": "72062598",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72062598",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:8463fd596a9b3294740923a76351742926d62b190bf8a3d086dc010927c084a5"
       }
     }
   ]
