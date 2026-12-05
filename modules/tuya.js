@@ -1,7 +1,17 @@
+/**
+ * Tuya / Smart Life devices (Settings > Sources > Tuya), read and switched on the home network.
+ *
+ * The talking is done by Python scripts (modules/tuya_bridge.py with tinytuya on the network, modules/tuya_cloud.py for
+ * the Smart Life sign-in), one run per request: this file runs them and reads their JSON answer. A device's local key never goes on a command line, which any local user could read; it
+ * travels in the script's environment instead.
+ *
+ * Polling reads each device's data points (DPs, numbered values such as "1": true or "19": 2350) and saves them
+ * under the metric names mapped to them. Smart Life sign-in (a QR code) fetches the devices and their keys.
+ */
+const path = require('path');
+const { execFile } = require('child_process');
 const { logger } = require('./logger');
 const { getConfig, queueMetricValue } = require('./database');
-const { execFile } = require('child_process');
-const path = require('path');
 const { PollResult } = require('./pollResult');
 
 /**
@@ -18,7 +28,8 @@ function runBridge(script, args, { secrets } = {}) {
   return new Promise((resolve, reject) => {
     logger.debug(`runBridge: python3 -u ${script} ${args[0]} (${args[1] ? args[1].substring(0,20) : ''}...)`);
     const env = secrets ? { ...process.env, ...secrets } : null;
-    execFile(require('./pythonCommand').pythonCommand(), ['-u', script, ...args], { timeout: 60000, maxBuffer: 1024 * 1024, ...(env ? { env } : {}) }, (err, stdout, stderr) => {
+    const options = { timeout: 60000, maxBuffer: 1024 * 1024, ...(env ? { env } : {}) };
+    execFile(require('./pythonCommand').pythonCommand(), ['-u', script, ...args], options, (err, stdout, stderr) => {
       if (err) {
         // Many bridge scripts print structured JSON errors on stdout/stderr.
         const raw = (stdout || stderr || '').trim();
@@ -30,7 +41,10 @@ function runBridge(script, args, { secrets } = {}) {
         // Keep the last line of the Python output (the exception) instead.
         const lastLine = (text) => String(text || '').trim().split('\n').filter(Boolean).pop() || '';
         let detail = lastLine(stderr) || lastLine(stdout) || (err.killed ? 'timed out' : `exit code ${err.code}`);
-        for (const a of [...args.slice(1), ...Object.values(secrets || {})]) if (a && String(a).length >= 8) detail = detail.split(String(a)).join('…');
+        // And blank out anything key-like (an argument or secret of 8 characters or more) that the error repeats.
+        for (const a of [...args.slice(1), ...Object.values(secrets || {})]) {
+          if (a && String(a).length >= 8) detail = detail.split(String(a)).join('…');
+        }
         return reject(new Error(`Tuya bridge ${args[0]} failed: ${detail}`));
       }
       // Log stderr for diagnostics (Python debug goes to stderr)
@@ -62,10 +76,8 @@ function warnCodeDps(device, codes) {
 }
 
 /**
- * Poll every enabled Tuya device, map raw DP→value pairs to named metrics,
- * and write them into the time-series + latest-metric tables.
- *
- * Called by server.js on the 30-second polling cycle.
+ * Poll every enabled Tuya device and save each mapped data point under its metric name.
+ * Called on the 30-second polling cycle (services/PollingManager.js).
  */
 async function pollTuyaDevices() {
   const result = new PollResult();

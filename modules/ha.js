@@ -129,7 +129,7 @@ async function fetchHAEntities(url, token) {
   });
   if (!response.ok) throw Object.assign(new Error(`HA error ${response.status} for GET ${u.toString()}`), { haStatus: response.status });
   const data = await response.json();
- return data.filter(e =>
+  return data.filter(e =>
     e.entity_id.startsWith('sensor.') ||
     e.entity_id.startsWith('binary_sensor.') ||
     e.entity_id.startsWith('switch.') ||
