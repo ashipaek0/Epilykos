@@ -1,14 +1,31 @@
 'use strict';
-
+/**
+ * Reading stored history back out, for charts, totals, reports and the recap.
+ *
+ * Readings are kept in two forms (see retentionJob.js):
+ *   - raw, every poll, for the last 30 days (`metrics`, `history`);
+ *   - 5-minute summaries (average, min, max, count, last) for everything older (`metrics_5m`,
+ *     `history_5m`).
+ * These functions read both and join them seamlessly, so callers never need to know where the
+ * line between them falls.
+ *
+ * `metrics` holds any named reading; `history` holds the fixed "roles" (solar, consumption,
+ * battery, grid...) each poll, which the charts and daily totals use.
+ */
 const { localDateString } = require('./localTime');
 
-const BUCKET_SECONDS = 300;
-const RETENTION_SECONDS = 30 * 24 * 60 * 60;
+const BUCKET_SECONDS = 300;                       // one summary per 5 minutes
+const RETENTION_SECONDS = 30 * 24 * 60 * 60;      // raw readings are kept this long
 const INSTANT_FIELDS = new Set(['consumption', 'solar', 'battery_charge', 'battery_discharge', 'grid_import', 'grid_export', 'battery_soc', 'generator']);
 const DAILY_FIELDS = new Set(['daily_consumption', 'daily_solar', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export', 'daily_generator']);
+// Readings older than this have been folded into summaries.
 const cutoffNow = () => Math.floor(Date.now() / 1000) - RETENTION_SECONDS;
 const toOperator = inclusive => inclusive ? '<=' : '<';
 
+/**
+ * One metric's readings over [from, to): [{ timestamp, value, count }], oldest first. A summary row
+ * stands for its 5 minutes (count = how many readings it summarises); raw rows have count 1.
+ */
 function readMetricSeries(db, { metric, from, to, toInclusive = false }) {
   const cutoff = cutoffNow();
   const op = toOperator(toInclusive);
@@ -21,6 +38,10 @@ function readMetricSeries(db, { metric, from, to, toInclusive = false }) {
   return [...aggregates, ...raw].sort((a, b) => a.timestamp - b.timestamp || (a.count === 1 ? -1 : 1));
 }
 
+/**
+ * The role history over [from, to) for the fields asked for: [{ timestamp, <field>, <field>_count }].
+ * Power fields come back as averages per 5 minutes in the older part; daily counters as their last value.
+ */
 function readHistorySeries(db, { from, to, toInclusive = false, fields }) {
   const requested = [...new Set(fields || [])];
   for (const field of requested) {
@@ -69,6 +90,11 @@ const CARRY_OVER_SECONDS = 2 * 3600;
 const ALL_TIME_CACHE_MS = 10 * 60 * 1000;
 const allTimeCache = new WeakMap();   // db -> Map(fields key -> { today, at, past })
 
+/**
+ * Each local day's totals from the daily counters (daily_solar, daily_consumption, ...):
+ * [{ day: 'YYYY-MM-DD', <field>: kWh | null }]. A day's total is the highest value its counter
+ * reached, except for the first two hours, when the counter may still show yesterday's total.
+ */
 function readDailySnapshots(db, { from, to, toInclusive = false, fields, cached = false }) {
   if (cached && (from === undefined || from === null) && (to === undefined || to === null)) return readAllTimeCached(db, fields);
   const requested = [...new Set(fields || [])];
@@ -128,6 +154,7 @@ function clearDailySnapshotCache(db) { if (db) allTimeCache.delete(db); cacheGen
 /** Bumped by clearDailySnapshotCache, so other caches of past days follow it. */
 function dailyCacheGeneration() { return cacheGeneration; }
 
+/** All-time daily totals: finished days come from a cache, only today is read again. */
 function readAllTimeCached(db, fields) {
   const key = [...new Set(fields || [])].sort().join(',');
   const now = new Date();
@@ -145,6 +172,7 @@ function readAllTimeCached(db, fields) {
   return entry.past.concat(current);
 }
 
+// The power figures the power chart can ask for, and the history column each comes from.
 const POWER_STATS_FIELDS = Object.freeze({
   pv_power: 'solar', grid_power: 'grid_import', load_power: 'consumption',
   battery_charge_power: 'battery_charge', battery_discharge_power: 'battery_discharge',
@@ -152,99 +180,160 @@ const POWER_STATS_FIELDS = Object.freeze({
   generator_power: 'generator'
 });
 
+const STATS = ['mean', 'min', 'max', 'last'];
+
+/** The 5-minute summary columns to read for a power field (battery power has its own net columns). */
+function rollupColumns(field) {
+  if (field === 'battery_power') {
+    return ['sum', 'avg', 'min', 'max', 'count', 'last_value', 'last_timestamp'].map(c => `battery_power_${c} AS battery_power_${c}`);
+  }
+  const column = POWER_STATS_FIELDS[field];
+  return ['avg', 'min', 'max', 'count', 'last_value', 'last_timestamp'].map(c => `${column}_${c} AS ${field}_${c}`);
+}
+
+/** A fresh running total for one field. */
+function newPowerState() {
+  return { sum: 0, sumOverflow: false, count: 0, min: Infinity, max: -Infinity, last: null, lastUnknownAt: null, unavailable: new Set(), warnings: [] };
+}
+
+/** Adds to the running sum, noting (rather than storing) a sum too big to be a number. */
+function addToSum(state, amount) {
+  const next = state.sum + amount;
+  if (!Number.isFinite(amount) || !Number.isFinite(next)) state.sumOverflow = true;
+  else if (!state.sumOverflow) state.sum = next;
+}
+
+/** Whether the latest reading can't be known: a summary without it is newer than the one we have. */
+function lastIsUnknown(state) {
+  return state.lastUnknownAt !== null && (!state.last || state.lastUnknownAt > state.last.timestamp);
+}
+
+/** Adds one raw reading. */
+function addRawReading(state, timestamp, value) {
+  addToSum(state, value);
+  state.count++;
+  state.min = Math.min(state.min, value);
+  state.max = Math.max(state.max, value);
+  if (!state.last || timestamp > state.last.timestamp) state.last = { timestamp, value };
+}
+
+/** Adds one 5-minute summary row. A summary only partly inside the range can't be used for any figure. */
+function addRollup(state, field, row, from, to) {
+  const complete = row.bucket_start >= from && row.bucket_start + BUCKET_SECONDS <= to;
+  if (!complete) {
+    for (const stat of STATS) state.unavailable.add(stat);
+    state.warnings.push({ code: 'partial_edge_bucket', stats: [...STATS] });
+    return;
+  }
+  const count = row[`${field}_count`], avg = row[`${field}_avg`];
+  const min = row[`${field}_min`], max = row[`${field}_max`];
+  if (Number.isSafeInteger(count) && count > 0 && Number.isFinite(avg) && Number.isFinite(min) && Number.isFinite(max)) {
+    // Battery power has an exact sum; for the rest, average × count is the sum.
+    const exactSum = field === 'battery_power' && Number.isFinite(row.battery_power_sum) ? row.battery_power_sum : avg * count;
+    addToSum(state, exactSum);
+    state.count += count;
+    state.min = Math.min(state.min, min);
+    state.max = Math.max(state.max, max);
+  } else if (field === 'battery_power') {
+    // Summaries from before the net battery columns existed can't give a net power figure.
+    for (const stat of ['mean', 'min', 'max']) state.unavailable.add(stat);
+    state.warnings.push({ code: 'legacy_rollup_lacks_net_aggregates', stats: ['mean', 'min', 'max'] });
+  }
+  const ts = row[`${field}_last_timestamp`], value = row[`${field}_last_value`];
+  if (Number.isSafeInteger(ts) && Number.isFinite(value) && ts >= from && ts < to) {
+    if (!state.last || ts > state.last.timestamp) state.last = { timestamp: ts, value };
+  } else {
+    // An older summary doesn't record its last reading: the latest value may be hidden in it.
+    state.lastUnknownAt = Math.max(state.lastUnknownAt ?? -Infinity, row.bucket_start + BUCKET_SECONDS - 1);
+  }
+}
+
+/** Turns a field's running totals into its reply: the figures, how sure they are, and why not. */
+function finishPowerStat(state) {
+  const warnings = [...state.warnings];
+  if (state.sumOverflow) warnings.push({ code: 'numeric_overflow', stats: ['mean'] });
+  if (lastIsUnknown(state)) warnings.push({ code: 'legacy_rollup_lacks_last', stats: ['last'] });
+
+  const isUnavailable = stat => state.unavailable.has(stat) || (stat === 'last' && lastIsUnknown(state));
+  const availableStats = STATS.filter(stat => !isUnavailable(stat) && (stat === 'last' ? Boolean(state.last) : state.count > 0));
+  // Older readings stored a missing value as 0, so a figure may include zeros that were really gaps.
+  const legacyStats = availableStats.filter(stat => !state.unavailable.has(stat));
+  if (state.count > 0 && legacyStats.length) warnings.push({ code: 'legacy_missing_zero_possible', stats: legacyStats });
+
+  const valueFor = stat => {
+    if (isUnavailable(stat) || (stat === 'mean' && state.sumOverflow)) return null;
+    if (stat === 'mean') return state.count ? state.sum / state.count : null;
+    if (stat === 'min') return state.count ? state.min : null;
+    if (stat === 'max') return state.count ? state.max : null;
+    return state.last;
+  };
+  const values = { mean: valueFor('mean'), min: valueFor('min'), max: valueFor('max'), last: valueFor('last') };
+  const anyValue = Object.values(values).some(v => v !== null);
+  const someMissing = Object.values(values).some(v => v === null) || state.sumOverflow;
+  const status = !anyValue ? (state.count ? 'unavailable' : 'no_data') : someMissing ? 'partial' : 'ok';
+
+  const fidelity = {};
+  for (const stat of STATS) fidelity[stat] = values[stat] === null ? 'unavailable' : 'stored_observations';
+  if (!state.count) warnings.push({ code: 'no_valid_observations', stats: [...STATS] });
+  fidelity.warnings = warnings;
+
+  return {
+    status, unit: 'W',
+    sum: state.count && !state.sumOverflow ? state.sum : null,
+    count: state.count,
+    ...values,
+    fidelity,
+  };
+}
+
+/**
+ * Mean, min, max and latest of power readings over [from, to), for the power chart's figures.
+ * Recent days come from the raw readings, older ones from the 5-minute summaries. Each figure
+ * says whether it could be worked out exactly, and if not, why (the `fidelity` warnings).
+ */
 function readPowerStats(db, { from, to, fields }) {
   const requested = [...new Set(fields)];
   const supported = requested.filter(field => Object.hasOwn(POWER_STATS_FIELDS, field));
   const cutoff = cutoffNow();
-  const rawColumns = [...new Set(supported.flatMap(field => field === 'battery_power' ? ['battery_charge', 'battery_discharge'] : [POWER_STATS_FIELDS[field]]))];
+
+  // Summaries for the part of the range older than the raw readings kept.
   let rollups = [];
   if (supported.length && from < cutoff) {
-    const cols = supported.flatMap(f => { const s = POWER_STATS_FIELDS[f]; return f === 'battery_power'
-      ? ['battery_power_sum AS battery_power_sum', 'battery_power_avg AS battery_power_avg', 'battery_power_min AS battery_power_min', 'battery_power_max AS battery_power_max', 'battery_power_count AS battery_power_count', 'battery_power_last_value AS battery_power_last_value', 'battery_power_last_timestamp AS battery_power_last_timestamp']
-      : [`${s}_avg AS ${f}_avg`, `${s}_min AS ${f}_min`, `${s}_max AS ${f}_max`, `${s}_count AS ${f}_count`, `${s}_last_value AS ${f}_last_value`, `${s}_last_timestamp AS ${f}_last_timestamp`]; });
-    rollups = db.prepare(`SELECT bucket_start, ${cols.join(', ')} FROM history_5m WHERE bucket_start < ? AND bucket_start > ?`).all(Math.min(to, cutoff), from - BUCKET_SECONDS);
+    const columns = supported.flatMap(rollupColumns).join(', ');
+    rollups = db.prepare(`SELECT bucket_start, ${columns} FROM history_5m WHERE bucket_start < ? AND bucket_start > ?`)
+      .all(Math.min(to, cutoff), from - BUCKET_SECONDS);
   }
   const rolledBuckets = new Set(rollups.map(row => row.bucket_start));
+
+  // Raw readings for the recent part. Battery power is worked out from charge and discharge.
+  const rawColumns = [...new Set(supported.flatMap(field => field === 'battery_power' ? ['battery_charge', 'battery_discharge'] : [POWER_STATS_FIELDS[field]]))];
   const raw = supported.length && to > cutoff
     ? db.prepare(`SELECT timestamp, ${rawColumns.join(', ')} FROM history WHERE timestamp >= ? AND timestamp < ?`).all(Math.max(from, cutoff), to)
     : [];
-  const stats = Object.fromEntries(requested.map(field => [field, { sum: 0, sumOverflow: false, count: 0, min: Infinity, max: -Infinity, last: null, lastUnknownAt: null, unavailable: new Set(), warnings: [] }]));
+
+  const stats = Object.fromEntries(requested.map(field => [field, newPowerState()]));
   for (const field of supported) {
-    const storage = POWER_STATS_FIELDS[field], state = stats[field];
+    const column = POWER_STATS_FIELDS[field];
     for (const row of raw) {
-      if (rolledBuckets.has(Math.floor(row.timestamp / BUCKET_SECONDS) * BUCKET_SECONDS)) continue;
-      const value = field === 'battery_power' ? (Number.isFinite(row.battery_charge) && Number.isFinite(row.battery_discharge) ? row.battery_charge - row.battery_discharge : null) : row[storage];
+      if (rolledBuckets.has(Math.floor(row.timestamp / BUCKET_SECONDS) * BUCKET_SECONDS)) continue;   // the summary has it
+      const value = field === 'battery_power'
+        ? (Number.isFinite(row.battery_charge) && Number.isFinite(row.battery_discharge) ? row.battery_charge - row.battery_discharge : null)
+        : row[column];
       if (Number.isSafeInteger(row.timestamp) && row.timestamp >= from && row.timestamp < to && Number.isFinite(value)) {
-        const nextSum = state.sum + value;
-        if (!Number.isFinite(nextSum)) state.sumOverflow = true;
-        else if (!state.sumOverflow) state.sum = nextSum;
-        state.count++; state.min = Math.min(state.min, value); state.max = Math.max(state.max, value);
-        if (!state.last || row.timestamp > state.last.timestamp) state.last = { timestamp: row.timestamp, value };
+        addRawReading(stats[field], row.timestamp, value);
       }
     }
   }
   for (const row of rollups) {
-    for (const field of supported) {
-      const state = stats[field], count = row[`${field}_count`], avg = row[`${field}_avg`];
-      if (!Number.isSafeInteger(row.bucket_start)) continue;
-      const complete = row.bucket_start >= from && row.bucket_start + BUCKET_SECONDS <= to;
-      if (!complete) { state.unavailable.add('mean'); state.unavailable.add('min'); state.unavailable.add('max'); state.unavailable.add('last'); state.warnings.push({ code: 'partial_edge_bucket', stats: ['mean', 'min', 'max', 'last'] }); continue; }
-      if (Number.isSafeInteger(count) && count > 0 && Number.isFinite(avg) && Number.isFinite(row[`${field}_min`]) && Number.isFinite(row[`${field}_max`])) {
-        const exactSum = field === 'battery_power' && Number.isFinite(row.battery_power_sum) ? row.battery_power_sum : avg * count;
-        const nextSum = state.sum + exactSum;
-        if (!Number.isFinite(exactSum) || !Number.isFinite(nextSum)) state.sumOverflow = true;
-        else if (!state.sumOverflow) state.sum = nextSum;
-        state.count += count; state.min = Math.min(state.min, row[`${field}_min`]); state.max = Math.max(state.max, row[`${field}_max`]);
-      } else if (field === 'battery_power') {
-        state.unavailable.add('mean'); state.unavailable.add('min'); state.unavailable.add('max');
-        state.warnings.push({ code: 'legacy_rollup_lacks_net_aggregates', stats: ['mean', 'min', 'max'] });
-      }
-      const ts = row[`${field}_last_timestamp`], value = row[`${field}_last_value`];
-      if (Number.isSafeInteger(ts) && Number.isFinite(value) && ts >= from && ts < to) {
-        if (!state.last || ts > state.last.timestamp) state.last = { timestamp: ts, value };
-      } else {
-        state.lastUnknownAt = Math.max(state.lastUnknownAt ?? -Infinity, row.bucket_start + BUCKET_SECONDS - 1);
-      }
-    }
+    if (!Number.isSafeInteger(row.bucket_start)) continue;
+    for (const field of supported) addRollup(stats[field], field, row, from, to);
   }
+
   const fieldsOut = Object.create(null);
   for (const field of requested) {
-    const state = stats[field], isSupported = supported.includes(field);
-    if (!isSupported) {
-      fieldsOut[field] = emptyPowerStat('unsupported', [{ code: 'unsupported_series', stats: ['mean', 'min', 'max', 'last'] }]); continue;
-    }
-    const warnings = [...state.warnings];
-    if (state.sumOverflow) warnings.push({ code: 'numeric_overflow', stats: ['mean'] });
-    const lastUnavailable = state.lastUnknownAt !== null && (!state.last || state.lastUnknownAt > state.last.timestamp);
-    if (lastUnavailable) warnings.push({ code: 'legacy_rollup_lacks_last', stats: ['last'] });
-    const availableStats = [];
-    for (const stat of ['mean', 'min', 'max', 'last']) {
-      const lastUnavailable = state.lastUnknownAt !== null && (!state.last || state.lastUnknownAt > state.last.timestamp);
-      const unavailable = state.unavailable.has(stat) || (stat === 'last' && lastUnavailable);
-      if (unavailable) continue;
-      if (stat !== 'last' && state.count === 0 || stat === 'last' && !state.last) continue;
-      availableStats.push(stat);
-    }
-    const legacyStats = availableStats.filter(s => !state.unavailable.has(s));
-    if (state.count > 0 && legacyStats.length) warnings.push({ code: 'legacy_missing_zero_possible', stats: legacyStats });
-    const valueFor = stat => {
-      const lastUnavailable = state.lastUnknownAt !== null && (!state.last || state.lastUnknownAt > state.last.timestamp);
-      if (state.unavailable.has(stat) || stat === 'last' && lastUnavailable || stat === 'mean' && state.sumOverflow) return null;
-      if (stat === 'mean') return state.count ? state.sum / state.count : null;
-      if (stat === 'min') return state.count ? state.min : null;
-      if (stat === 'max') return state.count ? state.max : null;
-      return state.last;
-    };
-    const entry = { status: 'no_data', unit: 'W', sum: null, count: 0, mean: null, min: null, max: null, last: null, fidelity: {} };
-    const values = { mean: valueFor('mean'), min: valueFor('min'), max: valueFor('max'), last: valueFor('last') };
-    const nonNull = Object.values(values).some(v => v !== null);
-    entry.count = state.count; entry.sum = state.count && !state.sumOverflow ? state.sum : null;
-    entry.mean = values.mean; entry.min = values.min; entry.max = values.max; entry.last = values.last;
-    entry.status = !nonNull ? (state.count ? 'unavailable' : 'no_data') : Object.values(values).some(v => v === null) || state.sumOverflow ? 'partial' : 'ok';
-    for (const stat of ['mean', 'min', 'max', 'last']) entry.fidelity[stat] = values[stat] === null ? 'unavailable' : 'stored_observations';
-    if (!state.count) warnings.push({ code: 'no_valid_observations', stats: ['mean', 'min', 'max', 'last'] });
-    entry.fidelity.warnings = warnings;
-    fieldsOut[field] = entry;
+    fieldsOut[field] = supported.includes(field)
+      ? finishPowerStat(stats[field])
+      : emptyPowerStat('unsupported', [{ code: 'unsupported_series', stats: [...STATS] }]);
   }
   return { schemaVersion: 1, range: { from, to, boundary: '[from,to)' }, fields: fieldsOut };
 }

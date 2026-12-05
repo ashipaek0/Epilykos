@@ -60,11 +60,29 @@ const session = require('express-session');
     assert.strictEqual(r.status, 400); assert.match(r.body.error, /Invalid port/);
     r = await call('POST', '/api/dongle/test', { ...base });
     assert.strictEqual(r.status, 400);
+    // An allowed target reaches the transport. (Moving these routes out of server.js once left the transport paths
+    // pointing nowhere, and every test connection answered 500.) The transports are swapped for stand-ins.
+    const stub = (file, exports) => { const f = require.resolve(file); require.cache[f] = { id: f, filename: f, loaded: true, exports }; };
+    const dials = [];
+    stub('../modules/dongle/modbusTcp', { ModbusTcpTransport: class { constructor(o) { dials.push(['modbus', o]); } async readRegisters() { return Buffer.from([0x12, 0x34]); } } });
+    stub('../modules/dongle/solarmanV5', { SolarmanV5Transport: class { constructor(o) { dials.push(['solarman', o]); } async readRegisters() { return Buffer.from([0, 7]); } } });
+    stub('../modules/dongle/felicityTcp', { FelicityTcpTransport: class { constructor(o) { dials.push(['felicity', o]); } async poll() { return { realtime: { a: 1, b: 2 } }; } } });
+    r = await call('POST', '/api/dongle/test', { ...base, host: '192.168.1.5', port: 1502, modbus_unit_id: 3 });
+    assert.strictEqual(r.status, 200); assert.deepStrictEqual(r.body, { success: true, raw: 0x1234 });
+    assert.deepStrictEqual(dials.pop(), ['modbus', { host: '192.168.1.5', port: 1502, modbus_unit_id: 3 }]);
+    r = await call('POST', '/api/dongle/test', { transport: 'solarman-v5', host: '10.0.0.9', serial_number: 42 });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.raw, 7);
+    assert.deepStrictEqual(dials.pop(), ['solarman', { host: '10.0.0.9', port: 8899, serial_number: 42, modbus_unit_id: 1 }]);
+    r = await call('POST', '/api/dongle/test', { transport: 'felicity-tcp', host: '10.0.0.9' });
+    assert.strictEqual(r.status, 200); assert.strictEqual(r.body.raw, 'JSON OK — 2 realtime keys');
+    assert.deepStrictEqual(dials.pop(), ['felicity', { host: '10.0.0.9', port: 53970 }]);
+    r = await call('POST', '/api/dongle/test', { transport: 'luxpower-tcp', host: '10.0.0.9' });
+    assert.strictEqual(r.status, 400); assert.match(r.body.error, /serial/);
     // The server mounts it; the routes are not defined in server.js any more.
     const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
     assert.match(src, /app\.use\('\/api', require\('\.\/routes\/dongle'\)\)/);
     assert.ok(!/app\.(get|post|use)\('\/api\/dongle/.test(src));
   } finally { server.close(); }
-  console.log('ok - dongle routes: signed-in only, profiles served, unsafe test targets refused before any dial');
+  console.log('ok - dongle routes: signed-in only, profiles served, unsafe test targets refused before any dial, allowed ones reach the transport');
   checks.done();
 })().catch(e => { console.error(e); process.exit(1); });

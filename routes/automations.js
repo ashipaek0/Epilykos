@@ -19,15 +19,27 @@ const actor = req => (req.session && (req.session.username || req.session.user))
 const idOf = req => { const n = Number(req.params.id); return Number.isInteger(n) && n > 0 ? n : null; };
 const HOUR = 3600000;
 
+/** An automation as the page shows it: its definition, how its last run went, and whether someone took over. */
 function view(a, nowMs) {
   return { ...a, status: engine.status(a.id), takenOver: store.isTakenOver(a, nowMs) };
 }
+
+/** The page's state: every automation, whether all are paused, and how long changes stay unlocked. */
 function summary(req) {
   const nowMs = Date.now();
-  return { paused: automations.isPaused(), now: nowMs, unlockedUntil: controls.unlockedUntil(req) || null, unlockMinutes: controls.UNLOCK_MS / 60000,
-    automations: store.list().map(a => view(a, nowMs)) };
+  return {
+    paused: automations.isPaused(),
+    now: nowMs,
+    unlockedUntil: controls.unlockedUntil(req) || null,
+    unlockMinutes: controls.UNLOCK_MS / 60000,
+    automations: store.list().map(a => view(a, nowMs)),
+  };
 }
-const audit = (req, label, a, detail) => controls.logAttempt({ source: 'automations', label, target: a && a.name, device: a && String(a.id), outcome: 'done', detail }, req);
+
+/** Notes a change to an automation in the Controls activity log. */
+function audit(req, label, a, detail) {
+  controls.logAttempt({ source: 'automations', label, target: a && a.name, device: a && String(a.id), outcome: 'done', detail }, req);
+}
 
 router.get('/', (req, res) => res.json(summary(req)));
 
@@ -38,7 +50,8 @@ router.get('/catalog', (req, res) => {
   try { metrics = require('../modules/metrics').getCurrentMetrics(); } catch (_) { /* empty */ }
   res.json({
     targets: automations.buildCatalog(),
-    metrics: Object.entries(metrics).map(([name, m]) => ({ name, value: m.value, unit: m.unit || '', ageS: Math.max(0, Math.round((now - Number(m.timestamp)) / 1000)) }))
+    metrics: Object.entries(metrics)
+      .map(([name, m]) => ({ name, value: m.value, unit: m.unit || '', ageS: Math.max(0, Math.round((now - Number(m.timestamp)) / 1000)) }))
       .sort((a, b) => a.name.localeCompare(b.name)),
   });
 });
@@ -51,7 +64,12 @@ router.post('/validate', (req, res) => { const v = automations.validate(body(req
 router.post('/dry-run', async (req, res) => {
   const v = automations.validate(body(req));
   if (!v.ok) return res.status(400).json({ error: v.errors.join('. '), errors: v.errors });
-  try { res.json(await engine.dryRun(v.def)); } catch (e) { logger.error('Automation dry run:', e.message); res.status(500).json({ error: 'Could not test it' }); }
+  try {
+    res.json(await engine.dryRun(v.def));
+  } catch (e) {
+    logger.error('Automation dry run:', e.message);
+    res.status(500).json({ error: 'Could not test it' });
+  }
 });
 
 router.post('/', controls.requireUnlocked, (req, res) => {

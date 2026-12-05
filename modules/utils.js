@@ -1,8 +1,13 @@
+/**
+ * Small shared helpers: reading a grid on/off state, and the address checks that stop a URL typed into Settings
+ * from reaching this machine or cloud metadata (SSRF): isBlockedIp, assertSafeFetchUrl, assertSafeBrokerUrl and
+ * safeFetch, which checks every redirect too.
+ */
 const net = require('net');
 const dns = require('dns');
 const { logger } = require('./logger');
 
-// Rate-limit unresolvable parse warnings per entity (called every 30s poll cycle)
+// A reading that can't be understood is warned about at most every 5 minutes per entity (it is polled every 30 s).
 const lastParseWarns = new Map(); // key -> last warn timestamp
 const PARSE_WARN_WINDOW = 5 * 60 * 1000;
 function warnParseRateLimited(key, message) {

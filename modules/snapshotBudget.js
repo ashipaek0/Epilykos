@@ -1,17 +1,26 @@
 'use strict';
+/**
+ * The disk-space budget for copying the database (a backup, or the first step of a snapshot).
+ *
+ * Before the copy starts we check there is room for the whole of it, plus a little growth (the
+ * database may be written to while it's copied), plus the gzipped version when one will be made.
+ * During the copy, `progress` and `finish` stop it if the copy outgrows its allowance or the disk
+ * fills up. An Epilykos box always keeps its maintenance floor free.
+ */
 const fs = require('node:fs');
 const { readSpace } = require('./storageStatus');
 const host = require('./hostActions');
 const MiB = 1024 * 1024;
 
+/** The most a gzip of `bytes` can take: gzip can make incompressible data very slightly bigger. */
 function gzipLimit(bytes) { return bytes + Math.ceil(bytes / 100) + MiB; }
 
+/** "Not enough space": the routes answer it with 507. */
 class StorageAdmissionError extends Error {
   constructor(message) { super(message); this.code = 'INSUFFICIENT_STORAGE'; }
 }
 
-// Caller holds maintenance through capture/validation. Completed downloads are
-// immutable; their allocated bytes are already excluded by statfs.bavail.
+/** Checks there is room to copy `db` into `directory`; returns the checks to run during the copy. */
 function snapshotBudget(db, directory, { compressed = false } = {}) {
   const appliance = Boolean(process.env.EPILYKOS_MAINTENANCE_LOCK) || host.available();
   const pages = db.pragma('page_count', { simple: true });
@@ -21,11 +30,10 @@ function snapshotBudget(db, directory, { compressed = false } = {}) {
       || pageSize < 512 || pageSize > 65536 || !Number.isSafeInteger(bytes)) {
     throw new StorageAdmissionError('Cannot determine a safe SQLite backup size');
   }
-  // Permit bounded writer growth; abort rather than silently exceed the budget.
+  // Allow the database to grow a little while it's copied (1%, at least 16 MiB); beyond that, stop.
   const growth = Math.max(16 * MiB, Math.ceil(bytes / 100 / pageSize) * pageSize);
   const maxOutput = bytes + growth;
-  // Metadata/journal allowance plus one 100-page native transfer. This
-  // budgets our own next copy step; unrelated writers still need rechecks.
+  // Room for SQLite's own bookkeeping, plus one copy step (SQLite copies 100 pages at a time).
   const guard = 16 * MiB + 100 * pageSize;
   const reserve = compressed ? gzipLimit(maxOutput) : 0;
   const peak = maxOutput + reserve + guard;

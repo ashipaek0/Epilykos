@@ -42,10 +42,13 @@ module.exports = function createRestoreRoutes({ restoreDatabase, restoreFromSnap
     if (err.restoreRecoveryRequired) {
       // Files are retained for startup recovery. Do not serve a partly rebound
       // process indefinitely; the normal container/service supervisor restarts it.
-      const timer = setTimeout(() => process.exit(1), 1000); timer.unref();
+      const timer = setTimeout(() => process.exit(1), 1000);
+      timer.unref();
       res.once('finish', () => setImmediate(() => process.exit(1)));
     }
-    return res.status(err.status || 500).json({ error: err.restorePreflight || err.restoreRecoveryRequired || err.code === 'DB_RETIRED' ? err.message : 'Restore failed, original database restored.' });
+    // Refusals and recovery explain themselves; anything else rolled back to the database as it was.
+    const explained = err.restorePreflight || err.restoreRecoveryRequired || err.code === 'DB_RETIRED';
+    return res.status(err.status || 500).json({ error: explained ? err.message : 'Restore failed, original database restored.' });
   }
 
   router.use('/restore', isAuthenticated);

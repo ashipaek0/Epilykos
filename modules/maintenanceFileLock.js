@@ -1,7 +1,18 @@
 'use strict';
+/**
+ * A lock held through a file, so separate processes (the app, its child processes, the operating
+ * system's maintenance on an Epilykos box) can take turns.
+ *
+ * Linux: the `flock` command locks the file for us and exits; our open handle keeps the lock until
+ * we close it, or until the process dies — so a crash never leaves it locked. Windows has no flock:
+ * there the lock is the file existing, with our process id inside (see acquirePidFileLease).
+ */
 const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 
+const FLOCK_BUSY = 75;   // the exit code we ask flock to use when someone else holds the lock
+
+/** One try at locking the open file `fd` with flock, without waiting. */
 function tryLock(fd) {
   return new Promise((resolve, reject) => {
     const child = spawn('flock', ['--exclusive', '--nonblock', '--conflict-exit-code', '75', '3'], {
@@ -17,10 +28,11 @@ function tryLock(fd) {
   });
 }
 
-// flock locks the open file description shared with fd 3 in the helper. The
-// parent's fd retains the lock after the helper exits. Closing it (or process
-// death) releases the lock. Never unlink the shared file: another inode would
-// let two maintenance owners run at once.
+/**
+ * Locks `file`, retrying every 50 ms until `timeoutMs` (then LOCK_BUSY). Returns { fd, release }.
+ * The file itself is never deleted: a new file at the same path would be a different lock, and
+ * two jobs could then both believe they hold it.
+ */
 async function acquireFileLease(file, timeoutMs, mode = 0o660) {
   if (process.platform === 'win32') return acquirePidFileLease(file, timeoutMs, mode);
   const started = performance.now();
@@ -36,7 +48,7 @@ async function acquireFileLease(file, timeoutMs, mode = 0o660) {
         let released = false;
         return { fd, release: () => { if (!released) { released = true; fs.closeSync(fd); } } };
       } catch (error) {
-        if (error.code !== 75) throw new Error(`Cannot acquire shared maintenance lock: ${error.message}`);
+        if (error.code !== FLOCK_BUSY) throw new Error(`Cannot acquire shared maintenance lock: ${error.message}`);
         const remaining = timeoutMs - (performance.now() - started);
         if (remaining <= 0) throw Object.assign(new Error('Shared maintenance is busy; lock acquisition timed out'), { code: 'LOCK_BUSY' });
         await new Promise(resolve => setTimeout(resolve, Math.min(50, remaining)));
@@ -45,11 +57,7 @@ async function acquireFileLease(file, timeoutMs, mode = 0o660) {
   } finally { if (!held) fs.closeSync(fd); }
 }
 
-/**
- * Windows has no flock. The lease is the file's existence: created exclusively with the owner's process id
- * inside and held open until release, when it is removed. A leftover file whose owner is gone (a crash)
- * is taken over, so a dead process never blocks maintenance forever.
- */
+/** Whether the process whose id is in the lock file is still running (Windows lock). */
 function ownerAlive(file) {
   let pid;
   try { pid = parseInt(fs.readFileSync(file, 'utf8'), 10); } catch (_) { return false; }
@@ -57,22 +65,35 @@ function ownerAlive(file) {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
 }
 
+/**
+ * The Windows lock: the file is created (only if it doesn't exist yet) with our process id in it,
+ * kept open while held, and deleted on release. A file left by a process that has died (a crash)
+ * is taken over, so a dead process never blocks maintenance for good.
+ */
 async function acquirePidFileLease(file, timeoutMs, mode = 0o660) {
   const started = performance.now();
   for (;;) {
     try {
       const fd = fs.openSync(file, 'wx', mode);
-      try { fs.writeSync(fd, String(process.pid)); } catch (error) { fs.closeSync(fd); try { fs.unlinkSync(file); } catch (_) {} throw error; }
+      try { fs.writeSync(fd, String(process.pid)); }
+      catch (error) {
+        fs.closeSync(fd);
+        try { fs.unlinkSync(file); } catch (_) { /* already gone */ }
+        throw error;
+      }
       let released = false;
       return { fd, release: () => {
         if (released) return;
         released = true;
         fs.closeSync(fd);
-        try { fs.unlinkSync(file); } catch (_) {}
+        try { fs.unlinkSync(file); } catch (_) { /* already gone */ }
       } };
     } catch (error) {
       if (error.code !== 'EEXIST') throw new Error(`Cannot acquire shared maintenance lock: ${error.message}`);
-      if (!ownerAlive(file)) { try { fs.unlinkSync(file); } catch (_) {} continue; }
+      if (!ownerAlive(file)) {   // left by a process that died: take it over
+        try { fs.unlinkSync(file); } catch (_) { /* someone else got there first */ }
+        continue;
+      }
       const remaining = timeoutMs - (performance.now() - started);
       if (remaining <= 0) throw Object.assign(new Error('Shared maintenance is busy; lock acquisition timed out'), { code: 'LOCK_BUSY' });
       await new Promise(resolve => setTimeout(resolve, Math.min(50, remaining)));
@@ -80,6 +101,7 @@ async function acquirePidFileLease(file, timeoutMs, mode = 0o660) {
   }
 }
 
+/** Locks `file`; resolves to just the release function. */
 async function acquireFileLock(file, timeoutMs) { return (await acquireFileLease(file, timeoutMs)).release; }
 
 module.exports = { acquireFileLock, acquireFileLease, acquirePidFileLease };
