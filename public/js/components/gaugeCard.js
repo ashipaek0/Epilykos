@@ -35,7 +35,7 @@ export function updateGaugeCard(state) {
     const v = entry?.value;
     if (v === undefined || v === null) return;
     const fill = container.querySelector('.ep-gauge-fill');
-    // Non-numeric values show as text with an empty arc (D6: explicit units only).
+    // A text value shows as text with an empty arc (with its own unit only, if it has one).
     const pct = isNumericValue(v) && cfg.max !== cfg.min ? (v - cfg.min) / (cfg.max - cfg.min) : 0;
     setArc(fill, 0, pct);
     renderValue(container.querySelector('.stat-value'), formatEntry(entry, '', cfg.value));

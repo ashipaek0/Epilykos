@@ -49,7 +49,7 @@ export function updateHalfGaugeCard(state) {
       const zero = Math.max(0, Math.min(1, (0 - min) / range));
       setArc(fill, zero, pct, pct >= zero ? (cfg.color || 'var(--color-solar)') : negativeColor());
     } else {
-      // AC-2.5: a number→text flip must not leave the previous fill on screen.
+      // A value that turns from a number into text must not leave the previous fill on screen.
       setArc(fill, 0, 0, cfg.color || 'var(--color-solar)');
     }
     renderValue(container.querySelector('.stat-value'), formatEntry(entry, '', cfg.value));

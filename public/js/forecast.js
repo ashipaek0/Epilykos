@@ -22,7 +22,7 @@ export function clearSparklineCharts() {
 }
 
 const SOURCE_LABELS = { solcast: 'Solcast', 'open-meteo': 'Open-Meteo', auto: 'Auto' };
-// In-memory last-good timestamp per source (AC8). Never persisted.
+// When each source last answered, so an error can say how old the forecast shown is. Kept in memory only.
 const lastGoodBySource = {};
 
 /** Effective display label: server source_label wins, else local map. */
@@ -50,7 +50,7 @@ async function blockConfigFor(card) {
 function forecastUrlFor(source, restMap) {
   if (!source || source === 'auto') return '/api/solar-forecast';
   let url = `/api/solar-forecast?source=${encodeURIComponent(source)}`;
-  // S5-front-A: per-card rest_map for rest: sources only.
+  // A REST source also needs the card's field mapping.
   if (source.startsWith('rest:')) url += `&rest_map=${encodeURIComponent(JSON.stringify(restMap || {}))}`;
   return url;
 }
@@ -68,7 +68,7 @@ export function getSharedForecastData(source = 'auto', restMap = {}) {
   return forecastInflight.get(url);
 }
 
-/** Per-card inline error (AC8). Never hides the card itself. */
+/** Shows an error inside the card. The card itself stays visible. */
 function setCardError(card, message) {
   const err = card.querySelector('.fc-error');
   if (!err) return;

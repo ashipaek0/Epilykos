@@ -88,7 +88,7 @@ function pvSourceLabel(data) {
  *   source/source_label when rendered per-source from forecast.js)
  * @param {Element[]} [targetCards] restrict rendering to these instances
  *   (per-source group threading); omitted = all .pv-today-instance (legacy)
- * @param {string} [lastGoodTime] in-memory last-good timestamp for this source (AC8)
+ * @param {string} [lastGoodTime] when this source last answered (kept in memory only)
  */
 export async function updatePvToday(forecastData, targetCards, lastGoodTime = '') {
   const cards = (targetCards && targetCards.length ? [...targetCards] : [...document.querySelectorAll('.pv-today-instance')]);
@@ -146,7 +146,7 @@ export async function updatePvToday(forecastData, targetCards, lastGoodTime = ''
     DEBUG_PVTODAY && console.log('[pvToday] canvas found:', !!canvas, 'canvasId:', canvasId, 'emptyEl:', !!emptyEl);
 
     if (!hasData) {
-      // Inline per-card error (AC8): card stays visible, never display:none.
+      // The error shows inside the card; the card stays visible.
       const label = pvSourceLabel(forecastData);
       const msg = forecastProblem({ label, error: forecastData && forecastData.error, lastGood: lastGoodTime });
       if (emptyEl) { emptyEl.textContent = msg; emptyEl.style.display = 'flex'; }
