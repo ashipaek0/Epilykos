@@ -1,3 +1,20 @@
+/**
+ * Solar: what the panels produced today, and the solar and weather forecast.
+ *
+ * Today's production (computeTodaySolar) comes from the metric chosen in Settings, or else a metric that looks like
+ * solar energy or power, or else the Solar role's history. The forecast (getSolarForecast) comes from one of:
+ *
+ *   Solcast      the PV forecast for the site (a rooftop resource, or the "world PV" API from the panels' size,
+ *                tilt and direction) plus its weather. Free accounts get 10 requests a day, so the forecast is kept
+ *                for 3 hours, failures are remembered, and at most one request goes out an hour.
+ *   Open-Meteo   irradiance on each array's tilt and direction, turned into kW, plus the weather. Free, no key.
+ *   rest:<name>  a REST source the user set up, mapped to forecast fields.
+ *
+ * 'auto' tries Solcast, then Open-Meteo. Picking one source uses only that one, and says so when it fails.
+ *
+ * Sections, in order: Solcast requests and quota · today's production · weather codes · Open-Meteo · the forecast
+ * sources and their caches · REST sources · Solcast weather · getSolarForecast · attachWeather · testForecast.
+ */
 const { logger } = require('./logger');
 const https = require('https');
 const databaseWork = require('./databaseWork');
@@ -6,15 +23,15 @@ const { localDateString } = require('./localTime');
 const { readMetricSeries, readHistorySeries, readDailySnapshots } = require('./timeseriesReader');
 const { publishForecastRemaining } = require('./forecastRemaining');
 
-let forecastCache = {}; // S1-prime: per-selector entries { <selector>: { data, timestamp } }
+let forecastCache = {}; // per source asked for ('auto', 'solcast'...): { data, timestamp, ctx }
 let solarCache = { value: 0, timestamp: 0 };
 const FORECAST_CACHE_MS = 3 * 60 * 60 * 1000;
 const SOLAR_CACHE_MS = 30000; // 30s TTL
 
-// ---- Issue #127 follow-up: Solcast negative-cache + upstream gate ----
-// Per-selector negative cache entry:
+// ---- Solcast failures and the hourly gate ----
+// A failure is remembered per source asked for, so Solcast isn't asked again until retryAt:
 //   { errorText, firstFailure, retryAt, lastGood, lastGoodData, cachedError: true }
-// Global upstream gate: allow max 1 Solcast attempt per 60min across ALL selectors.
+// And at most one Solcast request goes out an hour, whichever source asked.
 let solcastNegativeCache = {}; // selector -> negative entry
 let solcastLastUpstreamAttempt = 0; // epoch ms of last upstream Solcast fetch attempt
 const SOLCAST_UPSTREAM_GATE_MS = 60 * 60 * 1000; // 60 min gate
@@ -97,6 +114,7 @@ function solcastFetch(url, apiKey) {
   return fetch(url, { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(10000) });
 }
 
+/** A day's solar kWh: its Solar power readings added up (trapezoids), else its Solar daily counter. */
 function computeSolarForDate(dateStr) {
   const db = getDb();
   const startOfDay = new Date(dateStr + 'T00:00:00');
@@ -115,12 +133,61 @@ function computeSolarForDate(dateStr) {
     const dtLastHours = (endUnix - last.timestamp) / 3600;
     if (dtLastHours > 0 && last.timestamp < endUnix) totalKwh += (last.solar / 1000) * dtLastHours;
   }
-  // Fallback: if integration returned nothing, use daily_solar from history
+  // Nothing from the power readings: the day's highest Solar daily counter instead.
   if (totalKwh <= 0) {
-    const ds = readDailySnapshots(db, { from: startUnix, to: endUnix, toInclusive: true, fields: ['daily_solar'] }).reduce((best, row) => Math.max(best, row.daily_solar || 0), 0);
+    const snapshots = readDailySnapshots(db, { from: startUnix, to: endUnix, toInclusive: true, fields: ['daily_solar'] });
+    const ds = snapshots.reduce((best, row) => Math.max(best, row.daily_solar || 0), 0);
     if (ds > 0) totalKwh = ds;
   }
   return totalKwh;
+}
+
+/** Today's kWh from one metric's readings, taken as watts and added up over time; null with fewer than 2 readings. */
+function integratedToday(db, metric, startUnix, endUnix) {
+  const rows = readMetricSeries(db, { metric, from: startUnix, to: endUnix, toInclusive: true });
+  if (rows.length < 2) return null;
+  return integrateWattsToKwh(rows.map(row => ({ timestamp: row.timestamp, value: row.value })), endUnix);
+}
+
+/** Whether a metric's name looks like today's solar energy ('pv_daily', 'solar_generation', 'pv_today'...). */
+function looksLikeSolarEnergy(name) {
+  const n = name.toLowerCase();
+  return (n.includes('solar') || n.includes('pv')) && (n.includes('gen') || n.includes('daily') || n.includes('today') || n.includes('cumulative'));
+}
+
+/** Whether a metric's name looks like solar power ('solar_power', 'solar_watts', 'solar_kw'). */
+function looksLikeSolarPower(name) {
+  const n = name.toLowerCase();
+  return n.includes('solar') && (n.includes('power') || n.includes('watts') || n.includes('kw'));
+}
+
+/** Today's solar kWh, from the first of these that has something. */
+function todaysSolarKwh(db, startUnix, endUnix) {
+  // 1. The metric chosen in Settings: its latest value as today's kWh, or else its readings as power, added up.
+  const configured = (getConfig('savings_solar_metric') || '').trim();
+  if (configured) {
+    const row = db.prepare('SELECT value FROM latest_metrics WHERE metric = ?').get(configured);
+    if (row && row.value > 0) return row.value;
+    const kwh = integratedToday(db, configured, startUnix, endUnix);
+    if (kwh !== null) return kwh;
+  }
+
+  // 2. A metric whose name looks like today's solar energy, with a value.
+  const allMetrics = db.prepare('SELECT metric, value FROM latest_metrics').all();
+  const energy = allMetrics.find(r => looksLikeSolarEnergy(r.metric) && r.value > 0);
+  if (energy) return energy.value;
+
+  // 3. A metric whose name looks like solar power, added up over today.
+  for (const r of allMetrics) {
+    if (!looksLikeSolarPower(r.metric)) continue;
+    const kwh = integratedToday(db, r.metric, startUnix, endUnix);
+    if (kwh !== null) return kwh;
+  }
+
+  // 4. The Solar role's power in the history table, added up.
+  const histRows = readHistorySeries(db, { from: startUnix, to: endUnix, toInclusive: true, fields: ['solar'] })
+    .map(row => ({ timestamp: row.timestamp, value: row.solar }));
+  return histRows.length >= 2 ? integrateWattsToKwh(histRows, endUnix) : 0;
 }
 
 /**
@@ -131,63 +198,16 @@ function computeSolarForDate(dateStr) {
 function computeTodaySolar({ fresh = false } = {}) {
   const db = getDb();
   const nowMs = Date.now();
-  // Cache hit within 30s TTL (only if we have a real value)
   if (!fresh && solarCache.value > 0 && (nowMs - solarCache.timestamp) < SOLAR_CACHE_MS) {
     return solarCache.value;
   }
-
   const now = new Date(nowMs);
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
   const startUnix = Math.floor(todayStart.getTime() / 1000);
   const endUnix = Math.floor(nowMs / 1000);
 
-  var computed = 0;
-  var done = false;
-
-  flushMetrics(); // read-your-write: pollers queue their writes
-  const configured = (getConfig('savings_solar_metric') || '').trim();
-
-  // 1. User-configured metric — check latest_metrics (treat as cumulative kWh)
-  if (configured) {
-    const row = db.prepare('SELECT value FROM latest_metrics WHERE metric = ?').get(configured);
-    if (row && row.value > 0) { computed = row.value; done = true; }
-    if (!done) {
-      const rows = readMetricSeries(db, { metric: configured, from: startUnix, to: endUnix, toInclusive: true });
-      if (rows.length >= 2) { computed = integrateWattsToKwh(rows.map(row => ({ timestamp: row.timestamp, value: row.value })), endUnix); done = true; }
-    }
-  }
-
-  // 2. Auto-detect: scan latest_metrics once for both daily-energy and power metrics
-  if (!done) {
-    const allMetrics = db.prepare('SELECT metric, value FROM latest_metrics').all();
-    // 2a. Daily energy candidates: metric name containing solar/pv + (gen|daily|today|cumulative)
-    const dailyCandidates = allMetrics.filter(function(r) {
-      var n = r.metric.toLowerCase();
-      return (n.indexOf('solar') !== -1 || n.indexOf('pv') !== -1) && (n.indexOf('gen') !== -1 || n.indexOf('daily') !== -1 || n.indexOf('today') !== -1 || n.indexOf('cumulative') !== -1);
-    });
-    for (var i = 0; i < dailyCandidates.length; i++) {
-      if (dailyCandidates[i].value > 0) { computed = dailyCandidates[i].value; done = true; break; }
-    }
-
-    // 2b. Power candidates: integrate any metric whose name suggests solar power
-    if (!done) {
-      for (let i = 0; i < allMetrics.length; i++) {
-        var n = allMetrics[i].metric.toLowerCase();
-        if (n.indexOf('solar') !== -1 && (n.indexOf('power') !== -1 || n.indexOf('watts') !== -1 || n.indexOf('kw') !== -1)) {
-          const rows = readMetricSeries(db, { metric: allMetrics[i].metric, from: startUnix, to: endUnix, toInclusive: true });
-          if (rows.length >= 2) { computed = integrateWattsToKwh(rows.map(row => ({ timestamp: row.timestamp, value: row.value })), endUnix); done = true; break; }
-        }
-      }
-    }
-  }
-
-  // 4. Fall back to history table (HA/MQTT legacy path)
-  if (!done) {
-    const histRows = readHistorySeries(db, { from: startUnix, to: endUnix, toInclusive: true, fields: ['solar'] }).map(row => ({ timestamp: row.timestamp, value: row.solar }));
-    if (histRows.length >= 2) computed = integrateWattsToKwh(histRows, endUnix);
-  }
-
-  // Write to cache
+  flushMetrics();   // include readings still waiting to be written
+  const computed = todaysSolarKwh(db, startUnix, endUnix);
   solarCache = { value: computed, timestamp: nowMs };
   return computed;
 }
@@ -660,12 +680,11 @@ function unavailableWeather() {
   return { available: false, icon_class: 'fi fi-sr-cloud-question', desc: '', temp: null, extra: '', forecast_weather: [], hourly: [] };
 }
 
-// ---- Issue #127 S1-prime: selectable forecast sources ----
+// ---- The forecast sources ----
 const SOURCE_LABELS = { solcast: 'Solcast', 'open-meteo': 'Open-Meteo', none: 'None' };
 
-// Known Solcast forecast fields (AC3/AC3a): absent -> null, never 0.
-// Unknown/future upstream fields are ALSO forwarded verbatim (never stripped);
-// only the derived `cloud_cover` alias is added for backwards compat.
+// The Solcast fields the app knows: one Solcast didn't send is null (unknown), never 0. Fields it doesn't know are
+// passed on as they are.
 const SOLCAST_KNOWN_FIELDS = [
   'period', 'period_end',
   'pv_estimate', 'pv_estimate10', 'pv_estimate90',
@@ -678,9 +697,6 @@ const SOLCAST_KNOWN_FIELDS = [
   'azimuth', 'zenith'
 ];
 
-// Full-schema passthrough (D3): forward every upstream field verbatim,
-// fill absent known fields with null, keep derived cloud_cover alias.
-// Present values (including 0) are never rewritten.
 // Solcast's current names for the values the rest of the app already knows by another name. Both are kept.
 const SOLCAST_ALIASES = { pv_power_rooftop: 'pv_estimate', pv_power_rooftop10: 'pv_estimate10', pv_power_rooftop90: 'pv_estimate90', precipitation_rate: 'precip_rate' };
 function applySolcastAliases(out) {
@@ -688,6 +704,10 @@ function applySolcastAliases(out) {
   if (out.cloud_cover == null && out.cloud_opacity != null) out.cloud_cover = out.cloud_opacity;
   return out;
 }
+/**
+ * A Solcast forecast period as the app uses it: every field Solcast sent (values, 0 included, never rewritten), the
+ * known ones it didn't send as null, and cloud_cover from cloud_opacity.
+ */
 function mapSolcastPeriod(f) {
   const src = (f && typeof f === 'object') ? f : {};
   const out = {};
@@ -704,25 +724,27 @@ function mapSolcastWeatherPeriod(f) {
   return applySolcastAliases(out);
 }
 
-// Normalize the ?source= selector. Returns 'auto' | 'solcast' | 'open-meteo'
-// | 'rest:<name>', or null for unknown selectors.
+// The ?source= a card asked for: 'auto', 'solcast', 'open-meteo' or 'rest:<name>', or null for anything else.
 function normalizeSourceSelector(sel) {
   const raw = String(sel == null ? 'auto' : sel).trim();
   if (!raw) return 'auto';
   const s = raw.toLowerCase();
   if (s === 'auto' || s === 'solcast' || s === 'open-meteo') return s;
-  if (s.startsWith('rest:')) return 'rest:' + raw.slice(5); // scheme normalized; name keeps original case (S5 lookup is case-sensitive)
+  if (s.startsWith('rest:')) return 'rest:' + raw.slice(5); // 'REST:' is fine, but the name keeps its case (it is looked up as typed)
   return null;
 }
 
-// D4: prefer Solcast air_temp / relative_humidity for weather when present.
-// First non-null occurrence wins; missing values stay null (OM fallback).
+// Solcast's temperature and humidity, for the weather, when its forecast has them: the current period's, else the first
+// period that has one. Null when none has (then Open-Meteo's are used).
 function pickSolcastWeather(periods, nowMs) {
   let temp = null, humidity = null;
   // With the time given, the period that is current comes first: the first period of today is this morning's.
   let list = periods || [];
   if (Number.isFinite(nowMs)) {
-    const cur = list.find(p => { const end = periodEndMs(p); return end != null && end > nowMs && end - periodHours(p) * 3600000 <= nowMs; });
+    const cur = list.find(p => {
+      const end = periodEndMs(p);
+      return end != null && end > nowMs && end - periodHours(p) * 3600000 <= nowMs;
+    });
     if (cur) list = [cur, ...list];
   }
   for (const p of list) {
@@ -733,15 +755,20 @@ function pickSolcastWeather(periods, nowMs) {
   return { temp, humidity };
 }
 
-// Test hook (no prod callers): drop all per-selector cache entries.
+// For tests: forget every cache.
 function clearForecastCache() {
   solarCache = { value: 0, timestamp: 0 };
-  forecastCache = {}; solcastNegativeCache = {}; solcastLastUpstreamAttempt = 0;
-  solcastWeatherCache = { at: 0, byEnd: new Map(), params: 'all' }; solcastWeatherOffUntil = 0;
-  openMeteoCache = { key: null, data: null, timestamp: 0 }; lastGoodWeather = null; tiltedCache.clear();
+  forecastCache = {};
+  solcastNegativeCache = {};
+  solcastLastUpstreamAttempt = 0;
+  solcastWeatherCache = { at: 0, byEnd: new Map(), params: 'all' };
+  solcastWeatherOffUntil = 0;
+  openMeteoCache = { key: null, data: null, timestamp: 0 };
+  lastGoodWeather = null;
+  tiltedCache.clear();
 }
 
-// ---- Issue #127 follow-up: Solcast negative-cache helpers ----
+// ---- Remembering Solcast failures ----
 
 // Drop negative cache for a selector (or all if selector omitted).
 function clearSolcastNegativeCache(selector) {
@@ -813,7 +840,7 @@ function buildCachedErrorResponse(entry, selector) {
   };
 }
 
-// ---- Issue #127 S2: global default sources (AC9) ----
+// ---- The default sources (Settings > Solar) ----
 // Every config key whose save can change getSolarForecast() output.
 const FORECAST_CACHE_KEYS = [
   'forecast_enabled', 'solar_latitude', 'solar_longitude', 'solar_tilt',
@@ -837,7 +864,7 @@ function shouldInvalidateForecastCache(savedKeys) {
   return keys.some((k) => FORECAST_CACHE_KEYS.includes(k));
 }
 
-// ---- Issue #127 S5-backend: rest: resolver ----
+// ---- REST sources as the forecast or the weather ----
 // Block rest_map is per-card config (not available backend-side), so the
 // resolver takes an optional restMap seam: { temp, humidity, wind, precip,
 // cloud, ghi, description, pv_estimate } of latest_metrics metric names
@@ -1000,13 +1027,25 @@ function mergeSolcastWeather(periods, byEnd) {
   return periods;
 }
 
+/**
+ * Fetches Solcast's weather for the site into solcastWeatherCache. When Solcast refuses the full list of values (HTTP
+ * 400) it tries once more with the core list, and remembers that. Failures pause it: 30 minutes, a day for a key
+ * without weather, or until the quota resets.
+ */
 async function refreshSolcastWeather(site, apiKey, now) {
   const c = solcastWeatherCache;
   for (let attempt = 0; attempt < 2; attempt++) {
     const list = c.params === 'core' ? SOLCAST_WEATHER_CORE : SOLCAST_WEATHER_PARAMS;
     let res;
-    try { res = await solcastFetch(solcastWeatherUrl(site, list), apiKey); databaseWork.assertCurrent(); }
-    catch (e) { databaseWork.assertCurrent(); solcastWeatherOffUntil = now + 30 * 60000; logger.warn(`[forecast] Solcast weather unavailable: ${e.message}`); return; }
+    try {
+      res = await solcastFetch(solcastWeatherUrl(site, list), apiKey);
+      databaseWork.assertCurrent();
+    } catch (e) {
+      databaseWork.assertCurrent();
+      solcastWeatherOffUntil = now + 30 * 60000;
+      logger.warn(`[forecast] Solcast weather unavailable: ${e.message}`);
+      return;
+    }
     if (res.ok) {
       let data = null;
       try { data = await res.json(); } catch (_) { data = null; }
@@ -1016,11 +1055,17 @@ async function refreshSolcastWeather(site, apiKey, now) {
         const w = mapSolcastWeatherPeriod(f), ms = periodEndMs(w);
         if (ms != null) byEnd.set(ms, w);
       }
-      if (byEnd.size) { solcastWeatherCache = { at: now, byEnd, params: c.params }; solcastWeatherOffUntil = 0; }
-      else { solcastWeatherOffUntil = now + 30 * 60000; logger.warn('[forecast] Solcast weather returned no periods'); }
+      if (byEnd.size) {
+        solcastWeatherCache = { at: now, byEnd, params: c.params };
+        solcastWeatherOffUntil = 0;
+      } else {
+        solcastWeatherOffUntil = now + 30 * 60000;
+        logger.warn('[forecast] Solcast weather returned no periods');
+      }
       return;
     }
-    let body = ''; try { body = (await res.text()).slice(0, 200); } catch (_) { /* no body */ }
+    let body = '';
+    try { body = (await res.text()).slice(0, 200); } catch (_) { /* no body */ }
     databaseWork.assertCurrent();
     if (res.status === 400 && c.params !== 'core') {
       // One of the parameters is not accepted: carry on with the well-established ones, and remember it.
@@ -1028,12 +1073,18 @@ async function refreshSolcastWeather(site, apiKey, now) {
       c.params = 'core';
       continue;
     }
-    if (res.status === 401 || res.status === 403) { solcastWeatherOffUntil = now + 24 * 3600000; logger.warn(`[forecast] Solcast weather is not available for this key (HTTP ${res.status}); trying again tomorrow`); }
-    else if (res.status === 402 || res.status === 429) {
+    if (res.status === 401 || res.status === 403) {
+      solcastWeatherOffUntil = now + 24 * 3600000;
+      logger.warn(`[forecast] Solcast weather is not available for this key (HTTP ${res.status}); trying again tomorrow`);
+    } else if (res.status === 402 || res.status === 429) {
+      // Out of requests: wait as long as Solcast says (up to 6 h), or until its quota resets at midnight UTC.
       const retry = Number(res.headers && res.headers.get && res.headers.get('retry-after'));
       solcastWeatherOffUntil = Number.isFinite(retry) && retry > 0 ? now + Math.min(retry * 1000, 6 * 3600000) : nextUtcMidnight(now);
       logger.warn(`[forecast] Solcast weather: request limit reached (HTTP ${res.status})`);
-    } else { solcastWeatherOffUntil = now + 30 * 60000; logger.warn(`[forecast] Solcast weather HTTP ${res.status}`); }
+    } else {
+      solcastWeatherOffUntil = now + 30 * 60000;
+      logger.warn(`[forecast] Solcast weather HTTP ${res.status}`);
+    }
     return;
   }
 }
@@ -1081,6 +1132,107 @@ function publishSolcastMetrics(periods, now = Date.now()) {
   return n;
 }
 
+/**
+ * A cached forecast, brought up to date. The PV forecast is kept for 3 hours (Solcast's quota), but what was
+ * produced so far today and the weather are live, so they are refreshed on every request. Null when the cache is
+ * from an earlier day (it is dropped).
+ */
+async function freshenCachedForecast(selector, cached) {
+  if (cached.data.daily[0]?.date !== localDateString()) {
+    delete forecastCache[selector];
+    return null;
+  }
+  const todayDate = localDateString();
+  cached.data.server_today = todayDate;
+  const actualTodayKwh = computeTodaySolar();
+  for (const dayEntry of cached.data.daily) {
+    if (dayEntry.date === todayDate) dayEntry.actual_so_far = actualTodayKwh;
+  }
+  await attachWeather(cached.data, cached.ctx);
+  if (cached.data.source === 'solcast') publishSolcastMetrics(cached.data.hourly);
+  publishForecastRemaining(cached.data);
+  return cached.data;
+}
+
+/**
+ * The Solcast requests for the PV forecast. One site-wide resource ID covers the whole site (Solcast sites can hold
+ * several arrays). Otherwise each array is fetched on its own (its own rooftop resource, or the world PV API with
+ * its size and direction) and the forecasts are added up. A job is null when it can't be made (no location).
+ */
+function solcastJobs({ resourceId, arrays, lat, lon, capacityKwp, lossFactor, installDate }, perArray) {
+  const worldPv = (capacity, array, what) => (lat && lon
+    ? { url: solcastPvUrl({ latitude: lat, longitude: lon, capacity, tilt: array.tilt, azimuth: array.azimuth, loss_factor: lossFactor, install_date: installDate }), what }
+    : null);
+  if (!perArray) {
+    return [resourceId ? { url: solcastRooftopUrl(resourceId), what: 'rooftop' } : worldPv(capacityKwp, arrays[0], 'world PV')];
+  }
+  return arrays.map(a => (a.solcast_resource_id
+    ? { url: solcastRooftopUrl(a.solcast_resource_id), what: `rooftop (${a.name})` }
+    : worldPv(a.kwp, a, `world PV (${a.name})`)));
+}
+
+/**
+ * Fetches the PV forecast from Solcast: `{ forecastData }`, or on failure `{ errText, errStatus, retryAfter }`.
+ * Any array failing fails the lot, so a partial total is never shown as the whole site. A site-wide rooftop that
+ * fails still falls back to the world PV API.
+ */
+async function fetchSolcastForecast(site, solcastKey) {
+  const { resourceId, arrays, lat, lon, capacityKwp, lossFactor, installDate } = site;
+  let errText = null, errStatus = null, retryAfter = null, forecastData = null;
+  const perArray = !resourceId && (arrays.length > 1 || arrays.some(a => a.solcast_resource_id));
+  const jobs = solcastJobs(site, perArray);
+
+  const results = [];
+  for (const job of jobs) {
+    if (!job) { errText = 'Solcast needs a location or a resource ID'; break; }
+    try {
+      const res = await solcastFetch(job.url, solcastKey);
+      databaseWork.assertCurrent();
+      if (!res.ok) {
+        errStatus = res.status;
+        retryAfter = res.headers.get('retry-after');
+        errText = `Solcast ${job.what} HTTP ${res.status}`;
+        break;
+      }
+      const data = await res.json();
+      databaseWork.assertCurrent();
+      if (!data.forecasts) { errText = `Solcast ${job.what}: no forecast`; break; }
+      results.push(data.forecasts.map(mapSolcastPeriod));
+    } catch (e) {
+      databaseWork.assertCurrent();
+      errText = `Solcast ${job.what} error: ${e.message}`;
+      break;
+    }
+  }
+  if (results.length === jobs.length && results.length) forecastData = results.length === 1 ? results[0] : sumForecastPeriods(results);
+
+  if (!forecastData && !perArray && resourceId && lat && lon) {
+    try {
+      const url = solcastPvUrl({ latitude: lat, longitude: lon, capacity: capacityKwp, tilt: arrays[0].tilt, azimuth: arrays[0].azimuth, loss_factor: lossFactor, install_date: installDate });
+      const res = await solcastFetch(url, solcastKey);
+      databaseWork.assertCurrent();
+      if (res.ok) {
+        const data = await res.json();
+        databaseWork.assertCurrent();
+        if (data.forecasts) forecastData = data.forecasts.map(mapSolcastPeriod);
+      } else {
+        errStatus = res.status;
+        retryAfter = res.headers.get('retry-after');
+        errText = `Solcast world PV HTTP ${res.status}`;
+      }
+    } catch (e) {
+      databaseWork.assertCurrent();
+      errText = `Solcast world PV error: ${e.message}`;
+    }
+  }
+  return { forecastData, errText, errStatus, retryAfter };
+}
+
+/**
+ * The solar forecast for a card: `daily` (7 days: kWh, peak kW, weather, and today's production so far), `hourly`
+ * (today's periods and the next 48 hours), the source used, and the weather. `sourceParam` is the source the card
+ * asks for ('auto' by default); `restMap` maps a REST source's fields. Answers `{ error }` when there is no forecast.
+ */
 async function getSolarForecast(sourceParam, restMap) {
   const forecastEnabled = getConfig('forecast_enabled') === 'true';
   if (!forecastEnabled) return { error: 'Forecast disabled' };
@@ -1092,25 +1244,8 @@ async function getSolarForecast(sourceParam, restMap) {
   const now = Date.now();
   const cached = forecastCache[selector];
   if (cached && cached.data && (now - cached.timestamp) < FORECAST_CACHE_MS) {
-    // The PV forecast curve is kept for 3 h (Solcast quota), but
-    // `actual_so_far` is live telemetry (computeTodaySolar(), itself only
-    // 30s-cached) -- it must never be frozen for the full forecast TTL, or
-    // "produced" on the card goes stale for up to 3h. Refresh it on every
-    // cache hit, same as weather.
-    if (cached.data.daily[0]?.date !== localDateString()) {
-      delete forecastCache[selector];
-    } else {
-      const todayDate = localDateString();
-      cached.data.server_today = todayDate;
-      const actualTodayKwh = computeTodaySolar();
-      for (const dayEntry of cached.data.daily) {
-        if (dayEntry.date === todayDate) dayEntry.actual_so_far = actualTodayKwh;
-      }
-      await attachWeather(cached.data, cached.ctx);
-      if (cached.data.source === 'solcast') publishSolcastMetrics(cached.data.hourly);
-      publishForecastRemaining(cached.data);
-      return cached.data;
-    }
+    const fresh = await freshenCachedForecast(selector, cached);
+    if (fresh) return fresh;
   }
 
   const lat = parseFloat(getConfig('solar_latitude')) || null;
@@ -1125,83 +1260,41 @@ async function getSolarForecast(sourceParam, restMap) {
 
   let forecastData = null, source = 'none';
 
-  // D2: auto keeps the Solcast -> Open-Meteo cascade; an explicit pick
-  // uses that path ONLY and hard-errors on failure (no silent cascade).
-  // S2 (AC9): a requesting selector of 'auto' resolves through the global
-  // forecast default: global auto -> cascade; global solcast/open-meteo ->
-  // that path only with the same hard-error semantics as an explicit pick.
-  // An invalid global falls back to 'auto' (cascade). rest: globals are
-  // rejected like explicit rest: picks (S5 owns them).
+  // 'auto' tries Solcast, then Open-Meteo. A source picked by name is the only one tried, and its failure is
+  // reported rather than quietly replaced. A card asking for 'auto' gets the default source from Settings, which
+  // may itself be 'auto' (or a REST source).
   const forecastSel = selector === 'auto' ? resolveDefaultSource('forecast_default_source') : selector;
   if (forecastSel.startsWith('rest:')) return resolveRestSource(forecastSel.slice(5), restMap);
   const wantSolcast = forecastSel === 'auto' || forecastSel === 'solcast';
   const wantOpenMeteo = forecastSel === 'auto' || forecastSel === 'open-meteo';
 
   if (wantSolcast && solcastKey) {
-    // --- Negative-cache check (per selector) ---
+    // A recent failure is remembered: 'auto' moves on to Open-Meteo, 'solcast' reports it.
     const negEntry = solcastNegativeCache[forecastSel];
     if (isNegativeCacheValid(negEntry, now)) {
       if (forecastSel === 'solcast') return buildCachedErrorResponse(negEntry, forecastSel);
-      // auto: skip Solcast fetch, fall through to OM cascade (no record)
+    } else if (!canAttemptSolcastUpstream()) {
+      // Solcast was asked less than an hour ago: treated like a remembered failure.
+      const gateEntry = negEntry || { errorText: 'Upstream gate: Solcast rate limited', firstFailure: now, retryAt: now + SOLCAST_UPSTREAM_GATE_MS, cachedError: true };
+      if (forecastSel === 'solcast') return buildCachedErrorResponse(gateEntry, forecastSel);
     } else {
-      // --- Upstream gate (global 60-min) ---
-      if (!canAttemptSolcastUpstream()) {
-        // Gate closed -> treat as negative-cached
-        const gateEntry = negEntry || { errorText: 'Upstream gate: Solcast rate limited', firstFailure: now, retryAt: now + SOLCAST_UPSTREAM_GATE_MS, cachedError: true };
-        if (forecastSel === 'solcast') return buildCachedErrorResponse(gateEntry, forecastSel);
-        // auto: skip Solcast fetch, fall through to OM cascade
+      recordSolcastUpstreamAttempt();
+      const solcast = await fetchSolcastForecast({ resourceId, arrays, lat, lon, capacityKwp, lossFactor, installDate }, solcastKey);
+      if (solcast.forecastData) {
+        forecastData = solcast.forecastData;
+        source = 'solcast';
+        delete solcastNegativeCache[forecastSel];
       } else {
-        recordSolcastUpstreamAttempt();
-        let solcastErrText = null, solcastErrStatus = null, solcastRetryAfter = null;
-
-        // One site-wide resource ID covers the whole site (Solcast sites can hold
-        // several arrays). Otherwise each array is fetched on its own (its own
-        // rooftop resource, or the world PV API with its size and direction) and
-        // the forecasts are added up. Any array failing fails the lot, so a
-        // partial total is never shown as the whole site.
-        const perArray = !resourceId && (arrays.length > 1 || arrays.some(a => a.solcast_resource_id));
-        const jobs = !perArray
-          ? [resourceId ? { url: solcastRooftopUrl(resourceId), what: 'rooftop' } : (lat && lon ? { url: solcastPvUrl({ latitude: lat, longitude: lon, capacity: capacityKwp, tilt: arrays[0].tilt, azimuth: arrays[0].azimuth, loss_factor: lossFactor, install_date: installDate }), what: 'world PV' } : null)]
-          : arrays.map(a => (a.solcast_resource_id ? { url: solcastRooftopUrl(a.solcast_resource_id), what: `rooftop (${a.name})` }
-            : (lat && lon ? { url: solcastPvUrl({ latitude: lat, longitude: lon, capacity: a.kwp, tilt: a.tilt, azimuth: a.azimuth, loss_factor: lossFactor, install_date: installDate }), what: `world PV (${a.name})` } : null)));
-        const results = [];
-        for (const job of jobs) {
-          if (!job) { solcastErrText = 'Solcast needs a location or a resource ID'; break; }
-          try {
-            const res = await solcastFetch(job.url, solcastKey);
-            databaseWork.assertCurrent();
-            if (!res.ok) { solcastErrStatus = res.status; solcastRetryAfter = res.headers.get('retry-after'); solcastErrText = `Solcast ${job.what} HTTP ${res.status}`; break; }
-            const data = await res.json(); databaseWork.assertCurrent();
-            if (!data.forecasts) { solcastErrText = `Solcast ${job.what}: no forecast`; break; }
-            results.push(data.forecasts.map(mapSolcastPeriod));
-          } catch (e) { databaseWork.assertCurrent(); solcastErrText = `Solcast ${job.what} error: ${e.message}`; break; }
-        }
-        if (results.length === jobs.length && results.length) { forecastData = results.length === 1 ? results[0] : sumForecastPeriods(results); source = 'solcast'; }
-        // A site-wide rooftop that fails still falls back to the world PV API.
-        if (!forecastData && !perArray && resourceId && lat && lon) {
-          try {
-            const res = await solcastFetch(solcastPvUrl({ latitude: lat, longitude: lon, capacity: capacityKwp, tilt: arrays[0].tilt, azimuth: arrays[0].azimuth, loss_factor: lossFactor, install_date: installDate }), solcastKey);
-            databaseWork.assertCurrent();
-            if (res.ok) { const data = await res.json(); databaseWork.assertCurrent(); if (data.forecasts) { forecastData = data.forecasts.map(mapSolcastPeriod); source = 'solcast'; } }
-            else { solcastErrStatus = res.status; solcastRetryAfter = res.headers.get('retry-after'); solcastErrText = `Solcast world PV HTTP ${res.status}`; }
-          } catch (e) { databaseWork.assertCurrent(); solcastErrText = `Solcast world PV error: ${e.message}`; }
-        }
-
-        // --- On failure: populate negative cache (preserve lastGood/lastGoodData) ---
-        if (!forecastData) {
-          const prior = solcastNegativeCache[forecastSel];
-          const entry = computeNegativeCacheEntry(solcastErrText || 'Solcast unavailable', solcastErrStatus, solcastRetryAfter);
-          if (prior && prior.lastGood) { entry.lastGood = prior.lastGood; entry.lastGoodData = prior.lastGoodData; }
-          solcastNegativeCache[forecastSel] = entry;
-          require('./notifications/events').emitEvent('forecast.unavailable', {
-            subject: 'solcast',
-            message: `Solcast forecast failed: ${solcastErrText || 'unavailable'}${solcastErrStatus === 429 ? ' (the daily API quota is used up)' : ''}.`,
-            data: { status: solcastErrStatus || null },
-          });
-        } else {
-          // --- On success: clear negative cache for this selector ---
-          delete solcastNegativeCache[forecastSel];
-        }
+        // Remember the failure (keeping the last good forecast it had), and tell the user.
+        const prior = solcastNegativeCache[forecastSel];
+        const entry = computeNegativeCacheEntry(solcast.errText || 'Solcast unavailable', solcast.errStatus, solcast.retryAfter);
+        if (prior && prior.lastGood) { entry.lastGood = prior.lastGood; entry.lastGoodData = prior.lastGoodData; }
+        solcastNegativeCache[forecastSel] = entry;
+        require('./notifications/events').emitEvent('forecast.unavailable', {
+          subject: 'solcast',
+          message: `Solcast forecast failed: ${solcast.errText || 'unavailable'}${solcast.errStatus === 429 ? ' (the daily API quota is used up)' : ''}.`,
+          data: { status: solcast.errStatus || null },
+        });
       }
     }
   }
@@ -1239,7 +1332,7 @@ async function getSolarForecast(sourceParam, restMap) {
     const date = isNaN(end.getTime()) ? String(f.period_end || '').split('T')[0] : localDateString(end);
     const existing = dailyMap.get(date) || { date, total_kwh: 0, peak_kw: 0, source };
     const n = Number(f.pv_estimate);
-    const pv = Number.isFinite(n) ? n : 0; // AC3a: null/absent -> 0 in sums, never NaN
+    const pv = Number.isFinite(n) ? n : 0; // a missing estimate adds 0 to the day, never NaN
     // pv_estimate is mean kW over the period: energy = kW x period length
     // (Solcast periods are 30 min, Open-Meteo 60 min).
     f.energy_kwh = pv * periodHours(f);
@@ -1265,8 +1358,7 @@ async function getSolarForecast(sourceParam, restMap) {
   }
   const result = { daily, hourly, source, source_label: SOURCE_LABELS[source] || source, server_today: todayDate };
 
-  // D4: effective source is Solcast and its payload carries air_temp /
-  // relative_humidity -> prefer them for weather temp/humidity.
+  // With a Solcast forecast, its temperature and humidity are preferred for the weather.
   const ctx = {
     lat, lon, restMap,
     solcastWx: source === 'solcast' ? pickSolcastWeather(forecastData, Date.now()) : { temp: null, humidity: null }
@@ -1282,11 +1374,10 @@ async function getSolarForecast(sourceParam, restMap) {
 
 
 /**
- * (Re)build result.weather + result.weather_source in place. Open-Meteo is
- * cached for 15 min, so a cached PV forecast still shows current weather.
- * S2 (AC9) global weather default: 'auto' prefers Solcast temp/humidity when
- * this forecast carried them, 'open-meteo' ignores them, 'solcast' uses them
- * when present; rest:<name> replaces the point values from latest_metrics.
+ * (Re)build result.weather and result.weather_source in place. Open-Meteo is cached for 15 min, so a cached PV
+ * forecast still shows current weather. The weather source from Settings: 'auto' prefers Solcast's temperature and
+ * humidity when this forecast carried them, 'open-meteo' ignores them, 'solcast' uses them when present, and
+ * 'rest:<name>' takes the values from that REST source's metrics.
  */
 async function attachWeather(result, ctx) {
   const { lat, lon, restMap, solcastWx } = ctx || {};
@@ -1348,17 +1439,24 @@ async function attachWeather(result, ctx) {
     }
   }
   result.weather = weather;
-  // S2 (AC9, additive): which provider supplied the weather temp/humidity.
+  // Which provider the temperature and humidity came from.
   result.weather_source = weatherSource;
 }
 
+/**
+ * Settings' Test button: today's forecast kWh and peak kW for the settings on the form (or the saved ones), from
+ * Solcast when a key is given, else Open-Meteo.
+ */
 async function testForecast(opts) {
-  // Accept values directly (from form) or fall back to DB config
+  // The form's values, or the saved ones
   const lat = parseFloat(opts?.lat ?? getConfig('solar_latitude'));
   const lon = parseFloat(opts?.lon ?? getConfig('solar_longitude'));
   let formArrays = opts?.arrays;
   if (typeof formArrays === 'string') { try { formArrays = JSON.parse(formArrays); } catch (_) { formArrays = undefined; } }
-  const arrays = getArrays(Array.isArray(formArrays) && formArrays.length ? { arrays: formArrays } : (opts?.capacity != null && opts.capacity !== '' ? { capacity: opts.capacity, tilt: parseFloat(opts.tilt) || 30, azimuth: parseFloat(opts.azimuth) || 180 } : {}));
+  let override = {};
+  if (Array.isArray(formArrays) && formArrays.length) override = { arrays: formArrays };
+  else if (opts?.capacity != null && opts.capacity !== '') override = { capacity: opts.capacity, tilt: parseFloat(opts.tilt) || 30, azimuth: parseFloat(opts.azimuth) || 180 };
+  const arrays = getArrays(override);
   const capacityKwp = arrays.reduce((sum, a) => sum + a.kwp, 0);
   if (isNaN(lat) || isNaN(lon) || !(capacityKwp > 0)) throw new Error('Invalid location or capacity');
   const solcastKey = opts?.api_key ?? getConfig('solcast_api_key');
@@ -1369,15 +1467,18 @@ async function testForecast(opts) {
   // kWh today and the peak kW from forecast periods (periods can be 30 or 60 minutes).
   const summarise = list => list.reduce((acc, f) => {
     if (localDateString(new Date(f.period_end)) !== today) return acc;
-    acc.kwh += (Number(f.pv_estimate) || 0) * periodHours(f); acc.peak = Math.max(acc.peak, Number(f.pv_estimate) || 0); return acc;
+    acc.kwh += (Number(f.pv_estimate) || 0) * periodHours(f);
+    acc.peak = Math.max(acc.peak, Number(f.pv_estimate) || 0);
+    return acc;
   }, { kwh: 0, peak: 0 });
   let source = 'none', result = { kwh: 0, peak: 0 };
 
   if (solcastKey) {
     const perArray = !resourceId && (arrays.length > 1 || arrays.some(a => a.solcast_resource_id));
+    const worldPv = (capacity, a) => solcastPvUrl({ latitude: lat, longitude: lon, capacity, tilt: a.tilt, azimuth: a.azimuth, loss_factor: lossFactor, install_date: installDate });
     const urls = !perArray
-      ? [resourceId ? solcastRooftopUrl(resourceId) : solcastPvUrl({ latitude: lat, longitude: lon, capacity: capacityKwp, tilt: arrays[0].tilt, azimuth: arrays[0].azimuth, loss_factor: lossFactor, install_date: installDate })]
-      : arrays.map(a => (a.solcast_resource_id ? solcastRooftopUrl(a.solcast_resource_id) : solcastPvUrl({ latitude: lat, longitude: lon, capacity: a.kwp, tilt: a.tilt, azimuth: a.azimuth, loss_factor: lossFactor, install_date: installDate })));
+      ? [resourceId ? solcastRooftopUrl(resourceId) : worldPv(capacityKwp, arrays[0])]
+      : arrays.map(a => (a.solcast_resource_id ? solcastRooftopUrl(a.solcast_resource_id) : worldPv(a.kwp, a)));
     try {
       const lists = [];
       for (const url of urls) {
@@ -1399,4 +1500,30 @@ async function testForecast(opts) {
   return { source, arrays: arrays.length, capacity_kwp: +capacityKwp.toFixed(2), today_estimate_kwh: result.kwh.toFixed(2), peak_kw: result.peak.toFixed(2) };
 }
 
-module.exports = { solcastPvUrl, solcastWeatherUrl, solcastRooftopUrl, mapSolcastWeatherPeriod, mergeSolcastWeather, attachSolcastWeatherData, publishSolcastMetrics, solcastBudgetAllows, solcastRequestsToday, solcastDailyLimit, accumulateDayWeather, finishDayWeather, SOLCAST_WEATHER_PARAMS, SOLCAST_WEATHER_CORE, SOLCAST_METRIC_UNITS, SOLCAST_FORMAT, resetSolcastWeather: () => { solcastWeatherCache = { at: 0, byEnd: new Map(), params: 'all' }; solcastWeatherOffUntil = 0; lastSolcastMetricsAt = 0; }, getArrays, openMeteoAzimuth, sumForecastPeriods, getOpenMeteoArrays, withTodaysEarlierPeriods, fillPeriodWeather, computeSolarForDate, computeTodaySolar, getSolarForecast, testForecast, weatherCodeMap, DEFAULT_WEATHER, describeWeatherCode, parseOpenMeteo, buildOpenMeteoWeather, periodHours, compassPoint, mapSolcastPeriod, normalizeSourceSelector, pickSolcastWeather, clearForecastCache, resolveDefaultSource, shouldInvalidateForecastCache, FORECAST_CACHE_KEYS, resolveRestSource, REST_DEFAULT_ALIASES, solcastNegativeCache, solcastLastUpstreamAttempt, SOLCAST_UPSTREAM_GATE_MS, SOLCAST_NEGATIVE_TTL_TRANSPORT_MS, SOLCAST_NEGATIVE_TTL_429_BASE_MS, SOLCAST_NEGATIVE_TTL_MAX_MS, clearSolcastNegativeCache, isNegativeCacheValid, computeNegativeCacheEntry, canAttemptSolcastUpstream, recordSolcastUpstreamAttempt, recordSolcastSuccess, buildCachedErrorResponse };
+module.exports = {
+  // Solcast
+  solcastPvUrl, solcastWeatherUrl, solcastRooftopUrl, SOLCAST_FORMAT,
+  mapSolcastPeriod, mapSolcastWeatherPeriod, mergeSolcastWeather, attachSolcastWeatherData, publishSolcastMetrics,
+  solcastBudgetAllows, solcastRequestsToday, solcastDailyLimit,
+  SOLCAST_WEATHER_PARAMS, SOLCAST_WEATHER_CORE, SOLCAST_METRIC_UNITS,
+  resetSolcastWeather: () => {
+    solcastWeatherCache = { at: 0, byEnd: new Map(), params: 'all' };
+    solcastWeatherOffUntil = 0;
+    lastSolcastMetricsAt = 0;
+  },
+  // Solcast failures and the hourly gate
+  solcastNegativeCache, solcastLastUpstreamAttempt, SOLCAST_UPSTREAM_GATE_MS,
+  SOLCAST_NEGATIVE_TTL_TRANSPORT_MS, SOLCAST_NEGATIVE_TTL_429_BASE_MS, SOLCAST_NEGATIVE_TTL_MAX_MS,
+  clearSolcastNegativeCache, isNegativeCacheValid, computeNegativeCacheEntry, canAttemptSolcastUpstream,
+  recordSolcastUpstreamAttempt, recordSolcastSuccess, buildCachedErrorResponse,
+  // Arrays and Open-Meteo
+  getArrays, openMeteoAzimuth, sumForecastPeriods, getOpenMeteoArrays, parseOpenMeteo, buildOpenMeteoWeather,
+  // Weather
+  accumulateDayWeather, finishDayWeather, withTodaysEarlierPeriods, fillPeriodWeather, pickSolcastWeather,
+  weatherCodeMap, DEFAULT_WEATHER, describeWeatherCode, periodHours, compassPoint,
+  // Sources and caches
+  normalizeSourceSelector, clearForecastCache, resolveDefaultSource, shouldInvalidateForecastCache, FORECAST_CACHE_KEYS,
+  resolveRestSource, REST_DEFAULT_ALIASES,
+  // Today's production and the forecast
+  computeSolarForDate, computeTodaySolar, getSolarForecast, testForecast,
+};
