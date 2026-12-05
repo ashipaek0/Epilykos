@@ -1,4 +1,14 @@
 'use strict';
+/**
+ * Child process started by restorePreparation.js (through sqliteCheck.runSqliteProcess):
+ *   node restorePrepareCheck.js <backup> <copy>
+ *
+ * Copies the backup, opens the copy with the app's own database code (which migrates it to the
+ * current layout), proves the copy accepts the kinds of writes Epilykos makes, checks it with
+ * SQLite's quick_check, and turns it into a single self-contained file. Reports
+ * `{ ok, bytes }` or `{ ok: false, error, code }` to the parent. Runs in its own process so a
+ * broken or hostile backup can't take the server down with it.
+ */
 const fs = require('node:fs');
 const { syncPath } = require('./fsSync');
 const { randomUUID } = require('node:crypto');
@@ -9,8 +19,8 @@ try {
   fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
   database.initializeDatabase({ filePath: destination });
   handle = database.getDb();
-  // Exercise the writes used for config and numeric/text telemetry. Roll back
-  // both probes and their triggers so no synthetic readings enter the restore.
+  // Try the writes Epilykos makes (a setting, a number reading, a text reading), then undo them
+  // all, so no test values end up in the restored data.
   const probe = '.restore-probe-' + randomUUID();
   const timestamp = Math.floor(Date.now() / 1000);
   handle.exec('SAVEPOINT restore_write_probe');
@@ -31,7 +41,7 @@ try {
   } finally { handle.exec('ROLLBACK TO restore_write_probe; RELEASE restore_write_probe'); }
   const rows = handle.pragma('quick_check');
   if (rows.length !== 1 || rows[0].quick_check !== 'ok') throw new Error('Prepared database failed SQLite quick_check');
-  // Convert only this private copy to a standalone file; never touch the source.
+  // Make the copy a single file (no WAL beside it). Only the copy: the backup itself is never touched.
   if (handle.pragma('journal_mode = DELETE', { simple: true }) !== 'delete') throw new Error('Cannot finalize prepared database');
   handle.close(); handle = null;
   syncPath(destination);

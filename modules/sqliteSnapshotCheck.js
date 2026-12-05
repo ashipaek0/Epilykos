@@ -1,7 +1,19 @@
 'use strict';
+/**
+ * Child process started by sqliteCheck.inspectSqliteFile:
+ *   node sqliteSnapshotCheck.js <file> backup|restore
+ *
+ * Opens the file read-only (with SQLite's untrusted-schema protection on) and runs quick_check.
+ * For a restore, also checks it is an Epilykos database: the tables config, metrics and
+ * latest_metrics, with the columns and keys the app relies on. Sends back { ok, ... }.
+ */
 const Database = require('better-sqlite3');
-// SQLite's ordered declared-type rules, not an exact type-name comparison:
-// https://www.sqlite.org/datatype3.html#determination_of_column_affinity
+
+/**
+ * The storage type SQLite gives a column from its declared type, following SQLite's own rules
+ * (https://www.sqlite.org/datatype3.html#determination_of_column_affinity), so "BIGINT" counts
+ * as INTEGER and "VARCHAR(20)" as TEXT.
+ */
 function affinity(type) {
   const name = type.toUpperCase();
   if (name.includes('INT')) return 'INTEGER';
@@ -22,6 +34,7 @@ try {
     const version = db.pragma('user_version', { simple: true });
     if (version !== 0) throw new Error('The backup declares an unsupported database format version');
     const tables = db.pragma('table_list');
+    // The tables, columns (by storage type) and primary keys a backup must have to be restorable.
     const required = {
       config: { columns: { key: 'TEXT', value: 'TEXT' }, key: ['key'] },
       metrics: { columns: { timestamp: 'INTEGER', metric: 'TEXT', value: 'REAL' }, key: ['timestamp', 'metric'] },

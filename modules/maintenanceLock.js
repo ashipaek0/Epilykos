@@ -1,8 +1,21 @@
 'use strict';
-
+/**
+ * Named locks, so long jobs that mustn't overlap take turns.
+ *
+ * The important one is "maintenance": backups, snapshots, restores, database checks and updates
+ * all take it. On an Epilykos box it is also a file lease shared with the operating system's own
+ * maintenance (EPILYKOS_MAINTENANCE_LOCK), and it respects the guard that blocks work while an OS
+ * update is pending.
+ *
+ *   const release = await acquireLock('maintenance', { timeoutMs: 5000 });
+ *   try { ... } finally { release(); }
+ *
+ * A wait longer than `timeoutMs` fails with code LOCK_BUSY.
+ */
 const DEFAULT_TIMEOUT_MS = 5000;
-const locks = new Map();
+const locks = new Map();   // label → { held, waiters: [{ grant, resolve, timer }] }
 
+/** The in-process part of a lock: first come, first served. */
 function acquireLocalLock(label, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   if (typeof label !== 'string' || !label) return Promise.reject(new TypeError('Lock label must be a non-empty string'));
   let state = locks.get(label);
@@ -39,9 +52,10 @@ function acquireLocalLock(label, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
 }
 
 /**
- * `maintenance` also respects the EpilykosOS update guard, read while the
- * shared lease is held. Pass `allowPendingOsUpdate: true` for work that does
- * not change the app's data compatibility (backups, snapshots, checks).
+ * Takes a lock; resolves to its release function. For "maintenance" the file lease (when there is
+ * one) is taken too, within what is left of the timeout, and its handle is put on
+ * `release.leaseFd` so child processes can keep it. Work that can't change the app's data format
+ * (backups, snapshots, checks) passes `allowPendingOsUpdate: true` to run despite a pending update.
  */
 async function acquireLock(label, options = {}) {
   const started = performance.now();
@@ -56,18 +70,20 @@ async function acquireLock(label, options = {}) {
         ? Math.max(0, timeout - (performance.now() - started)) : Infinity;
       const lease = await require('./maintenanceFileLock').acquireFileLease(file, budget);
       release = () => { lease.release(); releaseLocal(); };
-      release.leaseFd = lease.fd; // a native child can retain this same kernel lease
+      release.leaseFd = lease.fd;   // passed to child processes, which then hold the same lease
     }
     require('./osUpdateGuard').assertAllowed({ allowPending: options.allowPendingOsUpdate === true });
     return release;
   } catch (error) { release(); throw error; }
 }
 
+/** Runs `fn` while holding the lock. */
 async function withLock(label, fn, options) {
   const release = await acquireLock(label, options);
   try { return await fn(); } finally { release(); }
 }
 
+/** Drops every lock and lets every waiter through (tests only). */
 function reset() {
   for (const state of locks.values()) {
     for (const waiter of state.waiters) {

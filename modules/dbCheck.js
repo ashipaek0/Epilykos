@@ -1,5 +1,14 @@
-/** Background SQLite integrity checks. Results survive a damaged config table. */
 'use strict';
+/**
+ * Checks the database for damage in the background, with SQLite's quick_check:
+ *   - a minute after start-up when the last run didn't stop cleanly (a power cut, a crash);
+ *   - otherwise once a week;
+ *   - and on request from Settings → Health.
+ *
+ * A `.running` marker file is written at start-up and removed on a clean stop: finding it at the
+ * next start means the last stop wasn't clean. The result goes in `db-check.json` beside the
+ * database, rather than in the database, so it can still be read when the database is damaged.
+ */
 const fs = require('fs');
 const path = require('path');
 const { syncFd } = require('./fsSync');
@@ -8,10 +17,16 @@ const { DB_PATH } = require('./database');
 const { logger } = require('./logger');
 const { acquireLock } = require('./maintenanceLock');
 const WEEK_MS = 7 * 86400000;
-let file = DB_PATH, marker = path.join(path.dirname(DB_PATH), '.running');
+
+let file = DB_PATH;
+let marker = path.join(path.dirname(DB_PATH), '.running');
 let resultFile = path.join(path.dirname(DB_PATH), 'db-check.json');
 let running = null, controller = null, timers = [], stopping = false;
+
+/** The last check's result: { ok, problems, at, reason, ms }, or null. */
 function last() { try { return JSON.parse(fs.readFileSync(resultFile, 'utf8')); } catch (_) { return null; } }
+
+/** Writes the running marker. Returns true when one was already there: the last stop wasn't clean. */
 function markStart() {
   const unclean = fs.existsSync(marker);
   try {
@@ -20,15 +35,19 @@ function markStart() {
   } catch (e) { logger.warn(`[db-check] Cannot write running marker: ${e.message}`); }
   return unclean;
 }
-function markCleanStop() { try { fs.unlinkSync(marker); } catch (_) {} }
+/** Removes the running marker on a clean shutdown. */
+function markCleanStop() { try { fs.unlinkSync(marker); } catch (_) { /* already gone */ } }
+
+/** Whether a week has passed since the last check (or there has never been one). */
 function weeklyDue(now = Date.now()) {
   const at = Date.parse((last() || {}).at);
   return !Number.isFinite(at) || now - at >= WEEK_MS;
 }
+/** Runs a check now (or returns the one already running). */
 function run(reason = 'manual check') {
   if (running) return running;
   stopping = false;
-  // Serialize with backup/restore: never inspect an inode while it is being replaced.
+  // Under the maintenance lock, so we never check a file a restore is in the middle of replacing.
   running = Promise.resolve().then(async () => {
     let release;
     try {
@@ -39,8 +58,7 @@ function run(reason = 'manual check') {
       controller = new AbortController();
       let result;
       try {
-        // A worker thread cannot interrupt native SQLite. The supervised child
-        // can be killed and reaped, retaining the shared lease until it exits.
+        // In a child process, which can be killed at shutdown even mid-check.
         const message = await runSqliteProcess('dbCheckProcess.js', [file], {
           signal: controller.signal,
           leaseFds: release.leaseFd === undefined ? [] : [release.leaseFd]
@@ -64,6 +82,7 @@ function run(reason = 'manual check') {
   }).finally(() => { running = null; });
   return running;
 }
+/** Schedules the checks; returns true when the last stop wasn't clean. */
 function start() {
   const unclean = markStart();
   const tick = () => { if (weeklyDue()) run('weekly check'); };
@@ -72,6 +91,7 @@ function start() {
   timers.forEach(t => t.unref());
   return unclean;
 }
+/** Cancels a running check and the timers (at shutdown). */
 async function stop() {
   stopping = true;
   timers.forEach(t => { clearTimeout(t); clearInterval(t); }); timers = [];
