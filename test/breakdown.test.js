@@ -89,7 +89,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
     assert.ok(parts.daily_solar.days[day].inv1_pv1_power > 0 && parts.daily_solar.days[day].inv1_pv > 0, 'nested parts kept too');
     assert.deepStrictEqual(parts.daily_solar.tree.map(p => p.label), ['Phocos 1', 'Phocos 2']);
     const route = read('routes/metrics.js');
-    assert.match(route, /attachParts\(result, dateArray\[0\], dateArray\[dateArray\.length - 1\], row => \[row\.day\]\);/);
+    assert.match(route, /attachParts\(result, dates\[0\], dates\[dates\.length - 1\], row => \[row\.day\]\);/);
     assert.match(route, /attachParts\(result, `\$\{months\[0\]\.key\}-01`/, 'months add up their days');
     assert.match(read('modules/database.js'), /CREATE TABLE IF NOT EXISTS combined_part_daily/);
   });
