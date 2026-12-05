@@ -212,7 +212,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
     for (const [f, el] of Object.entries(cards)) {
       const src = read(`public/js/components/${f}.js`);
       assert.match(src, new RegExp(`markBreakdown\\(${el}, ?(block\\.)?config\\)`), `${f} keeps the setting`);
-      assert.match(src, new RegExp(`applyBreakdowns\\(${el}, ?state, ?`), `${f} draws the parts`);
+      assert.match(src, new RegExp(`applyBreakdowns\\(\\s*${el},\\s*state,\\s*`), `${f} draws the parts`);
     }
     const ed = read('public/js/editor.js');
     assert.match(ed, /var BREAKDOWN_VALUE_TYPES = \['gauge-card', 'configurable-gauge', 'half-gauge', 'half-gauge-2', 'bar-gauge', 'bar-gauge-retro', 'metric-cards', 'multi-value', 'metric-trend', 'dual-metric', 'data-table-daily', 'data-table-monthly'\];/);

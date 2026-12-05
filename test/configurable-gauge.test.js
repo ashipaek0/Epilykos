@@ -73,7 +73,7 @@ const fs = require('fs'), path = require('path'), assert = require('assert');
     const component = fs.readFileSync(path.join(__dirname, '../public/js/components/configurableGaugeCard.js'), 'utf8');
     assert.match(component, /const effectColor = c\.style === 'gradient'/);
     assert.match(component, /const effect = c\.style === 'glow'/);
-    assert.match(component, /path\(d, effectColor, width, 'configurable-gauge-segment-fill',[^\n]*\$\{effect\}/);
+    assert.match(component, /path\(\s*d,\s*effectColor,\s*width,\s*'configurable-gauge-segment-fill',[^;]*\$\{effect\}/);
   });
   await test('renders each segmented palette color for flat, glow, and per-segment gradient styles', async () => {
     const componentPath = path.join(__dirname, '../public/js/components/configurableGaugeCard.js');
