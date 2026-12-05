@@ -47,16 +47,30 @@ function backupName(now) {
   const stamp = new Date(now).toISOString().replace(/[:.]/g, '-').slice(0, 19);
   return `epilykos-backup-${stamp}-${crypto.randomBytes(3).toString('hex')}.epkb`;
 }
-const timeOfName = name => { const m = /(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)/.exec(name); return m ? Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`) : 0; };
+/** When a copy was made, from the time stamped in its name (0 when there is none). */
+function timeOfName(name) {
+  const m = /(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)/.exec(name);
+  return m ? Date.parse(`${m[1]}T${m[2]}:${m[3]}:${m[4]}Z`) : 0;
+}
 
 function createCloudBackup({
   getConfig, setConfig, latestSnapshot, snapshotNow, dataDir, emit = () => {}, restore, readSpace,
   now = Date.now, makeDestination, logger = { info() {}, warn() {} }, google
 }) {
   const auth = google || createGoogleAuth(require('./googleClient'));
+  // Google Drive's saved sign-in (refresh token) and folder. save() merges; a field set to undefined is removed.
   const googleTokens = {
-    get() { try { const raw = getConfig(GOOGLE_KEY); return raw ? JSON.parse(raw) : {}; } catch (_) { return {}; } },
-    save(patch) { const next = { ...googleTokens.get(), ...patch }; for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k]; setConfig(GOOGLE_KEY, JSON.stringify(next)); }
+    get() {
+      try {
+        const raw = getConfig(GOOGLE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) { return {}; }
+    },
+    save(patch) {
+      const next = { ...googleTokens.get(), ...patch };
+      for (const k of Object.keys(next)) if (next[k] === undefined) delete next[k];
+      setConfig(GOOGLE_KEY, JSON.stringify(next));
+    },
   };
   const destinationFor = makeDestination || (settings => {
     if (settings && settings.type === 'folder') return createFolderDestination(settings, { dataDir });
@@ -67,11 +81,23 @@ function createCloudBackup({
 
   let running = null, phase = 'idle', timer = null;
 
+  /** A saved JSON setting over `fallback` (so new fields get their defaults). */
   function readJson(key, fallback) {
-    try { const raw = getConfig(key); return raw ? { ...fallback, ...JSON.parse(raw) } : { ...fallback }; } catch (_) { return { ...fallback }; }
+    try {
+      const raw = getConfig(key);
+      return raw ? { ...fallback, ...JSON.parse(raw) } : { ...fallback };
+    } catch (_) { return { ...fallback }; }
   }
-  const settings = () => { const s = readJson(CONFIG_KEY, DEFAULTS); s.destination = { ...DEFAULTS.destination, ...(s.destination || {}) }; return s; };
-  const state = () => readJson(STATUS_KEY, { lastOkAt: null, lastAt: null, lastName: null, lastBytes: null, lastError: null, attempts: 0, retryAt: 0, warnAt: 0, overdueWarnAt: 0, enabledAt: null, dueNow: false });
+  const settings = () => {
+    const s = readJson(CONFIG_KEY, DEFAULTS);
+    s.destination = { ...DEFAULTS.destination, ...(s.destination || {}) };
+    return s;
+  };
+  // How the backups have gone: the last good one, the last try and its error, retries and warnings.
+  const state = () => readJson(STATUS_KEY, {
+    lastOkAt: null, lastAt: null, lastName: null, lastBytes: null, lastError: null,
+    attempts: 0, retryAt: 0, warnAt: 0, overdueWarnAt: 0, enabledAt: null, dueNow: false,
+  });
   const saveState = s => setConfig(STATUS_KEY, JSON.stringify(s));
 
   function publicSettings(s = settings()) {
@@ -128,8 +154,19 @@ function createCloudBackup({
       || next.passphrase !== before.passphrase || next.schedule !== before.schedule;
     setConfig(CONFIG_KEY, JSON.stringify(next));
     const s = state();
-    if (next.enabled && (!before.enabled || changed)) { s.enabledAt = s.enabledAt && before.enabled ? s.enabledAt : now(); s.dueNow = true; s.retryAt = 0; s.attempts = 0; s.lastError = null; saveState(s); }
-    if (!next.enabled) { s.dueNow = false; saveState(s); }
+    // Turned on, or its settings changed: a backup is due straight away, with a clean slate.
+    if (next.enabled && (!before.enabled || changed)) {
+      s.enabledAt = s.enabledAt && before.enabled ? s.enabledAt : now();
+      s.dueNow = true;
+      s.retryAt = 0;
+      s.attempts = 0;
+      s.lastError = null;
+      saveState(s);
+    }
+    if (!next.enabled) {
+      s.dueNow = false;
+      saveState(s);
+    }
     return publicSettings(next);
   }
 
@@ -238,7 +275,9 @@ function createCloudBackup({
         const st = state();
         let message = String(error && error.message || error).slice(0, 300);
         if (!/[.!?]$/.test(message)) message += '.';
-        st.attempts = (st.attempts || 0) + 1; st.lastAt = started; st.lastError = message;
+        st.attempts = (st.attempts || 0) + 1;
+        st.lastAt = started;
+        st.lastError = message;
         st.retryAt = now() + RETRY[Math.min(st.attempts, RETRY.length) - 1];
         if (!st.warnAt || now() - st.warnAt >= WARN_EVERY) {
           st.warnAt = now();
@@ -285,10 +324,15 @@ function createCloudBackup({
 
   async function readStart(dest, name, size) {
     const wanted = envelope.HEADER_BYTES + envelope.FRAME_BYTES;
-    const chunks = []; let have = 0;
+    const chunks = [];
+    let have = 0;
     const source = dest.get(name);
     try {
-      for await (const chunk of source) { chunks.push(chunk); have += chunk.length; if (have >= wanted) break; }
+      for await (const chunk of source) {
+        chunks.push(chunk);
+        have += chunk.length;
+        if (have >= wanted) break;
+      }
     } finally { source.destroy(); }
     return Buffer.concat(chunks).subarray(0, wanted);
   }
@@ -356,7 +400,13 @@ function createCloudBackup({
     if (token) await auth.revoke(token);
     googleTokens.save({ refresh_token: undefined, folder_id: undefined });
     const current = settings();
-    if (current.destination.type === 'gdrive' && current.enabled) { setConfig(CONFIG_KEY, JSON.stringify({ ...current, enabled: false })); const st = state(); st.dueNow = false; saveState(st); }
+    // Backups were going to Google Drive: they stop until another destination is chosen.
+    if (current.destination.type === 'gdrive' && current.enabled) {
+      setConfig(CONFIG_KEY, JSON.stringify({ ...current, enabled: false }));
+      const st = state();
+      st.dueNow = false;
+      saveState(st);
+    }
     return { connected: false };
   }
 
