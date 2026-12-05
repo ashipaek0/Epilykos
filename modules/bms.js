@@ -1,26 +1,36 @@
+/**
+ * Bluetooth battery monitors (BMS), and the battery banks that group batteries together.
+ *
+ * Each battery is read on its own interval (modules/bmsInterval.js); a timer ticks every few seconds and reads the
+ * ones that are due, one after another over the one Bluetooth adapter. A reading is saved as bms_<name>_<key> (what
+ * the banks are computed from) and also under any metric names the user mapped. Banks are computed after each round,
+ * from Bluetooth and wired batteries alike (modules/bmsAggregator.js).
+ *
+ * Bluetooth runs inside this container (modules/ble.js). Setting BMS_BRIDGE_URL uses the old separate bms-bridge
+ * container instead; that is deprecated and only kept so older installs keep working.
+ */
 const { getConfig, queueMetricValue } = require('./database');
 const { logger } = require('./logger');
 const { createBackoff } = require('./pollBackoff');
-const backoff = createBackoff('BMS');
 const { computeBankAggregates } = require('./bmsAggregator');
 const ble = require('./ble');
 const { unitOfBmsKey } = require('./bmsUnits');
 const databaseWork = require('./databaseWork');
 const { TICK_S, deviceInterval, createDueTracker, devicesByName } = require('./bmsInterval');
 
+const backoff = createBackoff('BMS');
 let bmsPollInterval = null;
 let bmsPollingActive = false;
 const due = createDueTracker();      // when each battery was last tried
 const bankLast = new Map();          // when each bank was last computed
 
-// Bluetooth BMS runs inside this container (modules/ble.js). Setting
-// BMS_BRIDGE_URL keeps using a separately deployed legacy bms-bridge sidecar
-// instead — deprecated, kept so existing installs keep working on upgrade.
+/** The old bms-bridge container's address when BMS_BRIDGE_URL is set, else null (built-in Bluetooth). */
 function legacyBridgeUrl() {
   const url = (process.env.BMS_BRIDGE_URL || '').trim();
   return url ? url.replace(/\/+$/, '') : null;
 }
 
+/** A Bluetooth or bridge failure, with the HTTP status and code the settings routes answer with. */
 class BmsBackendError extends Error {
   constructor(message, status = 502, code = 'ble_error') {
     super(message);
@@ -42,6 +52,7 @@ function statusForCode(code) {
   }
 }
 
+/** A JSON request to the old bridge, with its failures turned into BmsBackendError. */
 async function legacyFetchJson(url, timeoutMs) {
   let res;
   try {
@@ -74,13 +85,13 @@ async function scanDevices(force = false) {
   }
 }
 
+// The BMS type a user may pick when detecting it fails: an aiobmsble plugin name, such as 'jbd_bms'.
+const BMS_TYPE_RE = /^[a-z0-9]+(_[a-z0-9]+)*_bms$/;
+
 /**
  * Read one sample from a Bluetooth BMS.
  * @returns {Promise<Object<string, number>>}
  */
-// aiobmsble plugin names a user may force when auto-detection fails.
-const BMS_TYPE_RE = /^[a-z0-9]+(_[a-z0-9]+)*_bms$/;
-
 async function readDevice(address, bmsType = '') {
   const bridge = legacyBridgeUrl();
   if (bridge) {
@@ -102,11 +113,11 @@ function storeSample(device, data, now) {
   for (const [key, val] of Object.entries(data)) {
     if (val === null || val === undefined) continue;
     if (typeof val === 'object' && !Array.isArray(val)) continue;
-    // Always store raw metric: bms_<device_name>_<key> (aggregator needs this)
+    // Always saved as bms_<name>_<key>: the banks are computed from these.
     const safeName = `bms_${device.name}_${key}`.replace(/[^a-zA-Z0-9_]/g, '_');
     const unit = unitOfBmsKey(key);
     queueMetricValue(safeName, val, now, unit);
-    // If device has metric mappings, also publish under the mapped name
+    // And under the user's own name for it, when there is one.
     if (hasMappings && mappings[key]) {
       queueMetricValue(mappings[key], val, now, unit);
     }
@@ -206,17 +217,18 @@ async function pollBMS({ dueOnly = false } = {}) {
       }
     }
 
-    // Compute bank aggregates after the devices are read
     await computeBanks({ dueOnly });
   } finally {
     bmsPollingActive = false;
   }
 }
 
+/** Starts (or restarts, after the settings are saved) the battery timer. */
 function startBmsPolling() {
   if (bmsPollInterval) clearInterval(bmsPollInterval);
   backoff.reset();   // saving settings retries every pack straight away
-  due.reset(); bankLast.clear();
+  due.reset();
+  bankLast.clear();
   const backend = legacyBridgeUrl() ? `legacy bridge ${legacyBridgeUrl()}` : 'built-in Bluetooth';
   logger.info(`BMS polling started: each battery on its own interval (default ${parseInt(getConfig('bms_poll_interval')) || 30}s), backend=${backend}`);
   const run = () => pollBMS({ dueOnly: true }).catch(err => logger.error(`BMS poll failed: ${err.message}`));
@@ -233,7 +245,7 @@ function stopBmsPolling() {
     clearInterval(bmsPollInterval);
     bmsPollInterval = null;
   }
-  // An in-flight read retains exclusion until its own finally completes.
+  // A read already under way finishes on its own; until then pollBMS won't start another.
 }
 
 module.exports = {

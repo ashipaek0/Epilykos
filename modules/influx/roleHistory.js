@@ -22,6 +22,8 @@ const { ROLE_TO_COL } = require('../history');
 
 const DAY = 86400;
 const INSTANT = ['consumption', 'solar', 'battery_charge', 'battery_discharge', 'grid_import', 'grid_export', 'battery_soc', 'generator'];
+// The summary columns history_5m keeps for each power field.
+const SUMMARY_SUFFIXES = ['avg', 'min', 'max', 'count', 'last_value', 'last_timestamp'];
 const DAILY = ['daily_consumption', 'daily_solar', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export', 'daily_generator'];
 const bucketOf = t => Math.floor(t / BUCKET_SECONDS) * BUCKET_SECONDS;
 
@@ -62,8 +64,11 @@ function buildRoleHistory(db, { from, to, roleMetrics, onlyMetrics, now = Math.f
   const taken = b => !!(has5m.get(b) || hasRaw.get(b, b + BUCKET_SECONDS));
 
   // ── history_5m ──
+  // Only the columns this database has (older databases lack some).
   const cols5 = ['bucket_start'];
-  for (const f of INSTANT) for (const suffix of ['avg', 'min', 'max', 'count', 'last_value', 'last_timestamp']) if (h5.has(`${f}_${suffix}`)) cols5.push(`${f}_${suffix}`);
+  for (const f of INSTANT) {
+    for (const suffix of SUMMARY_SUFFIXES) if (h5.has(`${f}_${suffix}`)) cols5.push(`${f}_${suffix}`);
+  }
   for (const f of DAILY) if (h5.has(`${f}_last`)) cols5.push(`${f}_last`);
   const battery = ['battery_power_sum', 'battery_power_avg', 'battery_power_min', 'battery_power_max', 'battery_power_count', 'battery_power_last_value', 'battery_power_last_timestamp'];
   const hasBattery = battery.every(c => h5.has(c));
@@ -98,8 +103,15 @@ function buildRoleHistory(db, { from, to, roleMetrics, onlyMetrics, now = Math.f
           for (const f of INSTANT) {
             const v = row[f];
             const n = v ? Math.max(2, v.count) : 0;   // ≥ 2: a rolled-up 5 minutes, not one sample
-            const pick = { avg: v ? v.avg : null, min: v ? v.min : null, max: v ? v.max : null, count: n, last_value: v ? v.avg : null, last_timestamp: v ? b : null };
-            for (const suffix of ['avg', 'min', 'max', 'count', 'last_value', 'last_timestamp']) if (h5.has(`${f}_${suffix}`)) values.push(pick[suffix]);
+            const pick = {
+              avg: v ? v.avg : null,
+              min: v ? v.min : null,
+              max: v ? v.max : null,
+              count: n,
+              last_value: v ? v.avg : null,
+              last_timestamp: v ? b : null,
+            };
+            for (const suffix of SUMMARY_SUFFIXES) if (h5.has(`${f}_${suffix}`)) values.push(pick[suffix]);
           }
           for (const f of DAILY) if (h5.has(`${f}_last`)) values.push(row[f] ? row[f].max : null);   // a counter's latest is its highest
           if (hasBattery) {
