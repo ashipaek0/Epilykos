@@ -1,8 +1,22 @@
 /**
- * Energy Metrics & Telemetry Routes
+ * The dashboard's data (mounted at /api). Mostly public: visitors get what the dashboards shared with
+ * them show (modules/publicMetrics.js), signed-in users everything.
  *
- * Provides REST API endpoints for current power state, time-series history,
- * daily/monthly energy rollups, grid timeline, solar forecasts, and dashboard configurations.
+ *   GET /dashboard-state       everything a dashboard page shows (also pushed over the live connection)
+ *   GET /dashboard-config      the dashboards (a visitor gets the ones shared with them)
+ *   GET /public-config         title, logo, colours and the other look settings
+ *   GET /current               the latest role readings in kW / kWh
+ *   GET /metrics/current       every metric's latest value      GET /metrics/names   their names
+ *   GET /metrics/history       one metric over a time range
+ *   GET /history               role history over a range, for the power chart
+ *   GET /history/power-stats   mean, min, max and latest power over a range
+ *   GET /energy/hourly         a day's energy per hour (with the forecast)
+ *   GET /daily  /monthly       energy per day / per month
+ *   GET /peaks  /histogram     the daily peaks, and how the readings are spread
+ *   GET /grid/status  /grid/timeline     the grid now, and when it was on and off
+ *   GET /savings               what the solar saved
+ *   GET /solar-forecast  /solar/intraday the forecast, and today's forecast against what came in
+ *   GET /network-config        the local and remote addresses, for the app's connection switching
  *
  * @module routes/metrics
  */
@@ -137,11 +151,33 @@ function computeGeneratorCost(db) {
   return out.available && !(out.price > 0) ? { available: false, needsPrice: true } : out;
 }
 
+const NO_TIMELINE = { configured: false, available: false, segments: [], windowStart: 0, windowEnd: 0 };
+const DAILY_FIELDS = ['daily_solar', 'daily_consumption', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export', 'daily_generator'];
+
+/**
+ * Hours on per period, the 24-hour timeline and the last 30 days, for the grid or the generator.
+ * All zeros when no status metric is set up for it.
+ */
+async function onOffSummary(status, { hours, timeline, daily }) {
+  const [day, week, month, year, all, line] = status.configured
+    ? await Promise.all([hours('day'), hours('week'), hours('month'), hours('year'), hours('all'), timeline()])
+    : [0, 0, 0, 0, 0, NO_TIMELINE];
+  return {
+    hours: { day, week, month, year, all, configured: status.configured, available: status.available },
+    timeline: line,
+    daily: { configured: status.configured, days: status.configured ? daily(30) : [] },
+  };
+}
+
+/**
+ * Everything a dashboard page is sent: the latest values, every metric, savings, grid and generator
+ * status, the last 24 hours of power, the last 7 days of energy, and the parts behind combined totals.
+ * The polling cycle builds this every 30 seconds; pages get it over HTTP and the live connection.
+ */
 async function buildDashboardState() {
   const db = getDb();
   const start = Date.now();
-  // Savings once per build, shared by the current values and the savings block.
-  // Fresh each cycle: the same figure feeds savings and the forecast / PV Today cards.
+  // Today's solar once per build: the same figure feeds the savings and the forecast cards.
   const todaySolarKwh = computeTodaySolar({ fresh: true });
   const computedSavings = computeSavings({ todaySolarKwh, db });
   const currentData = buildCurrentData(db, computedSavings);
@@ -149,48 +185,14 @@ async function buildDashboardState() {
   const gridStatus = await getCurrentGridStatus();
   const generatorStatus = await getCurrentGeneratorStatus();
   const now = Math.floor(Date.now() / 1000);
-  const powerHistorySince = now - 86400;
-  const barSince = now - (7 * 86400);
 
-  const [metrics, savings, historyRows, barRows] = await Promise.all([
-    getCurrentMetrics(),
-    getSavings(computedSavings),
-    Promise.resolve(bucketPowerHistory(readHistorySeries(db, { from: powerHistorySince, to: now, toInclusive: true, fields: POWER_HISTORY_FIELDS }))),
-    Promise.resolve(readDailySnapshots(db, { from: barSince, to: now, toInclusive: true, fields: ['daily_solar', 'daily_consumption', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export', 'daily_generator'] }).map(r => ({ day: r.day, solar_kwh: r.daily_solar, consumption_kwh: r.daily_consumption, battery_charge_kwh: r.daily_battery_charge, battery_discharge_kwh: r.daily_battery_discharge, grid_import_kwh: r.daily_grid_import, grid_export_kwh: r.daily_grid_export, generator_kwh: r.daily_generator })))
-  ]);
+  const [metrics, savings] = await Promise.all([getCurrentMetrics(), getSavings(computedSavings)]);
 
-  const [gridHoursDay, gridHoursWeek, gridHoursMonth, gridHoursYear, gridHoursAll, gridTimeline] = gridStatus.configured
-    ? await Promise.all([
-        getGridHours('day'), getGridHours('week'), getGridHours('month'), getGridHours('year'), getGridHours('all'),
-        getGridTimeline('24h')
-      ])
-    : [0, 0, 0, 0, 0, { configured: false, available: false, segments: [], windowStart: 0, windowEnd: 0 }];
+  const grid = await onOffSummary(gridStatus, { hours: getGridHours, timeline: () => getGridTimeline('24h'), daily: getGridDailyHours });
+  const generator = await onOffSummary(generatorStatus, { hours: getGeneratorHours, timeline: getGeneratorTimeline, daily: getGeneratorDailyHours });
 
-  const gridHours = {
-    day: gridHoursDay,
-    week: gridHoursWeek,
-    month: gridHoursMonth,
-    year: gridHoursYear,
-    all: gridHoursAll,
-    configured: gridStatus.configured,
-    available: gridStatus.available
-  };
-  const gridDaily = { configured: gridStatus.configured, days: gridStatus.configured ? getGridDailyHours(30) : [] };
-  const gridCost = computeGridCost(db);
-
-  const [genDay, genWeek, genMonth, genYear, genAll, generatorTimeline] = generatorStatus.configured
-    ? await Promise.all([
-        getGeneratorHours('day'), getGeneratorHours('week'), getGeneratorHours('month'), getGeneratorHours('year'), getGeneratorHours('all'),
-        getGeneratorTimeline()
-      ])
-    : [0, 0, 0, 0, 0, { configured: false, available: false, segments: [], windowStart: 0, windowEnd: 0 }];
-  const generatorHours = {
-    day: genDay, week: genWeek, month: genMonth, year: genYear, all: genAll,
-    configured: generatorStatus.configured, available: generatorStatus.available
-  };
-  const generatorDaily = { configured: generatorStatus.configured, days: generatorStatus.configured ? getGeneratorDailyHours(30) : [] };
-  const generatorCost = computeGeneratorCost(db);
-
+  // The last 24 hours of power, in 10-minute steps, in kW.
+  const historyRows = bucketPowerHistory(readHistorySeries(db, { from: now - 86400, to: now, toInclusive: true, fields: POWER_HISTORY_FIELDS }));
   const powerHistory = historyRows.map(r => ({
     timestamp: r.timestamp * 1000,
     consumption_kw: r.consumption / 1000,
@@ -201,43 +203,43 @@ async function buildDashboardState() {
     grid_import_kw: r.grid_import / 1000,
     grid_export_kw: r.grid_export / 1000,
     generator_kw: (r.generator || 0) / 1000,
-    battery_soc: r.battery_soc ?? null
+    battery_soc: r.battery_soc ?? null,
   }));
 
-  const dailyEnergyBar = barRows.map(r => ({
+  // The last 7 days' energy, for the daily bars.
+  const dailyEnergyBar = readDailySnapshots(db, { from: now - 7 * 86400, to: now, toInclusive: true, fields: DAILY_FIELDS }).map(r => ({
     day: r.day,
-    solar_kwh: r.solar_kwh,
-    consumption_kwh: r.consumption_kwh,
-    battery_charge_kwh: r.battery_charge_kwh,
-    battery_discharge_kwh: r.battery_discharge_kwh,
-    grid_import_kwh: r.grid_import_kwh,
-    grid_export_kwh: r.grid_export_kwh,
-    generator_kwh: r.generator_kwh
+    solar_kwh: r.daily_solar,
+    consumption_kwh: r.daily_consumption,
+    battery_charge_kwh: r.daily_battery_charge,
+    battery_discharge_kwh: r.daily_battery_discharge,
+    grid_import_kwh: r.daily_grid_import,
+    grid_export_kwh: r.daily_grid_export,
+    generator_kwh: r.daily_generator,
   }));
 
-  const elapsed = Date.now() - start;
-  logger.debug(`buildDashboardState took ${elapsed}ms`);
+  logger.debug(`buildDashboardState took ${Date.now() - start}ms`);
 
   return {
     current: currentData,
     metrics,
     savings,
     gridStatus,
-    gridHours,
-    gridTimeline,
-    gridDaily,
-    gridCost,
+    gridHours: grid.hours,
+    gridTimeline: grid.timeline,
+    gridDaily: grid.daily,
+    gridCost: computeGridCost(db),
     generatorStatus,
-    generatorHours,
-    generatorTimeline,
-    generatorDaily,
-    generatorCost,
+    generatorHours: generator.hours,
+    generatorTimeline: generator.timeline,
+    generatorDaily: generator.daily,
+    generatorCost: computeGeneratorCost(db),
     powerHistory,
     dailyEnergyBar,
     breakdowns: safeBreakdowns(),
     // Energy produced today, pushed with the live readings so the forecast and PV Today
     // cards update with them. No timestamp: an unchanged value must stay an empty delta.
-    solarToday: { kwh: Math.round(todaySolarKwh * 1000) / 1000, date: localDateString() }
+    solarToday: { kwh: Math.round(todaySolarKwh * 1000) / 1000, date: localDateString() },
   };
 }
 
