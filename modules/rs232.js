@@ -1,17 +1,34 @@
-const { SerialPort } = require('serialport');
-const { defaultSerialPath } = require('./serialDefaults');
-const { ReadlineParser } = require('@serialport/parser-readline');
+/**
+ * Serial (RS232 / RS485) devices: Settings > Sources > RS232.
+ *
+ * Each device uses a profile from profiles/rs232/, and the profile's `protocol` says how it is read:
+ *
+ *   ASCII query and reply   Voltronic / Axpert (QPIGS...), Phocos (with a CRC): send each command, split the reply
+ *                           into fields
+ *   binary                  SolaX AA55, through a decoder in modules/rs232-decoders/
+ *   modbus-rtu              read register ranges (function 03)
+ *   vedirect-streaming      Victron VE.Direct: the device talks on its own; the port stays open and every complete
+ *                           block of lines is saved
+ *
+ * With mappings ({ metric name: field key }) only the mapped fields are saved, under those names; without, every
+ * field is saved under the profile's names. A device that keeps failing is tried less often, never dropped.
+ */
 const fs = require('fs');
 const path = require('path');
+const { SerialPort } = require('serialport');
+const { ReadlineParser } = require('@serialport/parser-readline');
+const { defaultSerialPath } = require('./serialDefaults');
 const { getConfig, queueMetricValue } = require('./database');
 const phocosAscii = require('./rs232-decoders/phocos-ascii');
 const { logger } = require('./logger');
 const databaseWork = require('./databaseWork');
 const { createBackoff } = require('./pollBackoff');
-const backoff = createBackoff('RS232');
 const { PollResult } = require('./pollResult');
 const { buildModbusReadRequest, buildPollRanges, parseModbusReadResponse, frameByteCount } = require('./modbus-frame');
 
+const backoff = createBackoff('RS232');
+
+// Filled by loadRs232Profiles(). It is exported, so it is emptied and refilled in place rather than replaced.
 let availableProfiles = [];
 
 // Streaming connections: device_name → { port, parser, device, profile }
@@ -20,11 +37,12 @@ const streamingConnections = new Map();
 // Per-device consecutive failure counters
 const failCounts = new Map();
 
-// Fixed serial read timeout in ms (must stay a module-level constant literal so
-// the setTimeout() delay is never user-controlled; clears CWE-400).
+// How long to wait for a reply. Fixed numbers on purpose: a time-out taken from the settings could be set huge and
+// tie up the poll (code scanning flags it as CWE-400).
 const QUERY_TIMEOUT_MS = 3000;
 const MODBUS_RT_TIMEOUT_MS = 5000;
 
+/** Reads every profile in profiles/rs232/ (made on first start if missing). */
 function loadRs232Profiles() {
   const profilesDir = path.join(__dirname, '../profiles/rs232');
   if (!fs.existsSync(profilesDir)) {
@@ -61,10 +79,11 @@ function loadRs232Profiles() {
   }
   logger.info(`Loaded ${availableProfiles.length} RS232 profile(s).`);
 
-  // Second pass: resolve profile_file aliases (after all profiles are loaded)
+  // Once all are loaded: profiles that borrow another's commands get them.
   resolveAliases();
 }
 
+/** A profile with `profile_file` uses that profile's commands and fields (the same protocol under another name). */
 function resolveAliases() {
   for (const profile of availableProfiles) {
     if (profile.profile_file) {
@@ -83,16 +102,21 @@ function resolveAliases() {
 
 // ── Serial Port Helpers ─────────────────────────────────────────────────
 
+/** The port settings a device was saved with (9600 8N1 when it has none). */
+function serialOptions(device) {
+  return {
+    path: device.serial_path || defaultSerialPath(),
+    baudRate: parseInt(device.baud) || 9600,
+    dataBits: parseInt(device.data_bits) || 8,
+    stopBits: parseInt(device.stop_bits) || 1,
+    parity: device.parity || 'none',
+  };
+}
+
+/** Opens a device's port, with a plain explanation for the two usual failures (permissions, unplugged). */
 async function openSerialPort(device) {
   return new Promise((resolve, reject) => {
-    const port = new SerialPort({
-      path: device.serial_path || defaultSerialPath(),
-      baudRate: parseInt(device.baud) || 9600,
-      dataBits: parseInt(device.data_bits) || 8,
-      stopBits: parseInt(device.stop_bits) || 1,
-      parity: device.parity || 'none',
-      autoOpen: false,
-    });
+    const port = new SerialPort({ ...serialOptions(device), autoOpen: false });
 
     port.open(err => {
       if (err) {
@@ -119,6 +143,7 @@ async function closeSerialPort(port) {
 
 // ── Default Frame Detection ─────────────────────────────────────────────
 
+/** Whether `buffer` holds a whole reply yet, for the protocols that don't bring their own check. */
 function defaultFrameDetect(buffer, profile) {
   if (buffer.length < 4) return false;
   // Phocos ASCII: "(" … CRC CR, complete only when the CRC checks out
@@ -141,9 +166,12 @@ function defaultFrameDetect(buffer, profile) {
 
 // ── Query/Response Cycle (Poll-Based Protocols) ─────────────────────────
 
+/**
+ * Sends one query and collects the reply until it is complete. Each chunk that arrives restarts the wait; on a
+ * time-out, whatever arrived is returned (an error only if nothing did).
+ * `timeoutMs` is ignored: the wait is always QUERY_TIMEOUT_MS (see above).
+ */
 async function queryDevice(port, query, profile, timeoutMs = 3000) {
-  // The timer delay must be a compile-time constant. timeoutMs is accepted for
-  // caller compatibility but is intentionally NOT used for the delay.
   const safeTimeout = QUERY_TIMEOUT_MS;
   return new Promise((resolve, reject) => {
     let buffer = Buffer.alloc(0);
@@ -214,6 +242,7 @@ function decodeAsciiResponse(buffer, cmd, mappings) {
     return raw;
   }
 
+  // The reply is one line of fields: drop its prefix (such as '('), then split on the delimiter (a tab by default).
   const text = buffer.toString('utf8').trim();
   const prefix = cmd.response?.prefix || '';
   let dataStr = text;
@@ -226,6 +255,7 @@ function decodeAsciiResponse(buffer, cmd, mappings) {
   // A parallel unit that is not there answers with a zero serial number: nothing to read.
   if (cmd.absentWhenZero !== undefined && /^0*$/.test((fields[cmd.absentWhenZero] || '').trim())) return {};
 
+  const keyToMetric = reverseMappings(mappings);
   const results = {};
   for (const fieldDef of cmd.fields || []) {
     const idx = fieldDef.index;
@@ -234,21 +264,10 @@ function decodeAsciiResponse(buffer, cmd, mappings) {
     const token = fieldDef.rest ? fields.slice(src).map(t => t.trim()).filter(Boolean).join(', ') : fields[src].trim();
     const raw = fieldValue(fieldDef, token);
     if (raw === undefined) continue;
-    // Build reverse lookup: key → metric name (mappings is { metricName → key })
-    let keyToMetric = null;
-    if (mappings) {
-      keyToMetric = {};
-      for (const [metric, key] of Object.entries(mappings)) {
-        keyToMetric[key] = metric;
-      }
-    }
-    // Mapping override logic
+    // A field is keyed '<command>:<index>'. With mappings, only mapped fields are kept, under the mapped name.
     if (keyToMetric) {
       const key = `${cmd.name}:${idx}`;
-      if (keyToMetric[key] !== undefined) {
-        results[keyToMetric[key]] = raw;
-      }
-      // else: skip unmapped when mappings exist
+      if (keyToMetric[key] !== undefined) results[keyToMetric[key]] = raw;
     } else {
       results[fieldDef.metric] = raw;
     }
@@ -256,7 +275,20 @@ function decodeAsciiResponse(buffer, cmd, mappings) {
   return results;
 }
 
+/** Turns mappings ({ metric name: field key }) round, to say what each field is called; null without mappings. */
+function reverseMappings(mappings) {
+  if (!mappings) return null;
+  const keyToMetric = {};
+  for (const [metric, key] of Object.entries(mappings)) keyToMetric[key] = metric;
+  return keyToMetric;
+}
+
+/**
+ * One VE.Direct block ({ label: text }, such as { V: '12800', I: '-1500' }) as metrics. Millivolts and milliamps
+ * become volts and amps; values are rounded to 3 decimals. With mappings, fields are keyed by their label.
+ */
 function decodeVedirectFrame(frame, profile, mappings) {
+  const keyToMetric = reverseMappings(mappings);
   const results = {};
   for (const fieldDef of profile.fields || []) {
     const raw = frame[fieldDef.label];
@@ -266,21 +298,9 @@ function decodeVedirectFrame(frame, profile, mappings) {
     if (fieldDef.scale) val *= fieldDef.scale;
     if (fieldDef.type === 'millivolt') val *= 0.001;
     if (fieldDef.type === 'milliamp') val *= 0.001;
-    // Build reverse lookup: key → metric name (mappings is { metricName → label })
-    let keyToMetric = null;
-    if (mappings) {
-      keyToMetric = {};
-      for (const [metric, key] of Object.entries(mappings)) {
-        keyToMetric[key] = metric;
-      }
-    }
-    // Mapping override logic
     if (keyToMetric) {
       const key = fieldDef.label;
-      if (keyToMetric[key] !== undefined) {
-        results[keyToMetric[key]] = parseFloat(val.toFixed(3));
-      }
-      // else: skip unmapped when mappings exist
+      if (keyToMetric[key] !== undefined) results[keyToMetric[key]] = parseFloat(val.toFixed(3));
     } else {
       const metricName = fieldDef.metric_prefix
         ? `${fieldDef.metric_prefix}_${fieldDef.metric}`
@@ -293,6 +313,12 @@ function decodeVedirectFrame(frame, profile, mappings) {
 
 // ── Dispatch to decoder based on profile ────────────────────────────────
 
+/** A profile's own decoder, from modules/rs232-decoders/ (the profile names the file). */
+function decoderOf(profile) {
+  return require(path.join(__dirname, 'rs232-decoders', profile.decoder));
+}
+
+/** A reply as { metric: value }, decoded the way the profile's protocol needs. */
 function decodeResponse(rawResponse, cmd, profile, mappings) {
   if (profile.protocol === 'vedirect-streaming') {
     return decodeVedirectFrame(rawResponse, profile, mappings);
@@ -300,9 +326,7 @@ function decodeResponse(rawResponse, cmd, profile, mappings) {
   // Binary protocols (SolaX AA55) use a custom decoder
   if (profile.decoder) {
     try {
-      const decoderPath = path.join(__dirname, 'rs232-decoders', profile.decoder);
-      const decoder = require(decoderPath);
-      return decoder.decodeResponse(rawResponse, cmd, profile, mappings);
+      return decoderOf(profile).decodeResponse(rawResponse, cmd, profile, mappings);
     } catch (err) {
       logger.error(`RS232 decoder '${profile.decoder}' error:`, err.message);
       return {};
@@ -316,12 +340,11 @@ function decodeResponse(rawResponse, cmd, profile, mappings) {
   return decodeAsciiResponse(rawResponse, cmd, mappings);
 }
 
+/** The bytes to send for a command (an empty buffer means nothing to send). */
 function encodeQuery(cmd, device, profile) {
   if (profile.protocol === 'solax-aa55' && profile.decoder) {
     try {
-      const decoderPath = path.join(__dirname, 'rs232-decoders', profile.decoder);
-      const decoder = require(decoderPath);
-      return decoder.encodeQuery(cmd, profile);
+      return decoderOf(profile).encodeQuery(cmd, profile);
     } catch (err) {
       logger.error(`RS232 encoder '${profile.decoder}' error:`, err.message);
       return Buffer.alloc(0);
@@ -371,6 +394,7 @@ function computeFields(profile, raw, mappings) {
 
 // ── Poll Orchestration ──────────────────────────────────────────────────
 
+/** One poll of every enabled RS232 device, one after another. */
 async function pollRs232() {
   const result = new PollResult();
   const devices = JSON.parse(getConfig('rs232_devices') || '[]');
@@ -444,6 +468,7 @@ function backOff(cmd, count, state) {
   state.until = count + (Number(cmd.retry_every) > 0 ? Number(cmd.retry_every) : 20);
 }
 
+/** Query-and-reply devices: sends each command that is due, in the profile's order, and saves what came back. */
 async function pollQueryDevice(device, profile) {
   const port = await openSerialPort(device);
   try {
@@ -453,7 +478,6 @@ async function pollQueryDevice(device, profile) {
     const count = pollCounts.get(device.name) || 0;
     pollCounts.set(device.name, count + 1);
 
-    // Determine command order
     const order = profile.call_order || profile.commands.map(c => c.name);
     for (const cmdName of order) {
       const cmd = profile.commands.find(c => c.name === cmdName);
@@ -469,6 +493,7 @@ async function pollQueryDevice(device, profile) {
       try {
         const rawResponse = await queryDevice(port, queryBuffer, profile, parseInt(device.timeout) || 5000);
         parsed = decodeResponse(rawResponse, cmd, profile, device.mappings);
+        // Computed fields need the profile's names for every field, mapped or not.
         if (hasComputed) Object.assign(raw, decodeResponse(rawResponse, cmd, profile, null));
       } catch (err) {
         if (!cmd.optional) throw err;
@@ -482,7 +507,6 @@ async function pollQueryDevice(device, profile) {
     }
     if (hasComputed) Object.assign(results, computeFields(profile, raw, device.mappings));
 
-    // Write to database — use type detection
     const now = Math.floor(Date.now() / 1000);
     for (const [metric, value] of Object.entries(results)) {
       queueMetricValue(metric, value, now);
@@ -504,8 +528,7 @@ async function pollQueryDevice(device, profile) {
  * @returns {Promise<Buffer>} the complete response frame
  */
 async function readModbusRtuFrame(port, frame, timeoutMs = 5000) {
-  // The timer delay must be a compile-time constant. timeoutMs is accepted for
-  // caller compatibility but is intentionally NOT used for the delay.
+  // `timeoutMs` is ignored: the wait is always MODBUS_RT_TIMEOUT_MS (see QUERY_TIMEOUT_MS above).
   const safeTimeout = MODBUS_RT_TIMEOUT_MS;
   return new Promise((resolve, reject) => {
     let buffer = Buffer.alloc(0);
@@ -539,41 +562,42 @@ async function readModbusRtuFrame(port, frame, timeoutMs = 5000) {
 }
 
 /**
- * Poll a Modbus-RTU device: build FC 0x03 read requests for each poll range,
- * decode the 16-bit (optionally word-swapped) registers, apply metric type +
- * scale, and write metrics to the RS232 metrics path.
+ * Reads one range of registers into `registerData` ({ address: 16-bit word }). Words are big-endian on the wire; a
+ * profile with byte_order 'le' has each word's bytes swapped.
+ */
+async function readRegisterRange(port, device, profile, unitId, range, registerData) {
+  const frame = buildModbusReadRequest(unitId, 0x03, range.start, range.count);
+  const resp = await readModbusRtuFrame(port, frame, parseInt(device.timeout) || 5000);
+  const buf = parseModbusReadResponse(resp);
+  const swapBytes = profile.byte_order === 'le';
+  for (let i = 0; i < range.count && i * 2 < buf.length; i++) {
+    let v = buf.readUInt16BE(i * 2);
+    if (swapBytes) v = ((v & 0xFF) << 8) | (v >> 8);
+    registerData[range.start + i] = v;
+  }
+  return buf;
+}
+
+/**
+ * Poll a Modbus-RTU device: read each range of registers the profile's metrics need (function 03), then work out
+ * each metric from its register(s): a bit, signed, 32 or 64 bits wide, times its scale.
  */
 async function pollModbusRtuDevice(device, profile) {
   const port = await openSerialPort(device);
   try {
     const unitId = device.modbus_unit_id || profile.default_unit_id || 5;
-    const ranges = buildPollRanges(profile.metrics);
     const registerData = {};
-
-    for (const range of ranges) {
-      const frame = buildModbusReadRequest(unitId, 0x03, range.start, range.count);
-      const resp = await readModbusRtuFrame(port, frame, parseInt(device.timeout) || 5000);
-      const buf = parseModbusReadResponse(resp);
+    for (const range of buildPollRanges(profile.metrics)) {
+      const buf = await readRegisterRange(port, device, profile, unitId, range, registerData);
       if (buf.length < range.count * 2) {
         logger.warn(`[rs232] ${device.name}: short buffer at range ${range.start} (expected ${range.count} regs, got ${buf.length / 2})`);
-      }
-      const leSwap = profile.byte_order === 'le';
-      for (let i = 0; i < range.count && i * 2 < buf.length; i++) {
-        let v = buf.readUInt16BE(i * 2);
-        if (leSwap) v = ((v & 0xFF) << 8) | (v >> 8);
-        registerData[range.start + i] = v;
       }
     }
 
     const metrics = {};
     const units = {};
     const prefix = device.prefix || '';
-    const mappings = device.mappings || null;
-    let regToMetric = null;
-    if (mappings) {
-      regToMetric = {};
-      for (const [metric, reg] of Object.entries(mappings)) regToMetric[reg] = metric;
-    }
+    const regToMetric = reverseMappings(device.mappings || null);
 
     for (const m of profile.metrics) {
       const addr = parseInt(m.register, 16);
@@ -592,12 +616,14 @@ async function pollModbusRtuDevice(device, profile) {
       if (m.bit !== undefined) raw = (raw >> m.bit) & 1;
       if (m.type === 'int16') raw = raw > 0x7FFF ? raw - 0x10000 : raw;
       if (m.type === 'uint32' || m.type === 'int32') {
+        // Two registers; most significant first unless word_order says 'lsb_first'.
         const lo = m.word_order === 'lsb_first' ? addr : addr + 1;
         const hi = m.word_order === 'lsb_first' ? addr + 1 : addr;
         raw = ((registerData[hi] || 0) << 16) | (registerData[lo] || 0);
         if (m.type === 'int32' && raw > 0x7FFFFFFF) raw -= 0x100000000;
       }
       if (m.type === 'uint64') {
+        // Four registers, least significant first.
         raw = ((registerData[addr + 3] || 0) * 0x1000000000000)
             + ((registerData[addr + 2] || 0) * 0x100000000)
             + ((registerData[addr + 1] || 0) << 16)
@@ -619,12 +645,15 @@ async function pollModbusRtuDevice(device, profile) {
 
 // ── Streaming Protocol Handling (Victron VE.Direct) ─────────────────────
 
+// A VE.Direct device sends a block of 'LABEL<tab>value' lines every second, ending with a 'Checksum' line. Its
+// port stays open; the poller only reopens it when it closed. After an error it is retried 3 times, 10 s apart.
 const streamingSetupInProgress = new Set();
 const streamingRetries = new Map();
 const streamingRetryTimers = new Map();
-let streamingGeneration = 0;
+let streamingGeneration = 0;   // bumped at shutdown, so callbacks from older connections do nothing
 const MAX_STREAMING_RETRIES = 3;
 
+/** Opens a VE.Direct port and saves every complete block it sends. */
 function setupStreamingConnection(device, profile) {
   if (!databaseWork.isCurrent() || streamingSetupInProgress.has(device.name)) return;
   teardownStreamingConnection(device.name);
@@ -640,7 +669,10 @@ function setupStreamingConnection(device, profile) {
   let currentFrame = {};
   const generation = streamingGeneration;
   const connection = { port, parser, device, profile };
-  const active = () => generation === streamingGeneration && streamingConnections.get(device.name) === connection && databaseWork.isCurrent();
+  // Whether this is still the device's connection (not one replaced, shut down, or from before a restore).
+  const active = () => generation === streamingGeneration
+    && streamingConnections.get(device.name) === connection
+    && databaseWork.isCurrent();
 
   parser.on('data', line => {
     if (!active()) return;
@@ -695,7 +727,10 @@ function setupStreamingConnection(device, profile) {
 }
 
 function teardownStreamingConnection(name) {
-  if (streamingRetryTimers.has(name)) { clearTimeout(streamingRetryTimers.get(name)); streamingRetryTimers.delete(name); }
+  if (streamingRetryTimers.has(name)) {
+    clearTimeout(streamingRetryTimers.get(name));
+    streamingRetryTimers.delete(name);
+  }
   streamingSetupInProgress.delete(name);
   const conn = streamingConnections.get(name);
   if (conn) {
@@ -704,6 +739,7 @@ function teardownStreamingConnection(name) {
   }
 }
 
+/** The poller's part for a streaming device: (re)open its port if it isn't open. */
 function pollStreamingDevice(device, profile) {
   const conn = streamingConnections.get(device.name);
   if (!conn || !conn.port.isOpen) {
@@ -715,6 +751,7 @@ function pollStreamingDevice(device, profile) {
 
 // ── Error Handling ──────────────────────────────────────────────────────
 
+/** Logs a failed poll; louder after 3 and 5 failures in a row. */
 function handlePollError(device, err) {
   const count = (failCounts.get(device.name) || 0) + 1;
   failCounts.set(device.name, count);
@@ -730,6 +767,7 @@ function handlePollError(device, err) {
 
 // ── Baud Rate Auto-Detection ────────────────────────────────────────────
 
+/** Tries the usual speeds until the profile's first command gets a reply that decodes. */
 async function detectBaudRate(serialPath, profile) {
   const FALLBACK_BAUDS = [2400, 4800, 9600, 19200, 38400, 57600, 115200];
   for (const baud of FALLBACK_BAUDS) {
@@ -757,11 +795,13 @@ async function detectBaudRate(serialPath, profile) {
 
 // ── Test / Port Listing ─────────────────────────────────────────────────
 
+/** Settings' Test button: one read, in the way the profile's protocol needs. */
 async function testRs232Connection(device) {
   const profile = availableProfiles.find(p => p.id === device.profile);
   if (!profile) throw new Error(`Profile '${device.profile}' not found`);
 
   if (profile.protocol === 'vedirect-streaming') {
+    // The device talks on its own: opening the port is the test.
     const port = await openSerialPort(device);
     await new Promise(r => setTimeout(r, 2000));
     await closeSerialPort(port);
@@ -774,16 +814,9 @@ async function testRs232Connection(device) {
       const unitId = device.modbus_unit_id || profile.default_unit_id || 5;
       const ranges = buildPollRanges(profile.metrics);
       if (!ranges.length) throw new Error('No poll ranges defined in profile');
-      const frame = buildModbusReadRequest(unitId, 0x03, ranges[0].start, ranges[0].count);
-      const resp = await readModbusRtuFrame(port, frame, parseInt(device.timeout) || 5000);
-      const buf = parseModbusReadResponse(resp);
-      const leSwap = profile.byte_order === 'le';
+      // The first range only, and single-register metrics only: enough to show the device answers.
       const registerData = {};
-      for (let i = 0; i < ranges[0].count && i * 2 < buf.length; i++) {
-        let v = buf.readUInt16BE(i * 2);
-        if (leSwap) v = ((v & 0xFF) << 8) | (v >> 8);
-        registerData[ranges[0].start + i] = v;
-      }
+      await readRegisterRange(port, device, profile, unitId, ranges[0], registerData);
       const metrics = {};
       for (const m of profile.metrics) {
         const addr = parseInt(m.register, 16);
@@ -812,6 +845,8 @@ async function testRs232Connection(device) {
 }
 
 let lastScanError = null;   // so a scan that fails the same way every time is logged once
+
+/** The serial ports this machine has, for the settings page's port list. */
 async function getAvailablePorts() {
   try {
     const ports = await SerialPort.list();
@@ -836,7 +871,8 @@ async function shutdownRs232() {
   logger.info('RS232 shutdown: closing all streaming connections');
   streamingGeneration++;
   for (const timer of streamingRetryTimers.values()) clearTimeout(timer);
-  streamingRetryTimers.clear(); streamingRetries.clear();
+  streamingRetryTimers.clear();
+  streamingRetries.clear();
   for (const name of [...streamingConnections.keys()]) teardownStreamingConnection(name);
   streamingSetupInProgress.clear();
   logger.info('RS232 shutdown complete');
@@ -855,16 +891,16 @@ function restartRs232Streaming() {
   }
 }
 
-// ── Exports (matching modbus.js pattern) ────────────────────────────────
+// ── Device actions (Controls page and automations) ──────────────────────
 
 function getProfileById(id) {
   return availableProfiles.find(p => p.id === id) || null;
 }
 
-function loadProfile(id) {
-  return availableProfiles.find(p => p.id === id) || null;
-}
-
+/**
+ * Sends a command from the device's profile, with `value` filled into its template (as two hex digits). Refused
+ * unless raw writes are switched on (modules/deviceControls.js).
+ */
 function executeRS232Action(deviceName, commandName, value) {
   const devices = JSON.parse(getConfig('rs232_devices') || '[]');
   const device = devices.find(d => d.name === deviceName);
@@ -873,22 +909,16 @@ function executeRS232Action(deviceName, commandName, value) {
   const off = require('./deviceControls').writeRefusal({ raw: true });
   if (off) return { error: off };
 
-  const profile = loadProfile(device.profile);
+  const profile = getProfileById(device.profile);
   const cmd = profile?.commands?.find(c => c.name === commandName);
   if (!cmd) return { error: `Command "${commandName}" not found in profile` };
 
   try {
-    const { SerialPort } = require('serialport');
-    const port = new SerialPort({ path: device.serial_path || defaultSerialPath(),
-      baudRate: parseInt(device.baud) || 9600,
-      dataBits: parseInt(device.data_bits) || 8,
-      stopBits: parseInt(device.stop_bits) || 1,
-      parity: device.parity || 'none',
-    });
-
+    const port = new SerialPort(serialOptions(device));
     const bytes = buildWriteCommand(cmd, value);
     port.write(bytes);
 
+    // Give the bytes time to leave before closing.
     return new Promise((resolve) => {
       setTimeout(() => {
         port.close();
@@ -907,9 +937,7 @@ function buildWriteCommand(cmd, value) {
 }
 
 /**
- * Spec-compliant raw-byte RS232 action.
- * Writes `commandBytes` verbatim to the device port (fire-and-forget),
- * closes the port after the write completes.
+ * Writes bytes to a device's port as they are, then closes it. Refused unless raw writes are switched on.
  *
  * @param {string} deviceId — device name in the rs232_devices config
  * @param {string|number[]|Buffer} commandBytes — hex string like '0102' or byte array [0x01, 0x02]
@@ -944,13 +972,7 @@ function executeRs232Action(deviceId, commandBytes) {
         return resolve({ error: 'commandBytes must be a hex string, byte array, or Buffer' });
       }
 
-      const { SerialPort } = require('serialport');
-      const port = new SerialPort({ path: device.serial_path || defaultSerialPath(),
-        baudRate: parseInt(device.baud) || 9600,
-        dataBits: parseInt(device.data_bits) || 8,
-        stopBits: parseInt(device.stop_bits) || 1,
-        parity: device.parity || 'none',
-      });
+      const port = new SerialPort(serialOptions(device));
 
       port.on('error', (err) => {
         logger.error(`RS232 raw write error for ${deviceId}: ${err.message}`);
@@ -973,8 +995,7 @@ function executeRs232Action(deviceId, commandBytes) {
   });
 }
 
-// Alias for the legacy profile-template based action — kept for clarity alongside
-// the spec-compliant raw-byte executeRs232Action above.
+// The profile-command action under a name that can't be confused with the raw-bytes one above.
 const executeRs232ProfileAction = executeRS232Action;
 
 module.exports = {
@@ -992,5 +1013,5 @@ module.exports = {
   getProfileById,
   commandDue,
   backOff,
-  availableProfiles: availableProfiles, // getter — always up to date
+  availableProfiles,   // the same array, refilled in place by loadRs232Profiles
 };
