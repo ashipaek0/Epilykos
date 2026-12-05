@@ -34,7 +34,10 @@ const MAX_UNITS = 100000;
 const FACTOR_RANGE = [0.5, 1.5];
 const METRICS = Object.freeze({ balance: 'prepaid_balance', daysLeft: 'prepaid_days_left', usedSinceRecharge: 'prepaid_used_since_recharge', costPerUnit: 'prepaid_cost_per_unit' });
 
-const round = (n, d = 3) => { const f = Math.pow(10, d); return Math.round(n * f) / f; };
+const round = (n, d = 3) => {
+  const f = Math.pow(10, d);
+  return Math.round(n * f) / f;
+};
 const finite = v => v !== '' && v != null && Number.isFinite(Number(v));
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 
@@ -107,7 +110,11 @@ function stepCounter(last, counter, day, nowS) {
     const pay = Math.min(last.owed || 0, rise);
     kwh = rise - pay;
     if ((last.owed || 0) - pay > 1e-9) next.owed = last.owed - pay;
-    if (watching) { next.dropFrom = last.dropFrom; next.droppedAt = last.droppedAt; next.countedSinceDrop = (last.countedSinceDrop || 0) + kwh; }
+    if (watching) {
+      next.dropFrom = last.dropFrom;
+      next.droppedAt = last.droppedAt;
+      next.countedSinceDrop = (last.countedSinceDrop || 0) + kwh;
+    }
   }
   return { kwh, last: next };
 }
@@ -180,7 +187,12 @@ function undo(state, entry) {
   const b = entry.before || {};
   const since = state.cal.measured, usedSince = state.usedSinceRecharge;
   state.balance = Math.max(0, state.balance - (Number(entry.delta) || 0));
-  if (b.started === false) { Object.assign(state, { started: false, balance: 0, fullAt: 0, usedSinceRecharge: 0, cal: { start: null, recharged: 0, measured: 0 } }); state.alerted = ''; return { ok: true }; }
+  if (b.started === false) {
+    // Undoing the very first entry: back to a meter that hasn't started.
+    Object.assign(state, { started: false, balance: 0, fullAt: 0, usedSinceRecharge: 0, cal: { start: null, recharged: 0, measured: 0 } });
+    state.alerted = '';
+    return { ok: true };
+  }
   if (finite(b.factor)) state.factor = Number(b.factor);
   if (finite(b.fullAt)) state.fullAt = Number(b.fullAt);
   if (entry.type === 'recharge' && finite(b.usedSinceRecharge)) state.usedSinceRecharge = Number(b.usedSinceRecharge) + usedSince;

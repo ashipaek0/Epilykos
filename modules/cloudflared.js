@@ -88,7 +88,13 @@ function start(newToken) {
   token = newToken;
   wanted = true;
   restartDelay = 3000;
-  if (proc) { const old = proc; proc = null; old.removeAllListeners('exit'); try { old.kill('SIGTERM'); } catch (_) {} }
+  if (proc) {
+    // Stop the old one without its exit handler starting it again.
+    const old = proc;
+    proc = null;
+    old.removeAllListeners('exit');
+    try { old.kill('SIGTERM'); } catch (_) {}
+  }
   launch();
 }
 

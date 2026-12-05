@@ -19,7 +19,11 @@ let lastAt = 0;
 let dayTotal = { day: '', complete: false };   // the day's expected total last published, and whether it was worked out from the whole day
 const COMPLETE_BY_HOUR = 9;                       // a forecast with a period ending by this hour of the day still has the morning in it
 
-const endMs = p => { const t = new Date(p && p.period_end).getTime(); return Number.isFinite(t) ? t : null; };
+/** When a forecast period ends, in ms, or null. */
+const endMs = p => {
+  const t = new Date(p && p.period_end).getTime();
+  return Number.isFinite(t) ? t : null;
+};
 function hoursOf(p) {
   const m = /^PT(\d+(?:\.\d+)?)([HM])$/i.exec(String((p && p.period) || ''));
   if (!m) return 1;
@@ -69,7 +73,12 @@ function publishForecastRemaining(result, now = Date.now()) {
     // The day's total is only worked out from a forecast that still has the morning in it; a later forecast that starts after
     // it would understate the day, so the total published earlier today stays.
     const total = todayKwh(result.hourly, now), today = localDateString(new Date(now));
-    const complete = total !== null && result.hourly.some(p => { const e = endMs(p); return e !== null && localDateString(new Date(e - 1)) === today && new Date(e).getHours() + new Date(e).getMinutes() / 60 <= COMPLETE_BY_HOUR; });
+    // Complete: the forecast has a period of today that ended early enough in the morning.
+    const coversMorning = p => {
+      const e = endMs(p);
+      return e !== null && localDateString(new Date(e - 1)) === today && new Date(e).getHours() + new Date(e).getMinutes() / 60 <= COMPLETE_BY_HOUR;
+    };
+    const complete = total !== null && result.hourly.some(coversMorning);
     if (total !== null && (complete || dayTotal.day !== today)) {
       db.queueMetricValue(TODAY_METRIC, total, Math.floor(now / 1000), 'kWh');
       dayTotal = { day: today, complete };
@@ -79,4 +88,11 @@ function publishForecastRemaining(result, now = Date.now()) {
   return kwh;
 }
 
-module.exports = { remainingKwh, todayKwh, publishForecastRemaining, METRIC, TODAY_METRIC, resetForecastRemaining: () => { lastAt = 0; dayTotal = { day: '', complete: false }; } };
+module.exports = {
+  remainingKwh, todayKwh, publishForecastRemaining, METRIC, TODAY_METRIC,
+  // For tests: forget what was published.
+  resetForecastRemaining: () => {
+    lastAt = 0;
+    dayTotal = { day: '', complete: false };
+  },
+};

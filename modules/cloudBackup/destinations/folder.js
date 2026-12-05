@@ -72,11 +72,19 @@ function createFolderDestination(settings, { dataDir } = {}) {
       return { ok: true, warnings };
     },
     async put(name, readable) {
-      checkName(name); ensureDir();
+      checkName(name);
+      ensureDir();
+      // Written as name.part, then renamed once complete and synced, so a half-written copy never looks finished.
       const part = path.join(dir, name + '.part');
       const hash = crypto.createHash('sha256');
       let bytes = 0;
-      const meter = new Transform({ transform(chunk, _, done) { bytes += chunk.length; hash.update(chunk); done(null, chunk); } });
+      const meter = new Transform({
+        transform(chunk, _, done) {
+          bytes += chunk.length;
+          hash.update(chunk);
+          done(null, chunk);
+        },
+      });
       try {
         await pipeline(readable, meter, fs.createWriteStream(part, { flags: 'w', mode: 0o600 }));
         syncPath(part);
@@ -92,24 +100,50 @@ function createFolderDestination(settings, { dataDir } = {}) {
       const file = path.join(dir, name);
       const hash = crypto.createHash('sha256');
       let bytes = 0;
-      await pipeline(fs.createReadStream(file), new Transform({ transform(chunk, _, done) { bytes += chunk.length; hash.update(chunk); done(); } }));
+      const meter = new Transform({
+        transform(chunk, _, done) {
+          bytes += chunk.length;
+          hash.update(chunk);
+          done();
+        },
+      });
+      await pipeline(fs.createReadStream(file), meter);
       if (bytes !== expected.bytes || hash.digest('hex') !== expected.sha256) throw problem('The copy written to the folder does not match what was sent.', 'VERIFY_FAILED');
     },
     async list() {
       let names;
-      try { names = fs.readdirSync(dir); } catch (error) { if (error.code === 'ENOENT') return []; throw problem('Cannot read the backup folder: ' + error.message, 'PATH_UNUSABLE'); }
+      try {
+        names = fs.readdirSync(dir);
+      } catch (error) {
+        if (error.code === 'ENOENT') return [];
+        throw problem('Cannot read the backup folder: ' + error.message, 'PATH_UNUSABLE');
+      }
       const out = [];
       for (const name of names) {
         if (!NAME.test(name)) continue;
-        try { const info = fs.statSync(path.join(dir, name)); if (info.isFile()) out.push({ name, size: info.size }); } catch (_) {}
+        try {
+          const info = fs.statSync(path.join(dir, name));
+          if (info.isFile()) out.push({ name, size: info.size });
+        } catch (_) { /* gone meanwhile */ }
       }
       return out;
     },
-    get(name) { checkName(name); return fs.createReadStream(path.join(dir, name)); },
-    async remove(name) { checkName(name); try { fs.unlinkSync(path.join(dir, name)); } catch (error) { if (error.code !== 'ENOENT') throw error; } },
+    get(name) {
+      checkName(name);
+      return fs.createReadStream(path.join(dir, name));
+    },
+    async remove(name) {
+      checkName(name);
+      try { fs.unlinkSync(path.join(dir, name)); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    },
+    /** Removes .part files left by a copy that was cut short. */
     async cleanPartial() {
-      let names; try { names = fs.readdirSync(dir); } catch (_) { return; }
-      for (const name of names) if (PART.test(name)) { try { fs.unlinkSync(path.join(dir, name)); } catch (_) {} }
+      let names;
+      try { names = fs.readdirSync(dir); } catch (_) { return; }
+      for (const name of names) {
+        if (!PART.test(name)) continue;
+        try { fs.unlinkSync(path.join(dir, name)); } catch (_) { /* gone */ }
+      }
     }
   };
 }

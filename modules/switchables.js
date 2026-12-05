@@ -1,14 +1,13 @@
 'use strict';
-const { getConfig } = require('./database');
-
 /**
- * modules/switchables.js — everything a toggle card can switch, from the
- * configured sources, with the
+ * Everything a toggle card can switch, from the configured sources, with the
  * identifiers each /api/action branch expects: Tuya and HA resolve by device
  * name, MQTT by broker and topic. `metric` is what the card reads its state
  * from. Listed whether or not the metric has a reading yet, so a switch can
  * be placed before its first poll. Device settings (source 'device') come last.
  */
+const { getConfig } = require('./database');
+
 // What each HA domain can be: a toggle (on/off) and/or a selector (pick a value).
 const HA_TOGGLE = { switch: 'switch.toggle', light: 'light.toggle', fan: 'fan.toggle', input_boolean: 'input_boolean.toggle' };
 const HA_SELECT = { select: 'select.select_option', input_select: 'input_select.select_option', climate: 'climate.set_hvac_mode', fan: 'fan.set_preset_mode' };

@@ -1,3 +1,10 @@
+/**
+ * The saved dashboards (their tabs and cards) and the Controls page's layout.
+ *
+ * Dashboards are saved as one JSON setting. Reading them fills in role placeholders ('{{role:solar}}') with the
+ * metrics chosen in Settings > Metrics, so a starter dashboard follows your roles. Control cards (switches, sliders,
+ * buttons) live on the Controls page, which only a signed-in user sees: any found on a dashboard are moved there.
+ */
 const { logger } = require('./logger');
 const { getConfig, setConfig, DEFAULT_DASHBOARD_LAYOUTS_JSON } = require('./database');
 

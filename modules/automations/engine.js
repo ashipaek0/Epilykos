@@ -68,33 +68,74 @@ function createEngine(deps) {
     return st;
   }
 
+  /** The target a step points at, from the catalog of everything that can be changed (or undefined). */
+  const findTarget = (catalog, step) => catalog.find(c => c.source === step.target.source && c.device === step.target.device && c.entity === step.target.entity);
+
+  /**
+   * One automation, one tick. Its conditions decide the branch: 'then' once they have held for `for_s` seconds,
+   * 'else' otherwise. Each step of the branch is checked in order: already as wanted (nothing sent), or sent and
+   * checked again later. A step that can't be made stops the steps after it, so they never run out of order.
+   */
   async function runOne(a, metrics, nowMs, catalog) {
     const st = stateFor(a);
     const res = evaluateConditions(a, metrics, nowMs, st.active);
     st.parts = res.parts;
-    if (res.met === null) { st.trueSince = 0; st.note = (res.parts.find(p => p.met === null) || {}).reason || 'Waiting for data'; return; }
+    if (res.met === null) {
+      // A reading is missing or too old: nothing is decided until it is back.
+      st.trueSince = 0;
+      st.note = (res.parts.find(p => p.met === null) || {}).reason || 'Waiting for data';
+      return;
+    }
     st.note = '';
     if (res.met) {
       if (!st.active) {
         if (!st.trueSince) st.trueSince = nowMs;
-        if (nowMs - st.trueSince < a.for_s * 1000) { st.note = `Conditions met; waiting ${a.for_s} s`; return; }
+        if (nowMs - st.trueSince < a.for_s * 1000) {
+          st.note = `Conditions met; waiting ${a.for_s} s`;
+          return;
+        }
         st.active = true;
       }
-    } else { st.trueSince = 0; st.active = false; }
+    } else {
+      st.trueSince = 0;
+      st.active = false;
+    }
 
     const branch = st.active ? 'then' : 'else';
-    if (branch !== st.branch) { st.branch = branch; st.steps = []; }
+    if (branch !== st.branch) {
+      // The other branch: its steps start afresh.
+      st.branch = branch;
+      st.steps = [];
+    }
     const steps = a[branch] || [];
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];
       const ss = st.steps[i] || (st.steps[i] = { nextCheck: 0, tries: 0, gaveUp: false, ok: false, sent: false });
       if (ss.gaveUp) break;
-      if (nowMs < ss.nextCheck) { if (ss.ok || ss.sentOk) continue; break; }
-      const entry = catalog.find(c => c.source === step.target.source && c.device === step.target.device && c.entity === step.target.entity);
-      if (!entry) { ss.nextCheck = nowMs + RETRY_MS; fail(a, branch, i, step, null, 'That device or setting is no longer available'); break; }
+      // Not time to look at this step again: carry on past it if it is done, else wait here.
+      if (nowMs < ss.nextCheck) {
+        if (ss.ok || ss.sentOk) continue;
+        break;
+      }
+      const entry = findTarget(catalog, step);
+      if (!entry) {
+        ss.nextCheck = nowMs + RETRY_MS;
+        fail(a, branch, i, step, null, 'That device or setting is no longer available');
+        break;
+      }
       const cur = await currentOf(entry, step, a, metrics, nowMs);
-      if (matches(step, cur)) { ss.ok = true; ss.sentOk = false; ss.tries = 0; ss.nextCheck = nowMs + (entry.source === 'device' ? VERIFY_DEVICE_MS : VERIFY_METRIC_MS); continue; }
-      if (!cur.known && ss.sent && entry.source !== 'device') { ss.nextCheck = nowMs + VERIFY_METRIC_MS; continue; }   // cannot read it back: trust the earlier send
+      if (matches(step, cur)) {
+        // Already as wanted: check again later in case someone changes it back.
+        ss.ok = true;
+        ss.sentOk = false;
+        ss.tries = 0;
+        ss.nextCheck = nowMs + (entry.source === 'device' ? VERIFY_DEVICE_MS : VERIFY_METRIC_MS);
+        continue;
+      }
+      if (!cur.known && ss.sent && entry.source !== 'device') {
+        ss.nextCheck = nowMs + VERIFY_METRIC_MS;   // cannot read it back: trust the earlier send
+        continue;
+      }
       if (ss.tries >= MAX_TRIES) {
         ss.gaveUp = true;
         fail(a, branch, i, step, entry, `Gave up after ${MAX_TRIES} attempts; it will try again when the conditions change`, true);
@@ -102,7 +143,9 @@ function createEngine(deps) {
       }
       let result;
       try { result = await deps.send(entry, step, cur, a); } catch (e) { result = { ok: false, error: e.message }; }
-      ss.tries++; ss.sent = true; ss.ok = false;
+      ss.tries++;
+      ss.sent = true;
+      ss.ok = false;
       if (result.ok) {
         ss.sentOk = true;
         ss.nextCheck = nowMs + (entry.source === 'device' ? VERIFY_DEVICE_MS : CONFIRM_METRIC_MS);
@@ -137,7 +180,13 @@ function createEngine(deps) {
       const metrics = deps.getMetrics();
       const catalog = deps.catalog();
       for (const a of autos) {
-        try { await runOne(a, metrics, nowMs, catalog); } catch (e) { states.get(a.id) && (states.get(a.id).note = `Error: ${e.message}`); deps.error && deps.error(a, e); }
+        try {
+          await runOne(a, metrics, nowMs, catalog);
+        } catch (e) {
+          // One automation failing never stops the others.
+          if (states.get(a.id)) states.get(a.id).note = `Error: ${e.message}`;
+          if (deps.error) deps.error(a, e);
+        }
       }
       return { ran: autos.length };
     } finally { running = false; }
@@ -151,15 +200,23 @@ function createEngine(deps) {
     const branch = res.met === null ? null : (res.met ? 'then' : 'else');
     const steps = [];
     for (const step of branch ? (def[branch] || []) : []) {
-      const entry = catalog.find(c => c.source === step.target.source && c.device === step.target.device && c.entity === step.target.entity);
-      if (!entry) { steps.push({ target: step.target.entity, wanted: wantedText(step), error: 'not available' }); continue; }
+      const entry = findTarget(catalog, step);
+      if (!entry) {
+        steps.push({ target: step.target.entity, wanted: wantedText(step), error: 'not available' });
+        continue;
+      }
       const cur = await currentOf(entry, step, def, metrics, nowMs);
       steps.push({ target: labelOf(entry, step), wanted: wantedText(step), current: cur.known ? cur.value : null, wouldSend: !matches(step, cur) });
     }
     return { met: res.met, parts: res.parts, branch, steps, forSeconds: def.for_s };
   }
 
-  const status = id => { const s = states.get(id); return s ? { active: s.active, branch: s.branch, note: s.note, pending: !!s.trueSince && !s.active, parts: s.parts || [] } : null; };
+  /** How an automation is doing, for the page: its branch, a note, and whether it is waiting out `for_s`. */
+  const status = id => {
+    const s = states.get(id);
+    if (!s) return null;
+    return { active: s.active, branch: s.branch, note: s.note, pending: !!s.trueSince && !s.active, parts: s.parts || [] };
+  };
   const reset = () => states.clear();
   return { tick, dryRun, status, reset };
 }

@@ -195,9 +195,7 @@ function start() {
   }
   const windowsUpdate = require('./windowsUpdate');
   if (windowsUpdate.isWindowsInstall()) {          // the Windows installer build checks GitHub's releases instead of the image feed
-    const runWindows = () => { if (autoCheck()) windowsUpdate.check().catch(() => {}); };
-    timer = setTimeout(function tick() { runWindows(); timer = setTimeout(tick, DAY_MS); if (timer.unref) timer.unref(); }, FIRST_CHECK_MS);
-    if (timer.unref) timer.unref();
+    daily(() => { if (autoCheck()) windowsUpdate.check().catch(() => {}); });
     return;
   }
   if (!installed().buildId && !require('./hostActions').available()) return;   // local build: nothing to compare
@@ -208,7 +206,16 @@ function start() {
     // System updates are only ever checked (and notified) automatically, never installed.
     if (require('./hostActions').available()) require('./osUpdates').check().catch(() => {});
   };
-  timer = setTimeout(function tick() { run(); timer = setTimeout(tick, DAY_MS); if (timer.unref) timer.unref(); }, FIRST_CHECK_MS);
+  daily(run);
+}
+
+/** Runs `fn` FIRST_CHECK_MS after start-up, then once a day. The timer never keeps the process running. */
+function daily(fn) {
+  timer = setTimeout(function tick() {
+    fn();
+    timer = setTimeout(tick, DAY_MS);
+    if (timer.unref) timer.unref();
+  }, FIRST_CHECK_MS);
   if (timer.unref) timer.unref();
 }
 

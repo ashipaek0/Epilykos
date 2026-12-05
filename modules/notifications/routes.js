@@ -309,7 +309,11 @@ function createRouter() {
     if (result.ok && stored && check.note) {
       const list = store.getChannels();
       const saved = list.find(c => c.id === stored.id);
-      if (saved) { saved.config.chat_id = ch.config.chat_id; store.saveChannels(list); telegramBot.sync(); }
+      if (saved) {
+        saved.config.chat_id = ch.config.chat_id;
+        store.saveChannels(list);
+        telegramBot.sync();
+      }
     }
     store.addLog({ rule_name: 'Test', channel_id: stored ? stored.id : null, channel_name: ch.name, severity: 'warning', title: msg.title, body: msg.body, status: result.ok ? 'sent' : 'failed', error: result.error });
     if (!result.ok) return res.status(502).json({ error: result.error });
@@ -423,11 +427,17 @@ function createRouter() {
     const changed = store.markInboxRead(b.all === true ? 'all' : b.ids);
     res.json({ success: true, changed, unread: store.getInbox(1).unread });
   }));
-  r.delete('/inbox', handle((req, res) => { store.clearInbox(); res.json({ success: true, unread: 0 }); }));
+  r.delete('/inbox', handle((req, res) => {
+    store.clearInbox();
+    res.json({ success: true, unread: 0 });
+  }));
 
   // ── Log ──
   r.get('/log', handle((req, res) => res.json(store.getLog(Number(req.query.limit) || 100))));
-  r.delete('/log', handle((req, res) => { store.clearLog(); res.json({ success: true }); }));
+  r.delete('/log', handle((req, res) => {
+    store.clearLog();
+    res.json({ success: true });
+  }));
 
   return r;
 }

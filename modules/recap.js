@@ -347,7 +347,14 @@ function evSessions(series, minW, toW = 1) {
     if (!(w >= minW)) continue;
     const next = i + 1 < series.length ? series[i + 1].timestamp : t + 300;
     const kwh = w * Math.min(Math.max(0, next - t), 300) / 3.6e6;   // a reading stands for at most a 5-minute bucket
-    if (cur && t - cur.end <= SESSION_GAP_S) { cur.end = t; cur.kwh += kwh; } else { cur = { start: t, end: t, kwh }; sessions.push(cur); }
+    if (cur && t - cur.end <= SESSION_GAP_S) {
+      // Close enough to the last reading: the same session goes on.
+      cur.end = t;
+      cur.kwh += kwh;
+    } else {
+      cur = { start: t, end: t, kwh };
+      sessions.push(cur);
+    }
   }
   return sessions.filter(s => s.kwh >= SESSION_MIN_KWH);
 }
@@ -494,10 +501,20 @@ const pvgisFailed = new Map();            // inputs key -> when asking last fail
 function defaultFetchJson(url) {
   return new Promise((resolve, reject) => {
     const req = require('https').get(url, { timeout: 20000, headers: { Accept: 'application/json' } }, res => {
-      if (res.statusCode !== 200) { res.resume(); reject(new Error(`HTTP ${res.statusCode}`)); return; }
-      let body = ''; res.setEncoding('utf8');
-      res.on('data', c => { body += c; if (body.length > 2e6) req.destroy(new Error('Too large')); });
-      res.on('end', () => { try { resolve(JSON.parse(body)); } catch (_) { reject(new Error('Invalid JSON')); } });
+      if (res.statusCode !== 200) {
+        res.resume();
+        reject(new Error(`HTTP ${res.statusCode}`));
+        return;
+      }
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', c => {
+        body += c;
+        if (body.length > 2e6) req.destroy(new Error('Too large'));   // 2 MB is far more than any PVGIS answer
+      });
+      res.on('end', () => {
+        try { resolve(JSON.parse(body)); } catch (_) { reject(new Error('Invalid JSON')); }
+      });
     });
     req.on('timeout', () => req.destroy(new Error('Timeout')));
     req.on('error', reject);
@@ -522,7 +539,12 @@ function pvgisInputs(settings) {
 }
 
 /** PVGIS's aspect: 0 = south, -90 = east, 90 = west (from a compass bearing, 180 = south). */
-const aspectOf = compass => { let a = Number(compass) - 180; while (a > 180) a -= 360; while (a < -180) a += 360; return a; };
+const aspectOf = compass => {
+  let a = Number(compass) - 180;
+  while (a > 180) a -= 360;
+  while (a < -180) a += 360;
+  return a;
+};
 
 /**
  * What PVGIS expects each month for these panels: { kwp, monthly: [12 kWh] }, asked once and kept (config

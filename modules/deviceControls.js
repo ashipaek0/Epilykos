@@ -27,6 +27,8 @@ const LOG_KEEP = 2000;
 
 function writesEnabled() { return getConfig('device_writes_enabled') === 'true'; }
 function expertEnabled() { return writesEnabled() && getConfig('device_writes_expert') === 'true'; }
+
+/** Sets either switch. Turning device changes off turns expert writes off too. */
 function setSwitches({ enabled, expert }) {
   if (enabled !== undefined) setConfig('device_writes_enabled', enabled ? 'true' : 'false');
   if (expert !== undefined) setConfig('device_writes_expert', expert ? 'true' : 'false');
@@ -112,9 +114,27 @@ function dongleDevices() {
   try { return JSON.parse(getConfig('dongle_config') || '[]').filter(d => d && d.enabled); } catch { return []; }
 }
 
-/** A profile's listed settings, in the shape the Controls page shows. */
+/**
+ * A profile's listed settings, in the shape the Controls page shows: the Phocos settings (blocked until the device
+ * has been read and its model checked), LuxPower's named controls, and the profile's writable registers.
+ */
 function settingsOf(profile) {
-  if (profile && profile.protocol === 'ble-gatt' && Array.isArray(profile.settings)) return profile.settings.map(w => ({ type: w.type === 'boolean' ? 'switch' : w.type === 'enum' ? 'select' : 'number', name: w.id, label: w.label || w.id, description: w.reason || '', unit: w.unit || '', min: w.min, max: w.max, step: w.step, allowed: w.allowed, labels: w.type === 'enum' ? require('./dongle/bleGatt').enumLabels(w.id) : undefined, writable: false, blockedReason: 'Read the device first to verify its model and setting capability' }));
+  if (profile && profile.protocol === 'ble-gatt' && Array.isArray(profile.settings)) {
+    return profile.settings.map(w => ({
+      type: w.type === 'boolean' ? 'switch' : w.type === 'enum' ? 'select' : 'number',
+      name: w.id,
+      label: w.label || w.id,
+      description: w.reason || '',
+      unit: w.unit || '',
+      min: w.min,
+      max: w.max,
+      step: w.step,
+      allowed: w.allowed,
+      labels: w.type === 'enum' ? require('./dongle/bleGatt').enumLabels(w.id) : undefined,
+      writable: false,
+      blockedReason: 'Read the device first to verify its model and setting capability',
+    }));
+  }
   if (!profile || !profile.capabilities || profile.capabilities.write !== true) return [];
   const additions = (profile.geta_controls || []).map(require('./dongle/luxpowerSettings').descriptor);
   return additions.concat((Array.isArray(profile.writable_registers) ? profile.writable_registers : [])
@@ -135,22 +155,47 @@ function listDevices() {
   for (const d of dongleDevices()) {
     const profile = dongle.getProfileById(d.profile);
     const settings = settingsOf(profile);
-    out.push({ name: d.name, kind: 'dongle', profile: d.profile || '', profileName: (profile && profile.name) || d.profile || '',
-      transport: d.transport || (profile && profile.transport) || '', settings,
+    let note = settings.length ? '' : 'no settings list for this profile yet';
+    if (profile && profile.protocol === 'ble-gatt') note = 'Settings start blocked; read the device to verify its model and current write capability.';
+    out.push({
+      name: d.name,
+      kind: 'dongle',
+      profile: d.profile || '',
+      profileName: (profile && profile.name) || d.profile || '',
+      transport: d.transport || (profile && profile.transport) || '',
+      settings,
+      // Raw register writes and reads: not for transports without registers (Growatt, Felicity JSON, Bluetooth GATT).
       rawWrites: !!profile && !['growatt', 'felicity-tcp', 'ble-gatt'].includes(profile.protocol || d.transport),
       rawReads: !!profile && profile.protocol === 'luxpower-tcp',
-      note: profile && profile.protocol === 'ble-gatt' ? 'Settings start blocked; read the device to verify its model and current write capability.' : (settings.length ? '' : 'no settings list for this profile yet') });
+      note,
+    });
   }
   for (const d of bmsDevices()) {
     const kind = bmsKindOf(d);
-    out.push({ name: d.name, kind: 'bms', address: d.address, profile: d.bms_type || '', transport: 'bluetooth',
+    let note = '';
+    if (!kind) {
+      if (process.env.BMS_BRIDGE_URL) note = 'not available through the legacy BMS bridge';
+      else if (d.bms_type) note = 'switching is available for JBD and JK packs only';
+      else note = 'its settings show once it has been read: set its type, or wait for the next poll';
+    }
+    out.push({
+      name: d.name,
+      kind: 'bms',
+      address: d.address,
+      profile: d.bms_type || '',
+      transport: 'bluetooth',
       profileName: kind === 'jbd' ? 'JBD BMS' : kind === 'jk' ? 'JK BMS' : (d.bms_type || 'Bluetooth BMS'),
-      settings: kind ? BMS_SETTINGS : [], rawWrites: false, rawReads: false,
-      note: kind ? '' : (process.env.BMS_BRIDGE_URL ? 'not available through the legacy BMS bridge' : (d.bms_type ? 'switching is available for JBD and JK packs only' : 'its settings show once it has been read: set its type, or wait for the next poll')) });
+      settings: kind ? BMS_SETTINGS : [],
+      rawWrites: false,
+      rawReads: false,
+      note,
+    });
   }
   let modbus = [];
   try { modbus = JSON.parse(getConfig('modbus_devices') || '[]').filter(d => d && d.enabled); } catch { modbus = []; }
-  for (const d of modbus) out.push({ name: d.name, kind: 'modbus', profile: d.profile || '', profileName: d.profile || 'Modbus', transport: 'modbus', settings: [], rawWrites: true, rawReads: false });
+  for (const d of modbus) {
+    out.push({ name: d.name, kind: 'modbus', profile: d.profile || '', profileName: d.profile || 'Modbus', transport: 'modbus', settings: [], rawWrites: true, rawReads: false });
+  }
   return out;
 }
 
@@ -272,6 +317,57 @@ function toRaw(setting, value) {
   return { raw };
 }
 
+/**
+ * Whether a value suits a Phocos setting's capability: one of its allowed values, true/false for a switch, or a
+ * finite number within its limits and on its steps (counted from the minimum).
+ */
+function fitsCapability(value, capability) {
+  const type = capability && capability.type;
+  const min = capability && capability.min;
+  const max = capability && capability.max;
+  const allowed = capability && capability.allowed;
+  const step = capability && capability.step;
+  if (Array.isArray(allowed) && !allowed.includes(value)) return false;
+  if (type === 'bool' || type === 'boolean') return typeof value === 'boolean';
+  if (type === 'enum') return Array.isArray(allowed) && allowed.includes(value);
+  if (!Number.isFinite(value)) return false;
+  if (min !== undefined && value < min) return false;
+  if (max !== undefined && value > max) return false;
+  return !(step > 0) || Math.abs((value - (min || 0)) / step - Math.round((value - (min || 0)) / step)) <= 1e-6;
+}
+
+/** Logs a Phocos change's outcome and turns it into the Controls page's answer. */
+function phocosChangeOutcome(result, base, req) {
+  const status = result.status || (result.ok ? 'verified' : result.written ? 'sent_unverified' : 'refused');
+  let outcome = 'failed';
+  if (['done', 'verified', 'noop'].includes(status)) outcome = 'done';
+  else if (status === 'refused') outcome = 'refused';
+  else if (status === 'sent_unverified' || status === 'unverified') outcome = 'unverified';
+  // The value read back after the write, sent as itself or as { value }.
+  const rb = result.readback;
+  const readback = rb && typeof rb === 'object' && Object.prototype.hasOwnProperty.call(rb, 'value') ? rb.value : rb;
+  const hasReadback = rb !== undefined && rb !== null;
+  const reason = result.reason || result.error || null;
+  logAttempt({ ...base, outcome, detail: reason || status }, req);
+
+  const response = {
+    success: ['done', 'verified'].includes(status),
+    ...(hasReadback ? { value: readback } : {}),
+    ...(result.written || ['sent_unverified', 'unverified', 'mismatch'].includes(status) ? { written: true } : {}),
+    ...(status === 'noop' || result.unchanged ? { unchanged: true } : {}),
+    status,
+  };
+  if (!response.success) {
+    let fallback = 'The setting change was refused';
+    if (status === 'mismatch') fallback = 'Device read-back did not match the requested value';
+    else if (status === 'sent_unverified' || status === 'unverified') fallback = 'The write was sent but could not be verified';
+    response.error = reason || fallback;
+  } else if (reason) {
+    response.error = reason;
+  }
+  return response;
+}
+
 /** Read one listed setting now. */
 async function readSetting(deviceName, settingName) {
   const found = findSetting(deviceName, settingName);
@@ -287,14 +383,19 @@ async function readSetting(deviceName, settingName) {
     const capability = (result.capabilities || []).find(c => c.id === setting.name) || null;
     const rawMetadata = result.values && result.values[setting.name] || null;
     const value = rawMetadata && rawMetadata.value;
-    const type = capability && capability.type;
-    const min = capability && capability.min;
-    const max = capability && capability.max;
-    const allowed = capability && capability.allowed;
-    const step = capability && capability.step;
     const valuePresent = !!rawMetadata && value !== undefined;
-    const inRange = valuePresent && (!Array.isArray(allowed) || allowed.includes(value)) && (type === 'bool' || type === 'boolean' ? typeof value === 'boolean' : type === 'enum' ? Array.isArray(allowed) && allowed.includes(value) : Number.isFinite(value) && (min === undefined || value >= min) && (max === undefined || value <= max) && (!(step > 0) || Math.abs((value - (min || 0)) / step - Math.round((value - (min || 0)) / step)) <= 1e-6));
-    return { value, current: value, inRange, raw: result.raw, diagnostics: result.diagnostics, rawMetadata, capability, writable: !!(capability && capability.writable), blockedReason: capability && capability.blockedReason || (!valuePresent ? 'Setting is not available in the current device read' : null), model: result.model };
+    return {
+      value,
+      current: value,
+      inRange: valuePresent && fitsCapability(value, capability),
+      raw: result.raw,
+      diagnostics: result.diagnostics,
+      rawMetadata,
+      capability,
+      writable: !!(capability && capability.writable),
+      blockedReason: capability && capability.blockedReason || (!valuePresent ? 'Setting is not available in the current device read' : null),
+      model: result.model,
+    };
   }
   if (setting.geta_control) return require('./dongle').readLuxpowerControl(dev.name, setting.name);
   const raw = await require('./dongle').readDongleRegister(dev.name, setting.register, setting.register_type);
@@ -324,25 +425,22 @@ async function changeSetting(p, req, opts = {}) {
     base.oldValue = now.value;
     if (!now.capability || !now.capability.writable) return refuse(now.blockedReason || 'This setting is not writable for the verified device model');
     if (!now.inRange) return refuse('The current setting value is outside its supported range');
-    if (typeof p.expected !== typeof now.value || p.expected !== now.value) return refuse(`It changed since you looked: it is now ${now.value}. Check and try again.`, { current: now.value });
+    if (typeof p.expected !== typeof now.value || p.expected !== now.value) {
+      return refuse(`It changed since you looked: it is now ${now.value}. Check and try again.`, { current: now.value });
+    }
     const capability = now.capability;
     const type = capability && capability.type;
-    const valid = (!Array.isArray(capability.allowed) || capability.allowed.includes(p.value)) && (type === 'bool' || type === 'boolean' ? typeof p.value === 'boolean' : type === 'enum' ? Array.isArray(capability.allowed) && capability.allowed.includes(p.value) : ['int', 'float', 'number'].includes(type) && typeof p.value === 'number' && Number.isFinite(p.value) && (capability.min === undefined || p.value >= capability.min) && (capability.max === undefined || p.value <= capability.max) && (!(capability.step > 0) || Math.abs((p.value - (capability.min || 0)) / capability.step - Math.round((p.value - (capability.min || 0)) / capability.step)) <= 1e-6));
-    if (!valid) return refuse('Choose a valid value for this setting');
-    if (p.value === now.value) { logAttempt({ ...base, outcome: 'done', detail: 'Already set; nothing sent' }, req); return { success: true, value: now.value, unchanged: true, status: 'noop' }; }
+    // A new value must also be of a kind the device takes: a choice, true/false, or a number type.
+    const knownType = type === 'bool' || type === 'boolean' || type === 'enum' || ['int', 'float', 'number'].includes(type);
+    if (!knownType || !fitsCapability(p.value, capability)) return refuse('Choose a valid value for this setting');
+    if (p.value === now.value) {
+      logAttempt({ ...base, outcome: 'done', detail: 'Already set; nothing sent' }, req);
+      return { success: true, value: now.value, unchanged: true, status: 'noop' };
+    }
     let result;
     try { result = await require('./dongle').changePhocosSetting(dev.name, setting.name, p.expected, p.value); }
     catch (e) { result = { ok: false, status: 'sent_unverified', error: e.message }; }
-    const status = result.status || (result.ok ? 'verified' : result.written ? 'sent_unverified' : 'refused');
-    const outcome = ['done', 'verified', 'noop'].includes(status) ? 'done' : status === 'refused' ? 'refused' : status === 'sent_unverified' || status === 'unverified' ? 'unverified' : 'failed';
-    const readback = result.readback && typeof result.readback === 'object' && Object.prototype.hasOwnProperty.call(result.readback, 'value') ? result.readback.value : result.readback;
-    const hasReadback = result.readback !== undefined && result.readback !== null;
-    const reason = result.reason || result.error || null;
-    logAttempt({ ...base, outcome, detail: reason || status }, req);
-    const response = { success: ['done', 'verified'].includes(status), ...(hasReadback ? { value: readback } : {}), ...(result.written || ['sent_unverified', 'unverified', 'mismatch'].includes(status) ? { written: true } : {}), ...(status === 'noop' || result.unchanged ? { unchanged: true } : {}), status };
-    if (!response.success) response.error = reason || (status === 'mismatch' ? 'Device read-back did not match the requested value' : status === 'sent_unverified' || status === 'unverified' ? 'The write was sent but could not be verified' : 'The setting change was refused');
-    else if (reason) response.error = reason;
-    return response;
+    return phocosChangeOutcome(result, base, req);
   }
   if (setting.geta_control) {
     const result = await require('./dongle').changeLuxpowerControl(dev.name, setting.name, p.expected, p.value);

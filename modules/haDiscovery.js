@@ -43,7 +43,12 @@ function normalise(raw) {
 
 /** A broker address Epilykos will connect to: mqtt://, mqtts://, ws:// or wss://, with a host. */
 function validBroker(url) {
-  try { const u = new URL(url); return ['mqtt:', 'mqtts:', 'ws:', 'wss:'].includes(u.protocol) && !!u.hostname; } catch (_) { return false; }
+  try {
+    const u = new URL(url);
+    return ['mqtt:', 'mqtts:', 'ws:', 'wss:'].includes(u.protocol) && !!u.hostname;
+  } catch (_) {
+    return false;
+  }
 }
 
 // Units Home Assistant pairs with a device class. Anything else is published as a plain sensor.
@@ -64,7 +69,11 @@ function classify(metric, unit) {
   return { unit: null, deviceClass: null, stateClass: null };
 }
 
-const humanise = (metric) => { const t = String(metric).replace(/_/g, ' ').trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+/** 'battery_soc' → 'Battery soc': a readable name when the metric has none. */
+const humanise = (metric) => {
+  const t = String(metric).replace(/_/g, ' ').trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 
 function topics(cfg, metric) {
   const m = safe(metric, 'metric');
@@ -128,8 +137,23 @@ function createHaDiscovery({ connect, readConfig, readRoles, getLatest, onFlushe
   const lastAt = new Map();             // metric -> when (ms)
   const status = { state: 'off', error: '', sensors: 0, lastPublishAt: null };
 
-  const pub = (topic, payload, retain = true) => { try { client.publish(topic, payload, { qos: 1, retain }); } catch (e) { status.error = e.message; } };
+  /** Publishes one message (kept by the broker unless `retain` is false). A failure is shown in the status. */
+  const pub = (topic, payload, retain = true) => {
+    try { client.publish(topic, payload, { qos: 1, retain }); } catch (e) { status.error = e.message; }
+  };
 
+  /** Forgets everything published about one metric. */
+  const forget = metric => {
+    configs.delete(metric);
+    lastState.delete(metric);
+    lastAt.delete(metric);
+  };
+
+  /**
+   * Brings Home Assistant up to date: removes the sensors no longer wanted (an empty retained message deletes them),
+   * announces new ones, and publishes each value that changed, at most once per interval. `force` re-announces and
+   * re-publishes everything (after connecting).
+   */
   function sync(force) {
     if (!client || !cfg || status.state !== 'connected') return;
     const rows = selectRows(getLatest(), cfg, readRoles());
@@ -138,31 +162,45 @@ function createHaDiscovery({ connect, readConfig, readRoles, getLatest, onFlushe
       if (wanted.has(metric)) continue;
       pub(topics(cfg, metric).config, '');
       pub(topics(cfg, metric).state, '');
-      configs.delete(metric); lastState.delete(metric); lastAt.delete(metric);
+      forget(metric);
     }
     for (const row of rows) {
       const t = topics(cfg, row.metric);
-      if (!configs.has(row.metric) || force) { pub(t.config, JSON.stringify(discoveryPayload(cfg, row, version))); configs.add(row.metric); }
+      if (!configs.has(row.metric) || force) {
+        pub(t.config, JSON.stringify(discoveryPayload(cfg, row, version)));
+        configs.add(row.metric);
+      }
       const text = stateText(row);
       const t0 = lastAt.get(row.metric) || 0;
       if (text === lastState.get(row.metric) && !force) continue;
       if (!force && now() - t0 < cfg.interval * 1000) continue;
       pub(t.state, text);
-      lastState.set(row.metric, text); lastAt.set(row.metric, now());
+      lastState.set(row.metric, text);
+      lastAt.set(row.metric, now());
       status.lastPublishAt = now();
     }
     status.sensors = configs.size;
   }
 
+  /** Disconnects. Unless `quiet`, Home Assistant is first told the sensors are offline. */
   function stop(quiet) {
     if (unsub) { unsub(); unsub = null; }
     if (client) {
-      const c = client; client = null;
-      try { if (!quiet && status.state === 'connected') c.publish(topics(cfg || normalise({}), 'x').availability, 'offline', { qos: 1, retain: true }); } catch (_) { /* closing */ }
-      try { c.removeAllListeners && c.removeAllListeners(); c.end(true); } catch (_) { /* already closed */ }
+      const c = client;
+      client = null;
+      try {
+        if (!quiet && status.state === 'connected') c.publish(topics(cfg || normalise({}), 'x').availability, 'offline', { qos: 1, retain: true });
+      } catch (_) { /* closing */ }
+      try {
+        if (c.removeAllListeners) c.removeAllListeners();
+        c.end(true);
+      } catch (_) { /* already closed */ }
     }
-    configs.clear(); lastState.clear(); lastAt.clear();
-    status.state = 'off'; status.sensors = 0;
+    configs.clear();
+    lastState.clear();
+    lastAt.clear();
+    status.state = 'off';
+    status.sensors = 0;
   }
 
   function start() {
@@ -170,20 +208,31 @@ function createHaDiscovery({ connect, readConfig, readRoles, getLatest, onFlushe
     cfg = normalise(readConfig());
     status.error = '';
     if (!cfg.enabled || !cfg.broker) return;
-    if (!validBroker(cfg.broker)) { status.state = 'error'; status.error = 'The broker address must start with mqtt://, mqtts://, ws:// or wss://.'; return; }
+    if (!validBroker(cfg.broker)) {
+      status.state = 'error';
+      status.error = 'The broker address must start with mqtt://, mqtts://, ws:// or wss://.';
+      return;
+    }
     status.state = 'connecting';
-    const opts = { clientId: `epilykos-${cfg.node}-ha`, reconnectPeriod: 5000, will: { topic: topics(cfg, 'x').availability, payload: 'offline', retain: true, qos: 1 } };
+    // The "will": if Epilykos drops off without saying goodbye, the broker marks the sensors offline for it.
+    const will = { topic: topics(cfg, 'x').availability, payload: 'offline', retain: true, qos: 1 };
+    const opts = { clientId: `epilykos-${cfg.node}-ha`, reconnectPeriod: 5000, will };
     if (cfg.username) opts.username = cfg.username;
     if (cfg.password) opts.password = cfg.password;
     client = connect(cfg.broker, opts);
     client.on('connect', () => {
-      status.state = 'connected'; status.error = '';
+      status.state = 'connected';
+      status.error = '';
       pub(topics(cfg, 'x').availability, 'online');
-      configs.clear(); lastState.clear();
+      configs.clear();
+      lastState.clear();
       sync(true);
       if (log.info) log.info(`Home Assistant discovery: connected, ${status.sensors} sensors published`);
     });
-    client.on('error', err => { status.error = err && err.message ? err.message : 'Connection error'; if (status.state !== 'connected') status.state = 'error'; });
+    client.on('error', err => {
+      status.error = err && err.message ? err.message : 'Connection error';
+      if (status.state !== 'connected') status.state = 'error';
+    });
     client.on('close', () => { if (client && status.state === 'connected') status.state = 'connecting'; });
     unsub = onFlushed(() => sync(false));
   }
@@ -192,8 +241,14 @@ function createHaDiscovery({ connect, readConfig, readRoles, getLatest, onFlushe
   function opened(c, ms) {
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { reject(new Error('The broker did not answer in time.')); }, ms);
-      c.on('connect', () => { clearTimeout(timer); resolve(); });
-      c.on('error', err => { clearTimeout(timer); reject(err instanceof Error ? err : new Error(String(err))); });
+      c.on('connect', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      c.on('error', err => {
+        clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error(String(err)));
+      });
     });
   }
 
@@ -217,8 +272,19 @@ function createHaDiscovery({ connect, readConfig, readRoles, getLatest, onFlushe
     const live = client && status.state === 'connected';
     if (live) await publishAll(client, items);
     else {
-      const tmp = connect(c.broker, { clientId: `epilykos-${c.node}-ha-clear`, ...(c.username ? { username: c.username } : {}), ...(c.password ? { password: c.password } : {}), reconnectPeriod: 0 });
-      try { await opened(tmp, 8000); await publishAll(tmp, items); } finally { try { tmp.end(true); } catch (_) { /* closed */ } }
+      // Not connected (switched off, say): a short connection just for this.
+      const tmp = connect(c.broker, {
+        clientId: `epilykos-${c.node}-ha-clear`,
+        ...(c.username ? { username: c.username } : {}),
+        ...(c.password ? { password: c.password } : {}),
+        reconnectPeriod: 0,
+      });
+      try {
+        await opened(tmp, 8000);
+        await publishAll(tmp, items);
+      } finally {
+        try { tmp.end(true); } catch (_) { /* closed */ }
+      }
     }
     const removed = metrics.size;
     stop(true);   // the availability topic was just cleared; do not leave an "offline" behind

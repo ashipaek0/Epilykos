@@ -232,10 +232,15 @@ function evaluate(def, read, prevState, now) {
     case 'counter_today': {
       const today = localDateString(new Date(now * 1000));
       const s = { ...(prevState || {}) };
-      if (s.day !== today || !Number.isFinite(s.base)) { s.day = today; s.base = vals[0]; s.carried = 0; }
-      else if (vals[0] < s.last) {
+      if (s.day !== today || !Number.isFinite(s.base)) {
+        // A new day (or the first reading): today counts from here.
+        s.day = today;
+        s.base = vals[0];
+        s.carried = 0;
+      } else if (vals[0] < s.last) {
         // The counter went down (reset or replaced): keep what today already counted.
-        s.carried = (s.carried || 0) + (s.last - s.base); s.base = vals[0];
+        s.carried = (s.carried || 0) + (s.last - s.base);
+        s.base = vals[0];
       }
       s.last = vals[0];
       return { value: Math.max(0, (s.carried || 0) + vals[0] - s.base), state: s };
@@ -289,7 +294,14 @@ function runCombinedMetrics(now = Math.floor(Date.now() / 1000)) {
     if (result.state) { state[key] = result.state; stateChanged = true; }
     if (result.skip) { status[key] = { ok: false, reason: result.skip, at: now }; continue; }
     if (!Number.isFinite(result.value)) { status[key] = { ok: false, reason: 'not a number', at: now }; continue; }
-    if (def.fn === 'energy_today') { const parts = partEnergy(def, read, state[`${key}#parts`], now, defs); if (parts) { state[`${key}#parts`] = parts; stateChanged = true; } }
+    if (def.fn === 'energy_today') {
+      // Each input's own share of today's energy, for cards that show the parts.
+      const parts = partEnergy(def, read, state[`${key}#parts`], now, defs);
+      if (parts) {
+        state[`${key}#parts`] = parts;
+        stateChanged = true;
+      }
+    }
     computed.set(String(def.name).trim(), result.value);
     queueMetricValue(String(def.name).trim(), result.value, now);
     status[key] = { ok: true, value: result.value, at: now, ...(result.note ? { note: result.note } : {}) };
@@ -498,7 +510,12 @@ function partDays(fromDay, toDay) {
   }
   return out;
 }
-function stripValues(p) { const o = { metric: p.metric, label: p.label }; if (p.parts) o.parts = p.parts.map(stripValues); return o; }
+/** A parts tree with its values left out: only the metric and label of each part. */
+function stripValues(p) {
+  const o = { metric: p.metric, label: p.label };
+  if (p.parts) o.parts = p.parts.map(stripValues);
+  return o;
+}
 
 /**
  * After the definitions are saved: drop the state of deleted ones (energy
