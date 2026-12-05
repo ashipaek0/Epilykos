@@ -85,8 +85,11 @@ check('computeSolarForDate: rollup bucket + raw row merge at the raw/aggregate b
   const dateStr = `${cutoffDate.getFullYear()}-${String(cutoffDate.getMonth() + 1).padStart(2, '0')}-${String(cutoffDate.getDate()).padStart(2, '0')}`;
   const startUnix = Math.floor(new Date(dateStr + 'T00:00:00').getTime() / 1000);
   const endUnix = Math.floor(new Date(dateStr + 'T23:59:59').getTime() / 1000);
-  // Aggregate bucket just BEFORE the cutoff (old enough to be rolled up).
-  const bucket = cutoffNow - 60;
+  // Aggregate bucket just BEFORE the cutoff (old enough to be rolled up). Buckets start on a 5-minute boundary
+  // and cover five minutes, as the rollup makes them: the last whole one before the cutoff's own five minutes. (A
+  // bucket at cutoffNow - 60 once covered the raw row below whenever the clock was on a 5-minute boundary, and the
+  // reader rightly dropped the raw row as already summarised.)
+  const bucket = Math.floor(cutoffNow / 300) * 300 - 300;
   db.prepare(`INSERT INTO history_5m (bucket_start, solar_avg, solar_min, solar_max, solar_count, consumption_count, battery_charge_count, battery_discharge_count, grid_import_count, grid_export_count, battery_soc_count) VALUES (?, ?, ?, ?, ?, 0, 0, 0, 0, 0, 0)`)
     .run(bucket, 500, 400, 600, 10);
   // Raw row just AT/AFTER the cutoff (recent enough to still be raw), same local day.
