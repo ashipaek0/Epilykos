@@ -22,19 +22,34 @@
 
   // Fields that are not passwords but identify the site or the equipment: where it is,
   // which units and accounts it talks to. Matched against a field's name, id and data-field.
-  var SENSITIVE_FIELD = new RegExp('(^|[^a-z])(' + [
-    'latitude', 'longitude',
-    'serial_number', 'dongle_serial', 'inverter_serial',
-    'ble_address', 'bms_devices\\[\\d+\\]\\[address\\]', 'sources\\.bms[a-z]*\\.address',
-    'dev_id', 'tuya-uid', 'local_key',
-    'mqtt_devices\\[\\d+\\]\\[username\\]', 'sources\\.mqtt\\.username'
-  ].join('|') + ')($|[^a-z])', 'i');
+  var SENSITIVE_FIELD = new RegExp(
+    '(^|[^a-z])(' +
+      [
+        'latitude',
+        'longitude',
+        'serial_number',
+        'dongle_serial',
+        'inverter_serial',
+        'ble_address',
+        'bms_devices\\[\\d+\\]\\[address\\]',
+        'sources\\.bms[a-z]*\\.address',
+        'dev_id',
+        'tuya-uid',
+        'local_key',
+        'mqtt_devices\\[\\d+\\]\\[username\\]',
+        'sources\\.mqtt\\.username',
+      ].join('|') +
+      ')($|[^a-z])',
+    'i'
+  );
 
-  var EYE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-    + '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-  var EYE_OFF = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-    + '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a10 10 0 004.4-1"/>'
-    + '<path d="M9.9 9.9a3 3 0 004.2 4.2"/></svg>';
+  var EYE =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+    '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var EYE_OFF =
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' +
+    '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0112 5c6.5 0 10 7 10 7a17 17 0 01-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a10 10 0 004.4-1"/>' +
+    '<path d="M9.9 9.9a3 3 0 004.2 4.2"/></svg>';
 
   /** What the field is called, for the button's label: its <label>, else its placeholder. */
   function nameOf(input) {
@@ -98,7 +113,10 @@
       wrap.style.display = window.getComputedStyle(input).display === 'none' ? 'none' : '';
     }
     followInput();
-    new MutationObserver(followInput).observe(input, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
+    new MutationObserver(followInput).observe(input, {
+      attributes: true,
+      attributeFilter: ['style', 'class', 'hidden'],
+    });
 
     var timer = null;
     function paint(shown) {
@@ -111,15 +129,37 @@
       input.type = shown ? shownType : 'password';
       paint(shown);
       clearTimeout(timer);
-      if (shown) timer = setTimeout(function () { set(false); }, HIDE_AFTER_MS);
+      if (shown)
+        timer = setTimeout(function () {
+          set(false);
+        }, HIDE_AFTER_MS);
     }
-    function isShown() { return input.type !== 'password'; }
-    btn.addEventListener('click', function () { set(!isShown()); input.focus({ preventScroll: true }); });
+    function isShown() {
+      return input.type !== 'password';
+    }
+    btn.addEventListener('click', function () {
+      set(!isShown());
+      input.focus({ preventScroll: true });
+    });
     // Pressing the eye must not take focus (and blur) from the field.
-    btn.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    input.addEventListener('input', function () { if (isShown()) { clearTimeout(timer); timer = setTimeout(function () { set(false); }, HIDE_AFTER_MS); } });
-    if (input.form) input.form.addEventListener('submit', function () { if (isShown()) set(false); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden && isShown()) set(false); });
+    btn.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+    });
+    input.addEventListener('input', function () {
+      if (isShown()) {
+        clearTimeout(timer);
+        timer = setTimeout(function () {
+          set(false);
+        }, HIDE_AFTER_MS);
+      }
+    });
+    if (input.form)
+      input.form.addEventListener('submit', function () {
+        if (isShown()) set(false);
+      });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && isShown()) set(false);
+    });
     paint(false);
   }
 
@@ -144,8 +184,8 @@
     box.parentNode.insertBefore(btn, box);
 
     function paint(shown) {
-      icon.innerHTML = shown ? EYE_OFF : EYE;                    // fixed markup
-      caption.textContent = (shown ? 'Hide ' : 'Show ') + what;    // text from the page, never markup
+      icon.innerHTML = shown ? EYE_OFF : EYE; // fixed markup
+      caption.textContent = (shown ? 'Hide ' : 'Show ') + what; // text from the page, never markup
       btn.setAttribute('aria-pressed', String(shown));
       box.classList.toggle('sr-masked', !shown);
       box.inert = !shown;
@@ -155,24 +195,36 @@
       paint(shown);
       if (key) {
         clearTimeout(shownDisplays[key]);
-        if (shown) shownDisplays[key] = setTimeout(function () { delete shownDisplays[key]; if (document.contains(box)) set(false); }, HIDE_AFTER_MS);
+        if (shown)
+          shownDisplays[key] = setTimeout(function () {
+            delete shownDisplays[key];
+            if (document.contains(box)) set(false);
+          }, HIDE_AFTER_MS);
         else delete shownDisplays[key];
       }
     }
-    btn.addEventListener('click', function () { set(box.classList.contains('sr-masked')); });
-    document.addEventListener('visibilitychange', function () { if (document.hidden && !box.classList.contains('sr-masked') && document.contains(box)) set(false); });
+    btn.addEventListener('click', function () {
+      set(box.classList.contains('sr-masked'));
+    });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden && !box.classList.contains('sr-masked') && document.contains(box)) set(false);
+    });
     paint(!!(key && key in shownDisplays));
   }
 
   // Fields are handled once the page has finished drawing and labelling them (the settings page
   // wraps each device field in a label of its own), so the eye wraps the final field.
-  var pending = [], flushTimer = null;
+  var pending = [],
+    flushTimer = null;
   function later(input) {
     pending.push(input);
-    if (flushTimer === null) flushTimer = setTimeout(function () {
-      var list = pending; pending = []; flushTimer = null;
-      for (var i = 0; i < list.length; i++) enhance(list[i]);
-    }, 0);
+    if (flushTimer === null)
+      flushTimer = setTimeout(function () {
+        var list = pending;
+        pending = [];
+        flushTimer = null;
+        for (var i = 0; i < list.length; i++) enhance(list[i]);
+      }, 0);
   }
 
   function scan(root) {
@@ -198,6 +250,17 @@
     }).observe(document.body, { childList: true, subtree: true });
   }
 
-  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
-  window.secretReveal = { scan: scan, SENSITIVE_FIELD: SENSITIVE_FIELD, flush: function () { var l = pending; pending = []; clearTimeout(flushTimer); flushTimer = null; l.forEach(enhance); } };
+  if (document.body) start();
+  else document.addEventListener('DOMContentLoaded', start);
+  window.secretReveal = {
+    scan: scan,
+    SENSITIVE_FIELD: SENSITIVE_FIELD,
+    flush: function () {
+      var l = pending;
+      pending = [];
+      clearTimeout(flushTimer);
+      flushTimer = null;
+      l.forEach(enhance);
+    },
+  };
 })();
