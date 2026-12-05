@@ -1,5 +1,12 @@
 'use strict';
-
+/**
+ * Keeps the database from growing for ever: raw readings older than 30 days are folded into
+ * 5-minute summaries (average, min, max, count and the last reading) and then deleted.
+ *
+ * Runs an hour after another, in short bursts (2 seconds of work, then the dashboard gets a turn)
+ * under the maintenance lock. A large backlog, such as the first run on an old database, is worked
+ * through every 10 seconds until it's done; then the freed space is given back (dbCompact.js).
+ */
 const { getDb } = require('./database');
 const { acquireLock } = require('./maintenanceLock');
 const { logger } = require('./logger');
@@ -11,6 +18,7 @@ const BUCKET_SECONDS = 300;
 const BUDGET_MS = 2000;              // work per run before yielding the maintenance lock
 const CATCH_UP_MS = 10 * 1000;       // next run while a backlog remains
 const FIRST_RUN_MS = 60 * 1000;      // after start-up settles
+// The history columns: power readings (summarised) and daily counters (the last value is kept).
 const INSTANT_FIELDS = ['consumption', 'solar', 'battery_charge', 'battery_discharge', 'grid_import', 'grid_export', 'battery_soc', 'generator'];
 const DAILY_FIELDS = ['daily_consumption', 'daily_solar', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export', 'daily_generator'];
 
@@ -61,6 +69,13 @@ function runMetricsBatch(db, cutoff) {
   })();
 }
 
+/** Sum, average, min, max and count of a list of numbers (nulls when empty). */
+function summarise(numbers) {
+  if (!numbers.length) return { sum: null, avg: null, min: null, max: null, count: 0 };
+  const sum = numbers.reduce((a, b) => a + b, 0);
+  return { sum, avg: sum / numbers.length, min: Math.min(...numbers), max: Math.max(...numbers), count: numbers.length };
+}
+
 /** Roll up one window of `history` into history_5m and delete it. Returns buckets seen; 0 when nothing is due. */
 function runHistoryBatch(db, cutoff) {
   const columns = [...INSTANT_FIELDS.flatMap(f => [`${f}_avg`, `${f}_min`, `${f}_max`, `${f}_count`, `${f}_last_value`, `${f}_last_timestamp`]),
@@ -80,23 +95,21 @@ function runHistoryBatch(db, cutoff) {
     }
     for (const [bucketStart, rows] of buckets) {
       const values = [bucketStart];
+      // Power readings: average, min, max, count, and the bucket's last reading with its time.
       for (const field of INSTANT_FIELDS) {
-        const nums = rows.map(r => r[field]).filter(v => v !== null && Number.isFinite(v));
+        const s = summarise(rows.map(r => r[field]).filter(v => v !== null && Number.isFinite(v)));
         const latest = [...rows].reverse().find(r => r[field] !== null && Number.isFinite(r[field]));
-        values.push(nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : null,
-          nums.length ? Math.min(...nums) : null, nums.length ? Math.max(...nums) : null, nums.length,
-          latest ? latest[field] : null, latest ? latest.timestamp : null);
+        values.push(s.avg, s.min, s.max, s.count, latest ? latest[field] : null, latest ? latest.timestamp : null);
       }
+      // Daily counters: the bucket's last value.
       const last = rows[rows.length - 1];
       for (const field of DAILY_FIELDS) values.push(last[field]);
-      const paired = rows.filter(r => Number.isFinite(r.battery_charge) && Number.isFinite(r.battery_discharge))
+      // Net battery power (charge − discharge), from the polls that have both.
+      const net = rows.filter(r => Number.isFinite(r.battery_charge) && Number.isFinite(r.battery_discharge))
         .map(r => ({ timestamp: r.timestamp, value: r.battery_charge - r.battery_discharge }));
-      const netLast = paired[paired.length - 1];
-      const netValues = paired.map(r => r.value);
-      values.push(netValues.length ? netValues.reduce((a, b) => a + b, 0) : null,
-        netValues.length ? netValues.reduce((a, b) => a + b, 0) / netValues.length : null,
-        netValues.length ? Math.min(...netValues) : null, netValues.length ? Math.max(...netValues) : null,
-        netValues.length, netLast ? netLast.value : null, netLast ? netLast.timestamp : null);
+      const n = summarise(net.map(r => r.value));
+      const netLast = net[net.length - 1];
+      values.push(n.sum, n.avg, n.min, n.max, n.count, netLast ? netLast.value : null, netLast ? netLast.timestamp : null);
       historyUpsert.run(...values);
     }
     db.prepare('DELETE FROM history WHERE timestamp >= ? AND timestamp < ?').run(...window);
@@ -149,7 +162,7 @@ async function runRollupOnce(options = {}) {
   }
 }
 
-/** Hourly; every CATCH_UP_MS while a backlog remains (the first run on an old database). */
+/** Runs the rollup hourly, and every 10 seconds while a backlog remains. */
 class RetentionManager {
   constructor(options = {}) {
     this.intervalMs = options.intervalMs || ROLLUP_INTERVAL_MS;
