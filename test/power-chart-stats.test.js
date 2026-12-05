@@ -25,7 +25,7 @@ class FakeNode {
   get tag(){return this.tagName;} get innerHTML(){return this.textContent;}
 }
 global.document={createElement:t=>new FakeNode(t)};
-test('power stats table is a sibling after a canvas-only wrapper',()=>{const source=readFileSync(new URL('../public/js/components/chartPower.js',import.meta.url),'utf8');assert.match(source,/wrapper\.appendChild\(canvas\);\s*if \(config\.stats && config\.stats\.enabled === true\) container\.insertBefore\(buildPowerStatsSection\(config\), wrapper\.nextSibling\);/);assert.doesNotMatch(source,/wrapper\.appendChild\(buildPowerStatsSection/);});
+test('power stats table is a sibling after a canvas-only wrapper',()=>{const source=readFileSync(new URL('../public/js/components/chartPower.js',import.meta.url),'utf8');assert.match(source,/wrapper\.appendChild\(canvas\);\s*if \(config\.stats && config\.stats\.enabled === true\)\s*container\.insertBefore\(buildPowerStatsSection\(config\), wrapper\.nextSibling\);/);assert.doesNotMatch(source,/wrapper\.appendChild\(buildPowerStatsSection/);});
 
 test('power chart initializes with appearance axes and empty bounds without ReferenceError',async()=>{
   let constructed;const container={dataset:{chartConfig:JSON.stringify({appearance:{axisUnit:'kW',height:350,axisMin:'',axisMax:'',axes:{left:{unit:'W',min:'',max:'',scale:'linear'},right:{unit:'kW',min:0,max:''}}}})},querySelector:()=>null};
