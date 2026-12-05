@@ -1,34 +1,70 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47564698555.1",
-    "version": "1.3.15-dev+1726450",
-    "commit": "1726450c12a7af365d05b74e759bebe866b08cfe",
-    "digest": "sha256:ada194b9ed61ee059a9d93beb1942d5bb2c6d70849aa8ae6d51ed60ee07ad463",
+    "buildId": "47564851635.1",
+    "version": "1.3.15-dev+38cc905",
+    "commit": "38cc905c0d32be5a6db098921bbccb5dcfdc3f34",
+    "digest": "sha256:7cde2eba61efe1a02e582d13fb2fccf91a94ec6e354c198e9abf52bfee0c9db6",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-05T20:19:32Z",
+    "builtAt": "2026-12-05T20:21:08Z",
     "kind": "release",
     "notes": [
-      "Readable code: InfluxDB import and export",
-      "Readable code: Bluetooth helper, recovery and LuxPower model",
-      "Readable code: REST source driver",
-      "Readable code: LuxPower named controls",
-      "Readable code: Tuya driver",
-      "Readable code: Home Assistant driver",
-      "Readable code: dongle driver",
-      "Readable code: Phocos Bluetooth (GATT) transport",
-      "Readable code: RS232 driver",
-      "Readable code: Modbus, MQTT and Bluetooth BMS drivers"
+      "Readable code: chart, table, weather and value cards",
+      "Readable code: charts, notification bell, energy cards and tables",
+      "Readable code: system cards, prepaid and energy cards, and plain comments on the dashboard",
+      "Readable code: flow cards, configurable gauge and dual metric card",
+      "Readable code: Metric trend card",
+      "Fix the power chart statistics when a series has no readings",
+      "Readable code: updates, battery estimator, remaining forecast and notification routes",
+      "Readable code: dashboard layouts and switchable devices",
+      "Readable code: prepaid meter, combined metrics, recap and tunnel",
+      "Readable code: automations engine",
+      "Readable code: remote backup",
+      "Readable code: Home Assistant discovery",
+      "Readable code: device controls",
+      "Readable code: solar production and forecast"
     ],
     "attestation": {
-      "id": "76911135",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/76911135",
+      "id": "76911263",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/76911263",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:ada194b9ed61ee059a9d93beb1942d5bb2c6d70849aa8ae6d51ed60ee07ad463"
+      "subject": "irunmole/epilykos@sha256:7cde2eba61efe1a02e582d13fb2fccf91a94ec6e354c198e9abf52bfee0c9db6"
     }
   },
   "history": [
+    {
+      "buildId": "47564851635.1",
+      "version": "1.3.15-dev+38cc905",
+      "commit": "38cc905c0d32be5a6db098921bbccb5dcfdc3f34",
+      "digest": "sha256:7cde2eba61efe1a02e582d13fb2fccf91a94ec6e354c198e9abf52bfee0c9db6",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-05T20:21:08Z",
+      "kind": "release",
+      "notes": [
+        "Readable code: chart, table, weather and value cards",
+        "Readable code: charts, notification bell, energy cards and tables",
+        "Readable code: system cards, prepaid and energy cards, and plain comments on the dashboard",
+        "Readable code: flow cards, configurable gauge and dual metric card",
+        "Readable code: Metric trend card",
+        "Fix the power chart statistics when a series has no readings",
+        "Readable code: updates, battery estimator, remaining forecast and notification routes",
+        "Readable code: dashboard layouts and switchable devices",
+        "Readable code: prepaid meter, combined metrics, recap and tunnel",
+        "Readable code: automations engine",
+        "Readable code: remote backup",
+        "Readable code: Home Assistant discovery",
+        "Readable code: device controls",
+        "Readable code: solar production and forecast"
+      ],
+      "attestation": {
+        "id": "76911263",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/76911263",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:7cde2eba61efe1a02e582d13fb2fccf91a94ec6e354c198e9abf52bfee0c9db6"
+      }
+    },
     {
       "buildId": "47564698555.1",
       "version": "1.3.15-dev+1726450",
@@ -598,25 +634,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:df237d33a8a6ab19359b35c8474e0eea13bdb4349836a7e2901b1835a72245e8"
-      }
-    },
-    {
-      "buildId": "45599082430.1",
-      "version": "1.3.12-dev+09c58bf",
-      "commit": "09c58bf8b466f2579393a1338bf08e62a782bd2c",
-      "digest": "sha256:e1125ac30190dd5a4f55ffb7e5a671b6f92c1b1db67f3b972210f9c2caac65a0",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-25T10:52:40Z",
-      "kind": "release",
-      "notes": [
-        "Editor: presets move to the Dashboards menu (#452)"
-      ],
-      "attestation": {
-        "id": "72107002",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72107002",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:e1125ac30190dd5a4f55ffb7e5a671b6f92c1b1db67f3b972210f9c2caac65a0"
       }
     }
   ]
