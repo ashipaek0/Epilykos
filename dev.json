@@ -1,23 +1,62 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47564790779.1",
-    "version": "1.3.15-dev+b725e3e",
-    "commit": "b725e3e6daad95cb4c7a97fe9976e1949981ce58",
-    "digest": "sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1",
+    "buildId": "47564876665.1",
+    "version": "1.3.15-dev+3424f99",
+    "commit": "3424f9938716d0d0dff687bf10178c0da117ee41",
+    "digest": "sha256:f97637449a124daee5b2599108dbe2283d0c4dfcb535bb9ed001f953f9c86566",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-05T20:20:26Z",
+    "builtAt": "2026-12-05T20:21:23Z",
     "kind": "release",
-    "notes": [],
+    "notes": [
+      "Fix a test that failed whenever it ran on a 5-minute boundary",
+      "Readable code: setup wizard laid out",
+      "Readable code: editor and settings page maps, plain comments instead of ticket codes",
+      "Readable code: settings sections (notifications, updates, InfluxDB, system, remote access, backup, security)",
+      "Readable code: chart, table, weather and value cards",
+      "Readable code: charts, notification bell, energy cards and tables",
+      "Readable code: system cards, prepaid and energy cards, and plain comments on the dashboard",
+      "Readable code: flow cards, configurable gauge and dual metric card",
+      "Readable code: Metric trend card",
+      "Fix the power chart statistics when a series has no readings"
+    ],
     "attestation": {
-      "id": "76911360",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/76911360",
+      "id": "76911559",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/76911559",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1"
+      "subject": "irunmole/epilykos@sha256:f97637449a124daee5b2599108dbe2283d0c4dfcb535bb9ed001f953f9c86566"
     }
   },
   "history": [
+    {
+      "buildId": "47564876665.1",
+      "version": "1.3.15-dev+3424f99",
+      "commit": "3424f9938716d0d0dff687bf10178c0da117ee41",
+      "digest": "sha256:f97637449a124daee5b2599108dbe2283d0c4dfcb535bb9ed001f953f9c86566",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-05T20:21:23Z",
+      "kind": "release",
+      "notes": [
+        "Fix a test that failed whenever it ran on a 5-minute boundary",
+        "Readable code: setup wizard laid out",
+        "Readable code: editor and settings page maps, plain comments instead of ticket codes",
+        "Readable code: settings sections (notifications, updates, InfluxDB, system, remote access, backup, security)",
+        "Readable code: chart, table, weather and value cards",
+        "Readable code: charts, notification bell, energy cards and tables",
+        "Readable code: system cards, prepaid and energy cards, and plain comments on the dashboard",
+        "Readable code: flow cards, configurable gauge and dual metric card",
+        "Readable code: Metric trend card",
+        "Fix the power chart statistics when a series has no readings"
+      ],
+      "attestation": {
+        "id": "76911559",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/76911559",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:f97637449a124daee5b2599108dbe2283d0c4dfcb535bb9ed001f953f9c86566"
+      }
+    },
     {
       "buildId": "47564790779.1",
       "version": "1.3.15-dev+b725e3e",
@@ -598,25 +637,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:542fb637861d057b0996f069e6248f036d4a290df8473c2256cdd5c29130b936"
-      }
-    },
-    {
-      "buildId": "45871285766.1",
-      "version": "1.3.12-dev+1cbd94e",
-      "commit": "1cbd94e8eb4bf251993fc1000b00647128bfd9f5",
-      "digest": "sha256:a874516aef3d80bb7553b4cdec6fd18611c663cc8dcb557ab02a6df52976f42c",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-26T17:52:19Z",
-      "kind": "release",
-      "notes": [
-        "InfluxDB 2/7: client for 1.x and 2.x (#454)"
-      ],
-      "attestation": {
-        "id": "72787151",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72787151",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:a874516aef3d80bb7553b4cdec6fd18611c663cc8dcb557ab02a6df52976f42c"
       }
     }
   ]
