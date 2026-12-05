@@ -1,3 +1,12 @@
+/**
+ * Home Assistant (Settings > Sources > Home Assistant).
+ *
+ * Polling reads the state of each mapped entity through Home Assistant's REST API (/api/states/<entity>) and saves
+ * it as that metric's reading. This file also lists a Home Assistant's entities for the pickers, calls services for
+ * toggle cards, Controls and automations, and says what each kind of entity can do.
+ *
+ * Every request sends the long-lived token and refuses redirects, so the token is never sent anywhere else.
+ */
 const { logger } = require('./logger');
 const { getConfig, queueMetricValue } = require('./database');
 const { assertSafeFetchUrl, trimSlashes } = require('./utils');
@@ -24,10 +33,10 @@ function haApiUrl(base, path) {
   return u.origin + p + (rest ? '/' + rest : '');
 }
 
-// SSRF guard: normalize a HA base URL and require http/https. The `new URL()`
-// parse + protocol allowlist is the CodeQL-recognized URL sanitizer, so any
-// fetch() URL built from the returned value is no longer treated as
-// user-controlled.
+/**
+ * A Home Assistant address, parsed and checked to be http or https. Parsing it as a URL first is also what code
+ * scanning recognises as making it safe to fetch.
+ */
 function safeHaBaseUrl(base) {
   let u;
   try { u = new URL(String(base)); } catch (_) { throw new Error('Invalid HA base URL'); }
@@ -37,38 +46,48 @@ function safeHaBaseUrl(base) {
   return u.toString();
 }
 
+/**
+ * Saves a reading. A number is first checked for an impossible jump (a daily counter leaping overnight, say: see
+ * modules/metricSanity.js); a rejected one isn't saved, so the last good reading and its time stand. The check never
+ * throws, and a reading it doesn't watch is saved as it came.
+ */
 function saveMetric(metricName, rawValue, timestamp) {
   const num = parseFloat(rawValue);
   if (!isNaN(num) && num === Number(rawValue)) {
-    // #119 metric sanity guard: reject implausible jumps in daily counters at
-    // the write choke point. Guarded + rejected -> HOLD: nothing is queued and
-    // the held row keeps its ORIGINAL timestamp (AC-4). check() fails open and
-    // never throws (AC-9); unguarded metrics are queued exactly as before (AC-12b).
     const verdict = metricSanity.check(metricName, num, timestamp);
     if (verdict && verdict.guarded && !verdict.accepted) return;
   }
   queueMetricValue(metricName, rawValue, timestamp);
 }
 
+/** One poll of every enabled Home Assistant: one request per mapped entity. */
 async function pollHomeAssistant() {
   const result = new PollResult();
   const haDevices = JSON.parse(getConfig('ha_devices') || '[]');
   if (!haDevices.length) return result;
 
-  // #119: thresholds are read once per poll cycle (§5); missing keys never throw.
-  metricSanity.reloadConfig();
+  metricSanity.reloadConfig();   // its limits, read once per poll
 
   for (const device of haDevices) {
     if (!device.enabled || !device.url || !device.token) continue;
-    // SSRF guard: allowlist + scheme check before any fetch. device.url is
-    // admin-configured config, but config still flows into fetch(), so guard it.
+    // The address was typed into Settings, so it is checked like any other before it is fetched: the home network is
+    // fine, this machine and link-local addresses are not.
     const safeCheck = await assertSafeFetchUrl(device.url, { allowPrivate: true });
-    if (!safeCheck.ok) { result.fail(new Error(safeCheck.error)); logger.warn(`HA poll: skipping ${device.name}: ${safeCheck.error}`); continue; }
+    if (!safeCheck.ok) {
+      result.fail(new Error(safeCheck.error));
+      logger.warn(`HA poll: skipping ${device.name}: ${safeCheck.error}`);
+      continue;
+    }
     let base;
-    try { base = safeHaBaseUrl(safeCheck.url); } catch (err) { result.fail(err); logger.warn(`HA poll: skipping ${device.name}: ${err.message}`); continue; }
+    try {
+      base = safeHaBaseUrl(safeCheck.url);
+    } catch (err) {
+      result.fail(err);
+      logger.warn(`HA poll: skipping ${device.name}: ${err.message}`);
+      continue;
+    }
     for (const [metric, mapping] of Object.entries(device.entities || {})) {
-      // Entity mapping value is either a plain entity_id string or an object
-      // { entityId, actions: [...] } carrying optional action metadata (AC-1.4).
+      // A mapping is an entity id, or { entityId, actions } when actions were saved with it.
       const entityId = (mapping && typeof mapping === 'object' && !Array.isArray(mapping)) ? mapping.entityId : mapping;
       if (!entityId) continue;
       try {
@@ -91,15 +110,15 @@ async function pollHomeAssistant() {
   return result;
 }
 
+/**
+ * The ids of a Home Assistant's entities of the kinds Epilykos can use. The route has already checked the address;
+ * it is checked again here (http or https, fetched as a URL object) so this function is safe on its own.
+ */
 async function fetchHAEntities(url, token) {
-  // CodeQL-recognized SSRF guard: parse to a URL object, enforce http/https,
-  // and pass the URL OBJECT to fetch (never a re-derived string). The route
-  // /api/ha-device-entities additionally allowlists IPs via assertSafeFetchUrl
-  // before calling this; this inline guard is sink-level defense-in-depth.
   let u;
   try { u = new URL(String(url)); } catch (_) { throw new Error('Invalid HA URL'); }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('HA URL scheme not allowed (must use http or https)');
-  let p = trimSlashes(u.pathname);
+  let p = trimSlashes(u.pathname);   // 'http://ha:8123', '.../' and '.../api' all mean the same API
   if (p === '') p = '/api';
   else if (!p.endsWith('/api')) p = p + '/api';
   u.pathname = p + '/states';
@@ -110,8 +129,8 @@ async function fetchHAEntities(url, token) {
   });
   if (!response.ok) throw Object.assign(new Error(`HA error ${response.status} for GET ${u.toString()}`), { haStatus: response.status });
   const data = await response.json();
-  return data.filter(e => 
-    e.entity_id.startsWith('sensor.') || 
+ return data.filter(e =>
+    e.entity_id.startsWith('sensor.') ||
     e.entity_id.startsWith('binary_sensor.') ||
     e.entity_id.startsWith('switch.') ||
     e.entity_id.startsWith('light.') ||
@@ -131,13 +150,12 @@ async function fetchHAEntities(url, token) {
 }
 
 /**
- * Execute a Home Assistant service call (AC-1.2).
- * Spec signature: executeHAAction(deviceId, domain, service, entityId, params)
+ * Calls a Home Assistant service, such as switch.turn_on, on an entity.
  *
- * Backwards-compatible with the route, which passes the whole action spec in the
- * `domain` slot as either a dotted string 'domain.service' or an object
- * { domain, service }, followed by (entityId, params) — i.e. the 4-arg form
- * executeHAAction(deviceId, action, entityId, params) is also accepted.
+ * Two ways to call it:
+ *   executeHAAction(device, 'switch', 'turn_on', entityId, params)
+ *   executeHAAction(device, 'switch.turn_on' or { domain, service }, entityId, params)   (what the routes send)
+ * The device is a saved Home Assistant, by name or by position in the list.
  */
 async function executeHAAction(deviceId, domain, service, entityId, params = {}) {
   const haDevices = JSON.parse(getConfig('ha_devices') || '[]');
@@ -153,10 +171,7 @@ async function executeHAAction(deviceId, domain, service, entityId, params = {})
   if (!device || !device.enabled) return { success: false, error: 'Device not found or disabled' };
   if (!device.url || !device.token) return { success: false, error: 'Device URL or token missing' };
 
-  // Resolve domain/service. The `domain` slot may hold:
-  //   - a plain domain string 'switch'   (spec 5-arg form, service in next slot)
-  //   - a dotted string 'switch.toggle'  (route form)
-  //   - an object { domain, service }    (route form / spec T1.2)
+  // The `domain` argument may be 'switch' (the service comes next), 'switch.toggle', or { domain, service }.
   const originalService = service;
   const originalEntitySlot = entityId;
   let expanded = false;
@@ -175,8 +190,7 @@ async function executeHAAction(deviceId, domain, service, entityId, params = {})
     expanded = true;
   }
   if (expanded && originalService !== undefined) {
-    // Route form call: executeHAAction(deviceId, action, entityId, params) —
-    // the entity_id was passed in the `service` slot and params in the `entityId` slot.
+    // The second form: everything after the action has moved up one place.
     entityId = originalService;
     params = (originalEntitySlot && typeof originalEntitySlot === 'object') ? originalEntitySlot : {};
   }
@@ -213,6 +227,8 @@ async function executeHAAction(deviceId, domain, service, entityId, params = {})
   }
 }
 
+// What each kind of entity can do, for the action pickers: the service to call, its label, the control it needs, and
+// the parameter that carries the value.
 const DOMAIN_ACTIONS = {
   'switch': [
     { service: 'switch.toggle', label: 'Toggle', type: 'toggle' },
@@ -255,7 +271,7 @@ const DOMAIN_ACTIONS = {
   'input_number': [{ service: 'input_number.set_value', label: 'Set value', type: 'number', param: 'value' }]
 };
 
-// Spec AC-7.1: flat action names per domain, exactly as asserted by the spec tests.
+// The same, as plain action names (getActionsForEntity).
 const SPEC_DOMAIN_ACTIONS = {
   'switch': ['toggle', 'turn_on', 'turn_off'],
   'light': ['toggle', 'turn_on', 'turn_off', 'brightness'],
@@ -274,7 +290,7 @@ const SPEC_DOMAIN_ACTIONS = {
 };
 
 /**
- * Spec AC-7.1 — return the flat list of action names supported for an entity.
+ * The names of the actions an entity supports.
  * @param {string} entityId e.g. 'light.kitchen'
  * @returns {string[]} e.g. ['toggle', 'turn_on', 'turn_off', 'brightness']
  */
@@ -286,8 +302,7 @@ function getActionsForEntity(entityId) {
 }
 
 /**
- * Rich action descriptors ({service, label, type, param}) for UI rendering.
- * Kept alongside the spec getActionsForEntity for backwards compatibility.
+ * The actions an entity supports, with what the page needs to show them ({ service, label, type, param }).
  * @param {string} entityId e.g. 'light.kitchen'
  * @returns {object[]}
  */
@@ -298,13 +313,13 @@ function getEntityActions(entityId) {
   return DOMAIN_ACTIONS[domain] || [];
 }
 
-// Per-entity modes cache (AC-7.2): key `${url}|${entityId}` → { data, ts }.
+// What getEntityModes found, for 5 minutes: `${url}|${entityId}` → { data, ts }.
 const entityModesCache = new Map();
 const ENTITY_MODES_TTL_MS = 5 * 60 * 1000;
 
 /**
- * Spec AC-7.2 — fetch HVAC/fan modes and temperature bounds from the entity's
- * HA attributes, cached per entity with a 5-minute TTL.
+ * The choices an entity offers, from its attributes: heating and fan modes, presets, a select's options, a
+ * thermostat's temperature range, and a number's range, step and unit. Kept for 5 minutes per entity.
  * @param {string} url HA base URL
  * @param {string} token HA long-lived access token
  * @param {string} entityId e.g. 'climate.living_room'
