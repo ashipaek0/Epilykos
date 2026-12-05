@@ -19,20 +19,43 @@ export const MAX_ROWS = 12;
 export const WHEN = ['on', 'above', 'below'];
 const YES = new Set(['on', 'true', '1', 'yes', 'active', 'running', 'open', 'enabled']);
 const hexColor = c => (/^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : '');
-const num = (v, fallback) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) ? fallback : n; };
+const num = (v, fallback) => {
+  const n = Number(v);
+  return v === '' || v == null || !Number.isFinite(n) ? fallback : n;
+};
 
 /** The valid options of a card's config. */
 export function statusOptions(config = {}) {
   const rows = (Array.isArray(config.rows) ? config.rows : [])
     .map(r => ({
-      label: String((r && r.label) ?? '').trim().slice(0, 40), metric: String((r && r.metric) || '').trim(), unit: String((r && r.unit) || '').trim().slice(0, 12),
-      when: WHEN.includes(r && r.when) ? r.when : 'on', limit: num(r && r.limit, 0), color: hexColor(r && r.color)
+      label: String((r && r.label) ?? '')
+        .trim()
+        .slice(0, 40),
+      metric: String((r && r.metric) || '').trim(),
+      unit: String((r && r.unit) || '')
+        .trim()
+        .slice(0, 12),
+      when: WHEN.includes(r && r.when) ? r.when : 'on',
+      limit: num(r && r.limit, 0),
+      color: hexColor(r && r.color),
     }))
-    .filter(r => r.metric || r.label).slice(0, MAX_ROWS);
-  const word = (v, fallback, max) => { const t = v == null ? '' : String(v).trim().slice(0, max); return t || fallback; };
+    .filter(r => r.metric || r.label)
+    .slice(0, MAX_ROWS);
+  const word = (v, fallback, max) => {
+    const t = v == null ? '' : String(v).trim().slice(0, max);
+    return t || fallback;
+  };
   return {
-    title: String(config.title || '').trim().slice(0, 60), showCount: config.showCount === true, showValue: config.showValue === true, onColor: hexColor(config.onColor), rows,
-    countText: word(config.countText, '{on} of {total} on', 40), onText: word(config.onText, 'On', 16), offText: word(config.offText, 'Off', 16)
+    title: String(config.title || '')
+      .trim()
+      .slice(0, 60),
+    showCount: config.showCount === true,
+    showValue: config.showValue === true,
+    onColor: hexColor(config.onColor),
+    rows,
+    countText: word(config.countText, '{on} of {total} on', 40),
+    onText: word(config.onText, 'On', 16),
+    offText: word(config.offText, 'Off', 16),
   };
 }
 
@@ -46,11 +69,16 @@ export function isOn(value, row) {
     if (row.when === 'below') return n < row.limit;
     return n > 0;
   }
-  if (row.when !== 'on') return null;   // a number limit cannot judge text
+  if (row.when !== 'on') return null; // a number limit cannot judge text
   return YES.has(String(value).trim().toLowerCase());
 }
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
 
 export function buildStatusList(block = {}) {
   const o = statusOptions(block.config || {});
@@ -66,11 +94,12 @@ export function buildStatusList(block = {}) {
   }
   const list = el('div', 'sl-rows');
   o.rows.forEach((r, i) => {
-    const row = el('div', 'sl-row'); row.dataset.row = String(i);
+    const row = el('div', 'sl-row');
+    row.dataset.row = String(i);
     row.append(el('i', 'sl-dot'), el('span', 'sl-label', r.label || r.metric), el('span', 'sl-value'));
     list.appendChild(row);
   });
-  if (!o.rows.length) list.appendChild(el('div', 'sl-empty'));   // no rows yet: nothing to show (the card settings add them)
+  if (!o.rows.length) list.appendChild(el('div', 'sl-empty')); // no rows yet: nothing to show (the card settings add them)
   card.appendChild(list);
   return card;
 }
@@ -78,8 +107,14 @@ export function buildStatusList(block = {}) {
 export function updateStatusList(state) {
   const metrics = (state && state.metrics) || {};
   document.querySelectorAll('.status-list-card').forEach(card => {
-    let o; try { o = JSON.parse(card.dataset.statusCfg); } catch (e) { return; }
-    let on = 0, known = 0;
+    let o;
+    try {
+      o = JSON.parse(card.dataset.statusCfg);
+    } catch (e) {
+      return;
+    }
+    let on = 0,
+      known = 0;
     o.rows.forEach((r, i) => {
       const row = card.querySelector(`.sl-row[data-row="${i}"]`);
       if (!row) return;
@@ -87,15 +122,26 @@ export function updateStatusList(state) {
       const state_ = entry ? isOn(entry.value, r) : null;
       row.dataset.state = state_ === null ? 'unknown' : state_ ? 'on' : 'off';
       const dot = row.querySelector('.sl-dot');
-      dot.style.background = state_ ? (r.color || o.onColor || '') : '';
+      dot.style.background = state_ ? r.color || o.onColor || '' : '';
       dot.style.boxShadow = state_ && (r.color || o.onColor) ? `0 0 0.6em ${r.color || o.onColor}` : '';
-      if (state_ !== null) { known++; if (state_) on++; }
+      if (state_ !== null) {
+        known++;
+        if (state_) on++;
+      }
       const valueEl = row.querySelector('.sl-value');
       // A row that only says on or off, with no unit, shows the word instead of a bare 1 or 0.
       const plain = r.when === 'on' && !(r.unit || (entry && entry.unit));
-      valueEl.textContent = o.showValue && entry ? (plain && state_ !== null && (isNumericValue(entry.value) || typeof entry.value === 'boolean') ? (state_ ? o.onText : o.offText) : formatMetric(entry.value, r.unit || entry.unit || '').text) : '';
+      valueEl.textContent =
+        o.showValue && entry
+          ? plain && state_ !== null && (isNumericValue(entry.value) || typeof entry.value === 'boolean')
+            ? state_
+              ? o.onText
+              : o.offText
+            : formatMetric(entry.value, r.unit || entry.unit || '').text
+          : '';
     });
     const count = card.querySelector('.sl-count');
-    if (count) count.textContent = known ? o.countText.replace('{on}', String(on)).replace('{total}', String(known)) : '';
+    if (count)
+      count.textContent = known ? o.countText.replace('{on}', String(on)).replace('{total}', String(known)) : '';
   });
 }

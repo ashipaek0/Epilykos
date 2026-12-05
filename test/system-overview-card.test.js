@@ -47,7 +47,7 @@ check('weather tile details: most useful first, escaped, trimmed to the room the
   assert.match(src, /\['Sunrise', clock\(w\.sunrise\)\],\s*\['Sunset', clock\(w\.sunset\)\]/);
   assert.match(src, /\.filter\(\(\[, v\]\) => v\)/, 'missing values are left out');
   assert.match(src, /<dd>\$\{escapeHtml\(v\)\}<\/dd>/);
-  assert.match(src, /drawLines\(card\); fitWeather\(card\);/, 'refitted when the card resizes');
+  assert.match(src, /drawLines\(card\);\s*fitWeather\(card\);/, 'refitted when the card resizes');
 });
 check('weather tile reads the shared forecast fetch and says when it is unavailable', () => {
   assert.match(src, /getSharedForecastData\('auto'/); assert.match(src, /'Unavailable'/); assert.match(src, /config\.showWeather === true/);

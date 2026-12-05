@@ -14,9 +14,14 @@
 const POLL_MS = 30000;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-let bell = null, badge = null, panel = null, listEl = null, actionsEl = null;
+let bell = null,
+  badge = null,
+  panel = null,
+  listEl = null,
+  actionsEl = null;
 let state = { items: [], unread: 0 };
-let timer = null, open = false;
+let timer = null,
+  open = false;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -27,11 +32,19 @@ function el(tag, cls, text) {
 
 function icon() {
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '20'); svg.setAttribute('height', '20');
-  svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', 'currentColor'); svg.setAttribute('stroke-width', '2');
-  svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round'); svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '20');
+  svg.setAttribute('height', '20');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
   for (const d of ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0']) {
-    const p = document.createElementNS(SVG_NS, 'path'); p.setAttribute('d', d); svg.appendChild(p);
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
   }
   return svg;
 }
@@ -55,7 +68,8 @@ export function safePath(path) {
 
 async function api(method, url, body) {
   const res = await fetch('/api/notifications' + url, {
-    method, credentials: 'same-origin',
+    method,
+    credentials: 'same-origin',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -100,7 +114,9 @@ function paintPanel() {
   if (!state.items.length) {
     const empty = el('div', 'notif-empty');
     empty.appendChild(el('strong', null, 'No alerts yet'));
-    empty.appendChild(el('span', null, 'Alerts you set up under Settings → Notifications show up here, as well as on your phone.'));
+    empty.appendChild(
+      el('span', null, 'Alerts you set up under Settings → Notifications show up here, as well as on your phone.')
+    );
     listEl.appendChild(empty);
   } else {
     for (const item of state.items) listEl.appendChild(itemEl(item));
@@ -114,14 +130,18 @@ async function refresh() {
     state = await api('GET', '/inbox?limit=50');
     paintBadge();
     if (open) paintPanel();
-  } catch (_) { /* signed out or offline: keep what is shown */ }
+  } catch (_) {
+    /* signed out or offline: keep what is shown */
+  }
 }
 
 async function openItem(item) {
-  if (!item.read) { api('POST', '/inbox/read', { ids: [item.id] }).catch(() => {}); }
+  if (!item.read) {
+    api('POST', '/inbox/read', { ids: [item.id] }).catch(() => {});
+  }
   const target = new URL(safePath(item.path), window.location.origin);
   closePanel();
-  if (target.pathname === window.location.pathname && !target.hash) return;   // already on the dashboard
+  if (target.pathname === window.location.pathname && !target.hash) return; // already on the dashboard
   window.location.href = target.href;
 }
 
@@ -156,22 +176,44 @@ function buildPanel() {
   const head = el('div', 'notif-head');
   head.appendChild(el('strong', null, 'Notifications'));
   actionsEl = el('span', 'notif-actions');
-  const readAll = el('button', 'notif-link', 'Mark all read'); readAll.type = 'button'; readAll.dataset.act = 'read';
-  const clear = el('button', 'notif-link', 'Clear'); clear.type = 'button'; clear.dataset.act = 'clear';
+  const readAll = el('button', 'notif-link', 'Mark all read');
+  readAll.type = 'button';
+  readAll.dataset.act = 'read';
+  const clear = el('button', 'notif-link', 'Clear');
+  clear.type = 'button';
+  clear.dataset.act = 'clear';
   actionsEl.append(readAll, clear);
   head.appendChild(actionsEl);
   listEl = el('div', 'notif-list');
   const foot = el('div', 'notif-foot');
-  const manage = el('a', 'notif-link', 'Manage alerts'); manage.href = '/settings#notifications';
+  const manage = el('a', 'notif-link', 'Manage alerts');
+  manage.href = '/settings#notifications';
   foot.appendChild(manage);
   panel.append(head, listEl, foot);
   document.body.appendChild(panel);
 
   readAll.addEventListener('click', async () => {
-    try { const r = await api('POST', '/inbox/read', { all: true }); state.unread = r.unread; state.items.forEach(i => { i.read = true; }); paintBadge(); paintPanel(); } catch (_) { /* try again */ }
+    try {
+      const r = await api('POST', '/inbox/read', { all: true });
+      state.unread = r.unread;
+      state.items.forEach(i => {
+        i.read = true;
+      });
+      paintBadge();
+      paintPanel();
+    } catch (_) {
+      /* try again */
+    }
   });
   clear.addEventListener('click', async () => {
-    try { await api('DELETE', '/inbox'); state = { items: [], unread: 0 }; paintBadge(); paintPanel(); } catch (_) { /* try again */ }
+    try {
+      await api('DELETE', '/inbox');
+      state = { items: [], unread: 0 };
+      paintBadge();
+      paintPanel();
+    } catch (_) {
+      /* try again */
+    }
   });
 }
 
@@ -179,23 +221,44 @@ function buildPanel() {
 export function initNotificationBell(parent, before) {
   if (!parent || document.getElementById('notif-bell')) return;
   bell = el('button', 'notif-bell');
-  bell.id = 'notif-bell'; bell.type = 'button';
+  bell.id = 'notif-bell';
+  bell.type = 'button';
   bell.setAttribute('aria-label', 'Notifications');
-  bell.setAttribute('aria-haspopup', 'dialog'); bell.setAttribute('aria-expanded', 'false'); bell.setAttribute('aria-controls', 'notif-panel');
+  bell.setAttribute('aria-haspopup', 'dialog');
+  bell.setAttribute('aria-expanded', 'false');
+  bell.setAttribute('aria-controls', 'notif-panel');
   bell.appendChild(icon());
-  badge = el('span', 'notif-badge'); badge.hidden = true;
+  badge = el('span', 'notif-badge');
+  badge.hidden = true;
   bell.appendChild(badge);
-  if (before && before.parentNode === parent) parent.insertBefore(bell, before); else parent.appendChild(bell);
+  if (before && before.parentNode === parent) parent.insertBefore(bell, before);
+  else parent.appendChild(bell);
   buildPanel();
 
-  bell.addEventListener('click', () => { if (open) closePanel(); else openPanel(); });
-  document.addEventListener('click', (e) => { if (open && !panel.contains(e.target) && !bell.contains(e.target)) closePanel(); });
-  document.addEventListener('keydown', (e) => { if (open && e.key === 'Escape') { closePanel(); bell.focus(); } });
-  window.addEventListener('resize', () => { if (open) place(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  bell.addEventListener('click', () => {
+    if (open) closePanel();
+    else openPanel();
+  });
+  document.addEventListener('click', e => {
+    if (open && !panel.contains(e.target) && !bell.contains(e.target)) closePanel();
+  });
+  document.addEventListener('keydown', e => {
+    if (open && e.key === 'Escape') {
+      closePanel();
+      bell.focus();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (open) place();
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh();
+  });
 
   refresh();
-  timer = setInterval(() => { if (!document.hidden) refresh(); }, POLL_MS);
+  timer = setInterval(() => {
+    if (!document.hidden) refresh();
+  }, POLL_MS);
 }
 
 export function stopNotificationBell() {

@@ -14,15 +14,15 @@
  * execute. Mirrors the invariant called out in textCard.js.
  */
 
-/** Muted placeholder for a block that has no metric configured yet (AC-2c.4a). */
+/** Muted placeholder for a block that has no metric chosen yet. */
 export const NO_METRIC_TEXT = 'Choose a metric for this block in the layout editor.';
 
-/** Token for "metric configured, but there is no value to show" (AC-2c.4b/c/d). */
+/** What a block shows when its metric has no value. */
 export const EMPTY_VALUE = '\u2014'; // em dash
 
 /**
  * Boolean presentation: the write path lowercases booleans (ha.js and siblings),
- * so the four stored tokens map to a single Title-case pair (AC-2c.1 / C2).
+ * so the four stored tokens map to a single Title-case pair.
  */
 const BOOLEAN_LABELS = { on: 'On', true: 'On', off: 'Off', false: 'Off' };
 

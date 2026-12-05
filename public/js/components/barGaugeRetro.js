@@ -90,7 +90,7 @@ export function updateBarGaugeRetro(state) {
       }
 
       const val = document.getElementById(`bg-retro-val-${id}-${i}`);
-      // D6 (non-numeric: explicit units only) is handled by formatEntry.
+      // A text value (shown with its own unit only, if it has one) is handled by formatEntry.
       renderValue(val, formatEntry(entry, cfg.unit, cfg.metric));
     });
   });

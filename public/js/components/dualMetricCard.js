@@ -1,9 +1,23 @@
+/**
+ * The Dual metric card: two live values side by side, each with its own icon, label and colours. The settings are
+ * cleaned in dualMetricLogic.js; this file builds the card and updates it.
+ */
 import { normalizeDualMetricConfig, resolveDualMetricPane } from './dualMetricLogic.js';
 import { icon as renderIcon } from '../editor-catalog.js';
 import { markBreakdown, applyBreakdowns } from './breakdown.js';
 import { emptyBlock } from './emptyState.js';
 
-const iconIds = new Set(['sun', 'sunLine', 'panel', 'battery', 'plug', 'flow', 'chartLine', 'chartArea', 'metricTrend']);
+const iconIds = new Set([
+  'sun',
+  'sunLine',
+  'panel',
+  'battery',
+  'plug',
+  'flow',
+  'chartLine',
+  'chartArea',
+  'metricTrend',
+]);
 let sequence = 0;
 const make = (tag, className, value) => {
   const el = document.createElement(tag);
@@ -12,8 +26,12 @@ const make = (tag, className, value) => {
   return el;
 };
 // Sizes left on Auto (null) fall back to the card's responsive defaults.
-const variable = (el, name, value) => { if (value !== null && value !== undefined) el.style.setProperty(name, `${value}px`); };
-function setColor(el, property, value) { if (value) el.style[property] = value; }
+const variable = (el, name, value) => {
+  if (value !== null && value !== undefined) el.style.setProperty(name, `${value}px`);
+};
+function setColor(el, property, value) {
+  if (value) el.style[property] = value;
+}
 function makePane(side, config, preset) {
   const pane = make('section', `dual-metric-pane dual-metric-pane-${side}`);
   pane.dataset.side = side;
@@ -26,7 +44,7 @@ function makePane(side, config, preset) {
   setColor(label, 'color', config.labelColor);
   const readout = make('div', 'dual-metric-readout');
   readout.style.minWidth = '0';
-  readout.style.justifyContent = ({ left: 'flex-start', center: 'center', right: 'flex-end' })[config.align] || 'center';
+  readout.style.justifyContent = { left: 'flex-start', center: 'center', right: 'flex-end' }[config.align] || 'center';
   const value = make('span', 'dual-metric-value', '—');
   setColor(value, 'color', config.valueColor);
   const unit = make('span', 'dual-metric-unit');
@@ -48,7 +66,10 @@ function applyConfig(root, c) {
   variable(root, '--dual-pane-gap', c.style.paneGap);
   variable(root, '--dual-divider-width', c.preset === 'split-fill' ? c.style.dividerWidth : 0);
   setColor(root, 'borderColor', c.style.borderColor);
-  if (c.style.borderWidth) { root.style.borderWidth = `${c.style.borderWidth}px`; root.style.borderStyle = 'solid'; }
+  if (c.style.borderWidth) {
+    root.style.borderWidth = `${c.style.borderWidth}px`;
+    root.style.borderStyle = 'solid';
+  }
   const header = root.querySelector('.dual-metric-header');
   if (header) {
     header.style.margin = '0';
@@ -67,7 +88,9 @@ function applyConfig(root, c) {
     pane.style.textAlign = c.panes[side].align;
     setColor(pane.querySelector('.dual-metric-value'), 'color', c.panes[side].valueColor);
     const readout = pane.querySelector('.dual-metric-readout');
-    if (readout) readout.style.justifyContent = ({ left: 'flex-start', center: 'center', right: 'flex-end' })[c.panes[side].align] || 'center';
+    if (readout)
+      readout.style.justifyContent =
+        { left: 'flex-start', center: 'center', right: 'flex-end' }[c.panes[side].align] || 'center';
     setColor(pane.querySelector('.dual-metric-label'), 'color', c.panes[side].labelColor);
     setColor(pane.querySelector('.dual-metric-unit'), 'color', c.panes[side].unitColor);
     if (c.preset === 'split-fill') setColor(pane, 'backgroundColor', c.panes[side].fillColor);
@@ -76,7 +99,8 @@ function applyConfig(root, c) {
 }
 export function buildDualMetricCard(block = {}) {
   const c = normalizeDualMetricConfig(block.config);
-  if (!c.panes.left.metric && !c.panes.right.metric) return emptyBlock('Choose the two metrics for this block in the layout editor.', block.id);
+  if (!c.panes.left.metric && !c.panes.right.metric)
+    return emptyBlock('Choose the two metrics for this block in the layout editor.', block.id);
   const root = document.createElement('article');
   root.className = `dual-metric-card stat-card dual-metric-${c.preset}`;
   root.dataset.blockId = block.id || '';
@@ -87,16 +111,33 @@ export function buildDualMetricCard(block = {}) {
   header.append(title);
   if (iconIds.has(c.icon)) {
     const markup = renderIcon(c.icon, 20);
-    if (markup) { const iconNode = make('span', 'dual-metric-icon'); iconNode.innerHTML = markup; header.append(iconNode); }
+    if (markup) {
+      const iconNode = make('span', 'dual-metric-icon');
+      iconNode.innerHTML = markup;
+      header.append(iconNode);
+    }
   }
   if (c.helpText) {
     const helpId = `${root.dataset.instanceId}-help`;
     const button = make('button', 'dual-metric-help', '?');
-    button.type = 'button'; button.setAttribute('aria-label', 'Show card help'); button.setAttribute('aria-expanded', 'false'); button.setAttribute('aria-describedby', helpId);
+    button.type = 'button';
+    button.setAttribute('aria-label', 'Show card help');
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-describedby', helpId);
     const help = make('span', 'dual-metric-help-text', c.helpText);
-    help.id = helpId; help.hidden = true;
-    button.addEventListener('click', () => { help.hidden = !help.hidden; button.setAttribute('aria-expanded', String(!help.hidden)); });
-    button.addEventListener('keydown', event => { if (event.key === 'Escape' && !help.hidden) { help.hidden = true; button.setAttribute('aria-expanded', 'false'); button.focus(); } });
+    help.id = helpId;
+    help.hidden = true;
+    button.addEventListener('click', () => {
+      help.hidden = !help.hidden;
+      button.setAttribute('aria-expanded', String(!help.hidden));
+    });
+    button.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !help.hidden) {
+        help.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        button.focus();
+      }
+    });
     header.append(button, help);
   }
   const body = make('div', 'dual-metric-body');
@@ -110,9 +151,21 @@ export function buildDualMetricCard(block = {}) {
 export function updateDualMetricCards(state = {}) {
   document.querySelectorAll('.dual-metric-card').forEach(root => {
     let c;
-    try { c = normalizeDualMetricConfig(JSON.parse(root.dataset.config || '{}')); }
-    catch (_) { c = normalizeDualMetricConfig(); }
-    applyBreakdowns(root, state, ['left', 'right'].map(side => ({ host: root.querySelector(`.dual-metric-pane-${side}`), title: c.panes[side].label || c.panes[side].metric, specs: [{ name: c.panes[side].metric, unit: c.panes[side].unit }], before: root.querySelector(`.dual-metric-pane-${side} .dual-metric-status`) })));
+    try {
+      c = normalizeDualMetricConfig(JSON.parse(root.dataset.config || '{}'));
+    } catch (_) {
+      c = normalizeDualMetricConfig();
+    }
+    applyBreakdowns(
+      root,
+      state,
+      ['left', 'right'].map(side => ({
+        host: root.querySelector(`.dual-metric-pane-${side}`),
+        title: c.panes[side].label || c.panes[side].metric,
+        specs: [{ name: c.panes[side].metric, unit: c.panes[side].unit }],
+        before: root.querySelector(`.dual-metric-pane-${side} .dual-metric-status`),
+      }))
+    );
     for (const side of ['left', 'right']) {
       const pane = root.querySelector(`.dual-metric-pane-${side}`);
       if (!pane) continue;

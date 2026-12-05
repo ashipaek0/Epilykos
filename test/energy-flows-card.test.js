@@ -16,7 +16,7 @@ check('draws all seven flows the server reports, solar above zero and the rest b
   for (const key of FLOWS) assert.match(src, new RegExp(`key: '${key}'.*side: ${key.startsWith('solar') ? '1' : '-1'}`), key);
 });
 check('axis numbers carry a minus sign below zero', () => {
-  assert.match(src, /const signed = v =>[^\n]*'−'/);
+  assert.match(src, /const signed = v =>[\s\S]{0,120}'−'/);
   assert.match(src, /callback: v => signed\(v\)/);
 });
 check('the rest of today comes from the battery projection, hatched', () => {

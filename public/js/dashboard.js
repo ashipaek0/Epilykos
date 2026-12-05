@@ -398,9 +398,9 @@ function applyBranding(cfg) {
 
 export { dashboardConfig, renderDashboard, switchDashboard };
 
-// Partial-render listener (Phase 2 delta compression): ws-manager dispatches
-// 'state-updated' with detail { isPartial: true, state, keys } when a
-// dashboard-delta arrives. When every delta key is a known top-level state
+// Live updates send only what changed (a "delta"): ws-manager dispatches
+// 'state-updated' with detail { isPartial: true, state, keys } when one
+// arrives. When every delta key is a known top-level state
 // key (see buildDashboardState() in routes/metrics.js), update only the DOM
 // via the existing card updater fns — no full re-render. Unknown keys, or a
 // non-partial event (isPartial false/undefined), fall back to renderDashboard().

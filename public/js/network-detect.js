@@ -1,19 +1,20 @@
 /**
- * Epilykos Network Detector — TRUE auto-failover base-URL resolver (Phase 4, Slice 2)
+ * Network detector: when the dashboard can be reached at a local address and a remote one (Settings > Network),
+ * this picks the one that answers, and moves the page to the other if it stops answering.
  *
  * Responsibilities:
  * 1. Load network URLs from server config (via /api/network-config)
  * 2. Send URLs to Service Worker for routing (kept — SW uses them for offline cache / background sync)
  * 3. Resolve the active base URL (local when reachable, else remote)
- * 4. D-4A: origin-redirect the SPA to the reachable base once (reads stay relative/same-origin, no CORS)
+ * 4. Move the page to the reachable address once (requests stay relative to the page, so no CORS)
  * 5. Periodic re-check with hysteresis (N consecutive failures) + backoff when both bases are down
  *
- * Design notes (from the locked decisions):
- *   D-4A  -> origin-switch on failover, single reload
- *   D-4B  -> image-ping probes (no CORS needed, bypasses mixed-content)
- *   D-4C  -> this module is the SOLE owner of base selection
- *   D-4D  -> (retired) the Auto/Local/Remote control and its saved mode
- *   D-4E  -> read-only public GETs only; authenticated POSTs are never touched
+ * How it works:
+ *   - on failover the page moves to the other address, with a single reload
+ *   - addresses are tested by loading a tiny image (no CORS needed, and it works across http and https)
+ *   - only this file decides which address is used
+ *   - the old Auto / Local / Remote choice is gone; a choice saved by an older version is dropped
+ *   - only public reads are affected; signed-in changes are never redirected
  */
 
 // ── Constants ─────────────────────────────────────────────────────────

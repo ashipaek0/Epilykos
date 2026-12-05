@@ -12,16 +12,13 @@ export function getDayName(dateStr) {
 }
 
 /**
- * Shared numeric predicate for metric values (issue #61 Phase 2, decision D1).
+ * Whether a metric's value is a real, finite number: the check every card makes before doing arithmetic with it.
  *
- * Returns true iff `v` is a real, finite JS number. This is a *value-shape*
- * guard, deliberately not keyed on the declared `entry.type`: a stale or
- * mis-declared `value_type` can never make a string value look numeric, so
- * `Math.round(v) -> not-a-number` is impossible at every call site.
+ * It looks at the value itself, not at the type the metric was declared with: a wrong or stale declared type can
+ * never make text look like a number, so no card can ever show "NaN".
  *
- * Deliberately false for numeric-looking strings ('123', '3.5'): the write path
- * routes genuinely numeric payloads to the REAL column, so a numeric-looking
- * string can only mean "this metric is declared text" (D7).
+ * False for numbers written as text ('123', '3.5'): readings that are numbers are saved as numbers, so a value
+ * that is text means the metric is a text metric.
  *
  * @param {*} v
  * @returns {boolean}
@@ -31,8 +28,7 @@ export function isNumericValue(v) {
 }
 
 /**
- * Render a NON-NUMERIC metric value for display (issue #61 Phase 2, decisions
- * D2/D7). Never returns a not-a-number, undefined or null literal.
+ * A value that isn't a number, as text to show. Never shows 'NaN', 'undefined' or 'null'.
  *
  * - booleans and the four stored boolean tokens (`on`/`off`/`true`/`false`,
  *   which the write path lowercases) map to the Title-case pair `On` / `Off`;
