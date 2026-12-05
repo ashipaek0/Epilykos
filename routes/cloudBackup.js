@@ -36,11 +36,17 @@ module.exports = function cloudBackupRoutes(service, { restoreOptions = () => ({
     res.status(result.ok ? 200 : 502).json({ ...result, ...overview() });
   }));
   router.post('/google/start', handle(async (req, res) => res.json(await service.googleStart())));
-  router.get('/google/poll', handle(async (req, res) => { const r = await service.googlePoll(); res.json(r.status === 'connected' ? { ...r, overview: overview() } : r); }));
+  // Asked every few seconds while the Google sign-in is open; once it is done, the page gets the new settings too.
+  router.get('/google/poll', handle(async (req, res) => {
+    const r = await service.googlePoll();
+    res.json(r.status === 'connected' ? { ...r, overview: overview() } : r);
+  }));
   router.post('/google/cancel', handle((req, res) => res.json(service.googleCancel())));
   router.post('/google/disconnect', handle(async (req, res) => { await service.googleDisconnect(); res.json(overview()); }));
   router.get('/copies', handle(async (req, res) => res.json({ copies: await service.listCopies() })));
-  router.post('/copies/:name/check', handle(async (req, res) => res.json(await service.checkCopy(req.params.name, { passphrase: req.body?.passphrase }))));
+  router.post('/copies/:name/check', handle(async (req, res) => {
+    res.json(await service.checkCopy(req.params.name, { passphrase: req.body?.passphrase }));
+  }));
   router.post('/copies/:name/restore', async (req, res) => {
     try {
       await service.restoreCopy(req.params.name, { passphrase: req.body?.passphrase, restoreOptions: restoreOptions(req) });

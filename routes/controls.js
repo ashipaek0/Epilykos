@@ -23,7 +23,12 @@ router.get('/status', (req, res) => res.json(status(req)));
 
 router.post('/unlock', loginLimiter, async (req, res) => {
   const ok = await verifyPasswordAsync(body(req).password);
-  controls.logAttempt({ source: 'unlock', label: 'Unlock changes', outcome: ok ? 'done' : 'refused', detail: ok ? 'Changes unlocked' : 'Wrong password' }, req);
+  controls.logAttempt({
+    source: 'unlock',
+    label: 'Unlock changes',
+    outcome: ok ? 'done' : 'refused',
+    detail: ok ? 'Changes unlocked' : 'Wrong password',
+  }, req);
   if (!ok) return res.status(401).json({ error: 'That password is not right' });
   controls.unlock(req);
   res.json(status(req));
@@ -36,12 +41,22 @@ router.post('/switches', controls.requireUnlocked, (req, res) => {
   const enabled = typeof b.enabled === 'boolean' ? b.enabled : undefined;
   const expert = typeof b.expert === 'boolean' ? b.expert : undefined;
   if (enabled === undefined && expert === undefined) return res.status(400).json({ error: 'Nothing to change' });
-  if (expert === true && !(enabled === true || controls.writesEnabled())) return res.status(400).json({ error: 'Turn on changing device settings first' });
+  // Expert register writes sit on top of device changes: they can't be on while device changes are off.
+  if (expert === true && !(enabled === true || controls.writesEnabled())) {
+    return res.status(400).json({ error: 'Turn on changing device settings first' });
+  }
   const before = status(req);
   controls.setSwitches({ enabled, expert });
   const after = status(req);
-  controls.logAttempt({ source: 'switches', target: enabled !== undefined ? 'Allow device changes' : 'Expert register writes',
-    oldValue: enabled !== undefined ? before.writesEnabled : before.expertEnabled, newValue: enabled !== undefined ? after.writesEnabled : after.expertEnabled, outcome: 'done' }, req);
+  // One request changes one switch: the log names it, with its old and new state.
+  const which = enabled !== undefined ? 'writesEnabled' : 'expertEnabled';
+  controls.logAttempt({
+    source: 'switches',
+    target: enabled !== undefined ? 'Allow device changes' : 'Expert register writes',
+    oldValue: before[which],
+    newValue: after[which],
+    outcome: 'done',
+  }, req);
   res.json(after);
 });
 
