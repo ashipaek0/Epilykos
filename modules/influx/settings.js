@@ -25,7 +25,15 @@ function db() { return require('../database'); }
 const str = (v, max = NAME_MAX) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const cleanName = v => { const s = str(v); return s && !CONTROL.test(s) ? s : ''; };
-const readJson = (key, fallback) => { try { const v = JSON.parse(db().getConfig(key) || ''); return v == null ? fallback : v; } catch (_) { return fallback; } };
+/** A saved JSON setting, or `fallback` when it is missing or unreadable. */
+function readJson(key, fallback) {
+  try {
+    const v = JSON.parse(db().getConfig(key) || '');
+    return v == null ? fallback : v;
+  } catch (_) {
+    return fallback;
+  }
+}
 
 /** A connection object with only the fields its version uses. */
 function normaliseConnection(raw) {
