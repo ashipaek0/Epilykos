@@ -489,7 +489,7 @@
           if (present(pv[k])) pvPatch[k] = pv[k];
         });
         if (pvPatch.enabled !== undefined) pvPatch.enabled = !!pvPatch.enabled;
-        // Issue #117 (D6/AC-11): carry the existing metric_map — including the
+        // Carry the existing metric_map — including the
         // v1_unit/v3_unit energy-unit selections — through the wizard.
         // saveConfigKeys uses INSERT OR REPLACE for the whole pvoutput_config
         // value, so omitting this key here would silently wipe it.
@@ -2582,7 +2582,7 @@
       system_size_w: parseInt(pv.system_size_w, 10) || 0,
       net_mode: truthy(pv.net_mode),
       webhook_url: pv.webhook_url,
-      // Issue #117 (D6/AC-11): re-emit the existing metric_map so the
+      // Re-emit the existing metric_map so the
       // wizard's wholesale config replace cannot drop the unit selection.
       metric_map: pv.metric_map || {}
     });

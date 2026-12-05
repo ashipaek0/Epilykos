@@ -1,4 +1,4 @@
-// catalog-ui.js — source-generic shared catalog mapping component (issue #108, wave 3)
+// catalog-ui.js — source-generic shared catalog mapping component
 //
 // -----------------------------------------------------------------------------
 // WHAT THIS IS
@@ -8,7 +8,7 @@
 // one `.metric-row` per catalog entry with an EMPTY metric dropdown, let the
 // user pair each entity handle with an existing metric, and persist only the
 // rows where the user chose a metric. It is the generalization of the LuxPower
-// TCP entity-catalog helpers that used to live in settings.js (#106 Batch 2C);
+// TCP entity-catalog helpers that used to live in settings.js;
 // those helpers' logic now lives here, parameterized by an ADAPTER so that no
 // family-specific string, endpoint or id rule appears in this file.
 //
@@ -28,7 +28,7 @@
 // lookups return a harmless no-op/minimal element if settings.js is absent, so
 // this file never throws on its own.
 //
-// DOM contract (kept identical to the pre-#108 code so the existing save
+// DOM contract (kept identical to the earlier code so the existing save
 // collectors work unchanged):
 //   row            = div.metric-row
 //   handle         = lives on row.dataset.address (chip/select rows) — the save
@@ -76,10 +76,9 @@
 //                                             wired by later waves; createRow
 //                                             accepts an explicit mode that
 //                                             overrides this.)
-//   defaultUnit(e)  → string | ''             Unit prefill for the D4 inline
-//                                             metric-create affordance (AC-28,
-//                                             wired below: every catalog row
-//                                             gets a '+ New' inline editor).
+//   defaultUnit(e)  → string | ''             Unit prefill for the inline
+//                                             metric-create ('+ New', on
+//                                             every catalog row; see below).
 //   applyMode(card, enabled) → void           Button visibility for the card's
 //                                             mapping section (which buttons a
 //                                             profile capability shows).
@@ -136,7 +135,7 @@
 //                                            Delegates to adapter.applyMode.
 //
 //   CatalogUI.createInlineMetricControl(adapter, row, metricSelect, getEntity)
-//                                            D4 inline metric-create (AC-28):
+//                                            inline metric-create ('+ New'):
 //                                            appends a '+ New' affordance to a
 //                                            catalog row that swaps the metric
 //                                            dropdown for a name+unit editor
@@ -147,7 +146,7 @@
 //                                            auto-creation. createRow wires it
 //                                            onto every chip/select row so all
 //                                            adapters get it for free.
-//   CatalogUI.createRow                        rows carry AC-29 row-state:
+//   CatalogUI.createRow                        rows carry row-state:
 //                                            row.dataset.prevMetric (metric the
 //                                            row held when rendered) and
 //                                            row.dataset.cleared='1' once that
@@ -204,7 +203,7 @@
     });
   }
 
-  // Page hook (AC-29 save-count note): after any row-structural change on a
+  // Page hook (save-count note): after any row-structural change on a
   // card (fetch render, add, restore, metric pick/clear, removal, inline
   // create) dispatch a bubbling CustomEvent on the document carrying the card.
   // settings.js listens and keeps its "Save will persist N of M mapped" note
@@ -284,7 +283,7 @@
     return sel;
   }
 
-  // ---- D4 inline metric-create (AC-28) -------------------------------------
+  // ---- Inline metric-create ('+ New') ---------------------------------
   // Zero auto-creation: POST /api/metrics/create fires ONLY on an explicit
   // "Create" click inside the inline editor. Opening the editor, typing a name
   // or cancelling never touches the server. On success the metric list is
@@ -392,7 +391,7 @@
         .then(() => {
           closeEditor(name);
           // The row now carries the freshly created metric — commit row-state
-          // so the AC-29 save-collector treats it as mapped, never cleared.
+          // so the save-collector treats it as mapped, never cleared.
           row.dataset.prevMetric = name;
           delete row.dataset.cleared;
           notifyRowsChanged(row);
@@ -423,7 +422,7 @@
   // mode 'select' lets the user pick from the catalog ("+ Add Mapping"). The
   // handle always lives on row.dataset.address so the family save collector
   // writes it verbatim — bare hex stays bare, namespaced stays namespaced.
-  // AC-29 row-state: rows rendered with a metric carry dataset.prevMetric, and
+  // row-state: rows rendered with a metric carry dataset.prevMetric, and
   // flipping that metric back to empty sets dataset.cleared='1' so the page's
   // save handler can warn before a removal is persisted.
   function createRow(adapter, opts) {
@@ -432,7 +431,7 @@
     const row = document.createElement('div');
     row.className = 'metric-row';
     row.dataset.address = opts.handle || '';
-    // AC-38 (_catalogV2 migration marker): every row built by the shared catalog
+    // The _catalogV2 marker: every row built by the shared catalog
     // component (fetch / + Add Mapping / saved-restore via renderSaved) carries
     // data-catalog. The family save collectors stamp _catalogV2:true on the
     // device when a card persists any such row, so future migrations can tell
@@ -446,7 +445,7 @@
     metricSelect.addEventListener('change', () => {
       if (!metricSelect.value) {
         // Flipped to empty: remember the row previously held a mapping so the
-        // page can confirm before save persists the removal (AC-29).
+        // page can confirm before save persists the removal.
         if (row.dataset.prevMetric) row.dataset.cleared = '1';
       } else {
         row.dataset.prevMetric = metricSelect.value;
@@ -460,7 +459,7 @@
       entityCtrl = createEntitySelect(adapter, opts.entities);
       entityCtrl.addEventListener('change', () => {
         row.dataset.address = entityCtrl.value;
-        // Remember the chosen entity so the inline '+ New' unit prefill (D4)
+        // Remember the chosen entity so the inline '+ New' unit prefill
         // resolves adapter.defaultUnit(entity) even for blank add-rows.
         const picked = (Array.isArray(opts.entities) ? opts.entities : [])
           .find(e => adapter.entityId(e) === entityCtrl.value);
@@ -491,7 +490,7 @@
     row.appendChild(metricSelect);
     row.appendChild(entityCtrl);
     row.appendChild(removeBtn);
-    // D4 inline metric-create: '+ New' on every catalog row (all adapters).
+    // '+ New' on every catalog row (all adapters).
     createInlineMetricControl(adapter, row, metricSelect, () => row._catalogEntity || null);
     return row;
   }

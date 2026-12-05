@@ -1,5 +1,9 @@
 // settings.js — device editors, collectors and per-section payload builders for
 // the Settings page. Navigation, saving and dialogs live in js/settings-shell.js.
+//
+// Sections, in order: loading the saved settings · Home Assistant · MQTT · Modbus (and RS232 field mapping) ·
+// REST sources · Bluetooth BMS · wired BMS · battery banks · inverter dongles · the entity catalogs each source
+// uses for picking metrics · PVOutput · forecast test · role metrics · metrics · Tuya · saving.
 const form = document.getElementById('settings-form');
 const saveStatus = document.getElementById('save-status');
 const backupStatus = document.getElementById('backup-status');
@@ -355,7 +359,7 @@ function renderHaDevice(device, idx) {
     }
     showStatus(statusEl, 'Fetching...', 'info');
     try {
-      // AC-25: enriched catalog (friendly_name / unit / state / domain). Items
+      // Enriched catalog (friendly_name / unit / state / domain). Items
       // are display-only — mapping values stay plain entity_id strings.
       const items = await fetchHaEntityCatalog(url, token);
       card._haCatalog = items;
@@ -390,7 +394,7 @@ function renderHaDevice(device, idx) {
         showStatus(statusEl, 'No entities found in the 8 supported HA domains', 'info');
         return;
       }
-      // AC-25: expose-all rows with a domain filter over the last fetch.
+      // Expose-all rows with a domain filter over the last fetch.
       ensureHaDomainToolbar(card);
       const added = renderHaCatalogRows(card);
       const domains = new Set(items.map(it => haDomainOf(it)).filter(Boolean));
@@ -444,7 +448,7 @@ function renderHaMappings(entities, deviceIdx, container) {
   if (Object.keys(entities).length === 0) addHaMetricRow({}, deviceIdx, container);
 }
 
-// ── Entity action configuration (AC-7.3) ──────────────────────────────
+// ── Entity action configuration: what each Home Assistant entity can do ──────────────────────────────
 function actionLabel(name) {
   const labels = {
     toggle: 'Toggle', turn_on: 'Turn On', turn_off: 'Turn Off', brightness: 'Brightness',
@@ -522,7 +526,7 @@ function addHaMetricRow(device, deviceIdx, container, metric = '', entityId = ''
   if (!container) container = document.getElementById(`ha-mappings-list-${deviceIdx}`);
   if (!container) return;
   // Mapping values may be a plain entity_id string (backward compat) or an
-  // object { entityId, actions: [...] } carrying configured actions (AC-7.3).
+  // object { entityId, actions: [...] } carrying configured actions.
   let initialActions = [];
   if (entityId && typeof entityId === 'object' && !Array.isArray(entityId)) {
     initialActions = Array.isArray(entityId.actions) ? entityId.actions : [];
@@ -582,7 +586,7 @@ function addHaMetricRow(device, deviceIdx, container, metric = '', entityId = ''
     cfgBtn.disabled = true;
     cfgBtn.textContent = 'Loading…';
     try {
-      // POST /api/ha/entity-actions (AC-7.4) — CSRF header required for POSTs.
+      // POST /api/ha/entity-actions — CSRF header required for POSTs.
       const res = await fetch('/api/ha/entity-actions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -636,7 +640,7 @@ function addHaMetricRow(device, deviceIdx, container, metric = '', entityId = ''
   return row;
 }
 
-// ── HA enriched entity catalog (issue #108 wave 5, AC-25) ────────────────
+// ── Home Assistant entity catalog (names, units and states, for picking) ────────────────
 // Fetch Entities now pulls the enriched catalog (POST /api/ha/entities — the
 // 8-domain projection with friendly_name/unit/state enrichment) and renders
 // expose-all rows: empty metric dropdown + entity <select> whose option reads
@@ -661,7 +665,7 @@ function haDomainOf(e) {
   return id ? id.split('.')[0] : '';
 }
 
-// "friendly_name (unit) - sensor.x - <state>" — AC-25 chip/option text.
+// "friendly_name (unit) - sensor.x - <state>" — the chip/option text.
 function haEntityLabelText(e) {
   const id = haEntityIdOf(e);
   const name = (e && (e.label || e.name)) || id;
@@ -672,7 +676,7 @@ function haEntityLabelText(e) {
 }
 
 async function fetchHaEntityCatalog(url, token) {
-  // Enriched endpoint (wave 2): items [{ id: entity_id, entity_id, domain,
+  // Enriched endpoint: items [{ id: entity_id, entity_id, domain,
   // label: friendly_name, name, unit_of_measurement, device_class, state,
   // attributes, kind: 'ha' }] for the same 8 domains. The legacy string-array
   // /api/ha-device-entities endpoint stays untouched for the setup.js wizard.
@@ -972,7 +976,7 @@ function renderMqttDevice(device, idx) {
         mappingsContainer.querySelectorAll('.metric-row .topic-input').forEach(ti => {
           if (ti && ti.value) existingTopics.add(ti.value);
         });
-        // AC-26/a5e9c01: add rows for newly discovered topics — additive only,
+        // Add rows for newly discovered topics — additive only,
         // never remove or duplicate existing rows, never clear mapped rows.
         const globalUsed = getAllUsedMetrics();
         let added = 0;
@@ -1025,7 +1029,7 @@ function renderMqttDevice(device, idx) {
     });
   }
   renderMqttMappings(device.topics || {}, idx, mappingsList);
-  // AC-26: on card render, re-hydrate additive catalog rows from the broker's
+  // On card render, re-hydrate additive catalog rows from the broker's
   // persisted discovery window (cache-backed; saved mappings are never touched).
   const brokerVal = card.querySelector('[name^="mqtt_devices"][name$="[broker]"]')?.value?.trim();
   if (brokerVal) hydrateMqttDiscoveryCache(card, idx, brokerVal);
@@ -1074,7 +1078,7 @@ function addMqttMetricRow(device, deviceIdx, container, metric = '', topic = '',
   return row;
 }
 
-// ── MQTT discovery catalog (issue #108 wave 5, AC-26) ────────────────────
+// ── MQTT discovery catalog (topics heard, for picking) ────────────────────
 // Sample chips (shared with the REST/external card): "topic = sample (type)".
 function makeSampleChip(cls, text) {
   if (!text) return null;
@@ -1107,7 +1111,7 @@ function addMqttDiscoveryRow(deviceIdx, container, topic, sample, excludeMetrics
   const row = addMqttMetricRow({}, deviceIdx, container, '', t, excludeMetrics || [], mqttSampleText(t, sample));
   if (!row) return null;
   row._catalogEntity = (sample && typeof sample === 'object') ? { topic: t, sample } : { topic: t, sample: null };
-  // AC-38: cache/discovery rows are catalog rows — the save collector stamps
+  // Cache/discovery rows are catalog rows — the save collector stamps
   // _catalogV2 when a card persists one (manual '+ Add Mapping' rows via
   // addMqttMetricRow carry no data-catalog and stay legacy-stamped).
   row.dataset.catalog = '1';
@@ -1118,7 +1122,7 @@ function addMqttDiscoveryRow(deviceIdx, container, topic, sample, excludeMetrics
   return row;
 }
 
-// AC-26: on card render, re-hydrate rows from the persisted discovery window
+// On card render, re-hydrate rows from the persisted discovery window
 // for this broker (GET /api/mqtt-discovery-cache — no listening). Additive:
 // never removes or duplicates rows that already exist (saved mappings win).
 async function hydrateMqttDiscoveryCache(card, idx, broker) {
@@ -1255,7 +1259,7 @@ function renderModbusDevice(device, idx) {
     </div>
   `;
   container.appendChild(card);
-  // AC-29: remember the STORED device (mappings-key presence decides the
+  // Remember the STORED device (mappings-key presence decides the
   // implicit→explicit-none flip warning on save). Brand-new cards carry
   // _newCard and are never warned.
   card._origDevice = (!device || device._newCard) ? null : device;
@@ -1349,7 +1353,7 @@ function renderModbusDevice(device, idx) {
     }
   });
   modbusDeviceCounter++;
-  // Profile change → reset to the explicit catalog UI (AC-21): the mapping
+  // Profile change → reset to the explicit catalog UI: the mapping
   // list shows a hint (nothing is auto-created or pre-bound), the legacy
   // 'Load Profile Registers' button stays alongside Fetch/Add for the
   // import-style flow.
@@ -1494,7 +1498,7 @@ function renderModbusMappings(profileId, mappings, container) {
       const row = document.createElement('div');
       row.className = 'metric-row';
       row.dataset.address = address;
-      // AC-29: legacy Load rows stamp the same row-state contract as CatalogUI
+      // Legacy Load rows stamp the same row-state contract as CatalogUI
       // rows (prevMetric + cleared flag when flipped back to empty).
       stampRowMetricState(row, metricName);
 
@@ -1627,7 +1631,7 @@ function renderRs232Mappings(profileId, savedMappings, container) {
       const row = document.createElement('div');
       row.className = 'metric-row';
       row.dataset.address = sourceKey;
-      // AC-29: legacy Load rows stamp the same row-state contract as CatalogUI rows.
+      // Legacy Load rows stamp the same row-state contract as CatalogUI rows.
       stampRowMetricState(row, metricName);
 
       const descSpan = document.createElement('span');
@@ -1765,7 +1769,7 @@ function renderRs232Device(device, idx) {
     </div>
   `;
   container.appendChild(card);
-  // AC-29: stored-device capture (see renderModbusDevice).
+  // Stored-device capture (see renderModbusDevice).
   card._origDevice = (!device || device._newCard) ? null : device;
 
   const portSelect = card.querySelector('.rs232-port-select');
@@ -1785,7 +1789,7 @@ function renderRs232Device(device, idx) {
       if (p.id === device.profile) opt.selected = true;
       profileSelect.appendChild(opt);
     });
-    // Profile change → family-adapter dispatch (#108 wave 4, AC-22): apply the
+    // Profile change → family-adapter dispatch: apply the
     // profile's serial defaults, reset the mapping list to the explicit
     // catalog UI (nothing auto-created/pre-bound). The legacy 'Load Profile
     // Fields' button stays alongside Fetch/Add.
@@ -1982,7 +1986,7 @@ function collectRs232Config(card) {
     const metricName = row.querySelector('.metric-name').value;
     if (key && metricName) dev.mappings[metricName] = key;
   });
-  // AC-38: catalog-mode saves (fetch/+Add/restore rows) carry data-catalog;
+  // Catalog-mode saves (fetch/+Add/restore rows) carry data-catalog;
   // legacy 'Load Profile Fields' rows never do.
   if (cardHasCatalogRows(card)) dev._catalogV2 = true;
   return dev;
@@ -2065,7 +2069,7 @@ function renderExternalSource(source, idx) {
     addExternalMetricRow(idx, mappingsList, '', '', Array.from(used));
     refreshAllMetricDropdowns();
   });
-  // AC-27: "Fetch Fields" — flatten the live JSON document into one row per
+  // "Fetch Fields" — flatten the live JSON document into one row per
   // scalar leaf (.jsonpath prefilled + sample/type chip). Re-fetch replaces
   // only the unmapped leaf rows; rows that gained a metric stay (they are
   // mappings now), and saved mappings/manual rows are never touched.
@@ -2179,7 +2183,7 @@ function addExternalMetricRow(deviceIdx, container, metric = '', jsonPath = '', 
   return row;
 }
 
-// ── REST/external leaf catalog (issue #108 wave 5, AC-27) ────────────────
+// ── REST source catalog (every value in the answer, for picking) ────────────────
 // "Fetch Fields" → POST /api/external/fields {url} → one row per flattened
 // scalar leaf: .jsonpath prefilled with the leaf path + a sample/type chip.
 // Manual rows and the Test Path flow are unchanged; re-fetch replaces ONLY the
@@ -3449,7 +3453,7 @@ function updateDongleTransportUI(card) {
   if (inverterSerialInput) inverterSerialInput.style.display = isLux ? '' : 'none';
   if (unitIdInput) unitIdInput.style.display = isLux ? 'none' : '';
   if (isLux && portInput && !portInput.value) portInput.value = 8000;
-  // #103 (AC12/AC13/D4): migrate a stranded serial_number into dongle_serial for
+  // Migrate a stranded serial_number into dongle_serial for
   // LuxPower — but ONLY when dongle_serial is empty; if dongle_serial is already
   // filled, touch nothing. Idempotent: runs on profile change, transport change
   // and initial render.
@@ -3565,7 +3569,7 @@ function renderDongleDevice(device, idx) {
     <div class="write-controls" id="dongle-write-controls-${idx}" style="display:none;"></div>
   `;
   container.appendChild(card);
-  // AC-29: stored-device capture (see renderModbusDevice).
+  // Stored-device capture (see renderModbusDevice).
   card._origDevice = (!device || device._newCard) ? null : device;
 
   const transportSelect = card.querySelector('select[name$="[transport]"]');
@@ -3629,7 +3633,7 @@ function renderDongleDevice(device, idx) {
     const unitIdInput = card.querySelector('input[name$="[modbus_unit_id]"]');
     unitIdInput.value = p.default_unit_id || 1;
     unitIdInput.style.display = (tx === 'felicity-tcp' || tx === 'ble-gatt' || isLuxTransport(tx)) ? 'none' : '';
-    // Mapping UI is adapter-dispatched by the profile's family (#108 wave 4):
+    // Mapping UI is adapter-dispatched by the profile's family:
     //   luxpower-tcp → entity-catalog UI only (wave-3 path, unchanged)
     //   register transports → entity-catalog UI with the legacy Load retained
     //   growatt/felicity → legacy register/field UI (input families, later wave)
@@ -3735,7 +3739,7 @@ function renderDongleDevice(device, idx) {
     loadDongleRegisterMappings(profileId, idx, mappingsList).then(() => updateMappingSaveNote(card));
   });
 
-  // LuxPower local-TCP / register transports (#106 2C / #108): fetch the
+  // LuxPower local-TCP / register transports: fetch the
   // profile entity catalog via the shared CatalogUI component and render one
   // row per entity — metric dropdown EMPTY (metrics are never auto-created or
   // pre-bound). Which adapter runs is decided by the profile's family, so the
@@ -3885,7 +3889,7 @@ function renderDongleMappings(profileId, mappings, container) {
       const row = document.createElement('div');
       row.className = 'metric-row';
       row.dataset.address = key;
-      // AC-29: legacy Load rows stamp the same row-state contract as CatalogUI rows.
+      // Legacy Load rows stamp the same row-state contract as CatalogUI rows.
       stampRowMetricState(row, metricName);
 
       const descSpan = document.createElement('span');
@@ -3929,9 +3933,9 @@ function renderDongleMappings(profileId, mappings, container) {
   });
 }
 
-// ---------- LuxPower TCP entity-catalog mapping helpers (#106 Batch 2C) ----------
+// ---------- LuxPower TCP entity-catalog mapping helpers ----------
 // Row machinery now lives in the shared, source-generic CatalogUI component
-// (public/js/catalog-ui.js, #108 wave 3); this section keeps the LuxPower
+// (public/js/catalog-ui.js); this section keeps the LuxPower
 // profile predicates, the entities fetcher and the dongleLux reference adapter.
 // luxpower-tcp profiles are mapping:'explicit': the UI pairs an EXISTING metric
 // (user-picked dropdown — never auto-created, never pre-bound) with a namespaced
@@ -3971,17 +3975,17 @@ async function fetchDongleProfileEntities(profileId) {
   return Array.isArray(list) ? list : [];
 }
 
-// dongleLux — the LuxPower TCP reference CatalogUI adapter (issue #108 wave 3).
+// dongleLux — the LuxPower TCP reference CatalogUI adapter.
 // The shared component (public/js/catalog-ui.js) is source-generic: families
 // supply an adapter implementing fetch / entityId / entityLabel / resolveHandle /
 // handleCtrl / defaultUnit / applyMode (adapter-interface doc lives in that
-// file). All logic below is moved verbatim from the pre-#108 helpers
+// file). All logic below is moved verbatim from the earlier helpers
 // (dongleEntityId / dongleEntityLabel / resolveDongleMappingHandle /
 // applyDongleMappingMode) — the DOM contract, handle semantics, bare-hex
 // fallback and unresolvable round-trip are unchanged.
 const dongleLux = {
   // Card property holding the fetched entity catalog. '_dongleEntities'
-  // predates #108 and is still consumed by populateDongleWriteControls() and
+  // predates the shared catalog and is still consumed by populateDongleWriteControls() and
   // reset on profile change in renderDongleDevice — sharing the store keeps
   // both identical to the pre-refactor behavior (component default: '_catalog').
   cacheKey: '_dongleEntities',
@@ -4041,8 +4045,7 @@ const dongleLux = {
   // for "+ Add Mapping" rows (createRow's explicit mode overrides this).
   handleCtrl: 'chip',
 
-  // D4 inline-create unit prefill (adapter interface contract; the D4
-  // affordance is wired by a later wave — unused here).
+  // Unit prefill for the inline '+ New' metric: the entity's own unit, if it has one.
   defaultUnit(e) {
     return (e && e.unit) ? String(e.unit) : '';
   },
@@ -4050,7 +4053,7 @@ const dongleLux = {
   // Which mapping-section buttons the card shows for a profile capability:
   // luxpower-tcp → 'Fetch Profile Entities' + '+ Add Mapping'; every other
   // dongle transport keeps the legacy 'Load Profile Registers' button.
-  // Verbatim legacy applyDongleMappingMode logic (#106 Batch 2C).
+  // Verbatim legacy applyDongleMappingMode logic.
   applyMode(card, enabled) {
     const loadBtn = card.querySelector('.load-dongle-registers');
     const fetchBtn = card.querySelector('.fetch-dongle-entities');
@@ -4067,8 +4070,8 @@ const dongleLux = {
 window.catalogAdapters = window.catalogAdapters || {};
 window.catalogAdapters.dongleLux = dongleLux;
 
-// ============ Issue #108 wave 4 (AC-20..24, AC-28..31): register-family UI ====
-// The dongleLux adapter above is the reference. This wave registers the
+// ============ Entity catalogs for register sources (dongles, Modbus, RS232) ====
+// The dongleLux adapter above is the reference. This registers the
 // remaining register-source adapters the shared CatalogUI component drives:
 //   dongleRegister  — dongle register transports (solarman-v5 / modbus-tcp /
 //                     default): GET /api/dongle/profile/:id/entities returns
@@ -4081,7 +4084,7 @@ window.catalogAdapters.dongleLux = dongleLux;
 //                     (field label), solax-aa55 decoder (`${cmd}:${offset}`).
 // All of them: chip rows, catalog-exact restore with family legacy fallbacks,
 // explicit metric mapping only — fetch/save/add never auto-create a metric
-// (zero auto-creation, AC-30). Legacy "Load Profile Registers/Fields" buttons
+// (nothing is created automatically). Legacy "Load Profile Registers/Fields" buttons
 // stay side-by-side as the only auto-creating path.
 
 // Register-family chip trailing token: the entity's kind word ('register',
@@ -4344,21 +4347,21 @@ window.catalogAdapters.rs232Ascii = rs232Ascii;
 window.catalogAdapters.rs232Vedirect = rs232Vedirect;
 window.catalogAdapters.rs232Solax = rs232Solax;
 
-// ============ Issue #108 wave 5 (AC-25..27, AC-29..31): HA / MQTT / REST ====
+// ============ Entity catalogs for Home Assistant, MQTT and REST ====
 // These three families predate CatalogUI and keep their bespoke per-card
-// renderers and save collectors byte-compatible (AC-31). Their adapters make
+// renderers and save collectors byte-compatible. Their adapters make
 // the registry complete and let the shared component's helpers (entity
 // labeling, unit prefill, applyMode, '+ New' inline create) be wired INTO the
 // existing card functions — the cards themselves are not rewritten.
 //
-//   ha        — enriched HA entity catalog (AC-25): fetch(ctx{url,token}) →
+//   ha        — enriched HA entity catalog: fetch(ctx{url,token}) →
 //               POST /api/ha/entities (items have friendly_name/unit/state);
 //               handle = entity_id (the persisted mapping value, byte-compat);
 //               handleCtrl 'select' (row anatomy of addHaMetricRow).
-//   mqtt      — MQTT discovery cache (AC-26): fetch(ctx{broker}) → GET
+//   mqtt      — MQTT discovery cache: fetch(ctx{broker}) → GET
 //               /api/mqtt-discovery-cache?broker → entries [{topic, sample}];
 //               handle = topic; handleCtrl 'input' (rows carry .topic-input).
-//   external  — REST leaf catalog (AC-27): fetch(ctx{url}) → POST
+//   external  — REST leaf catalog: fetch(ctx{url}) → POST
 //               /api/external/fields {url} → leaves [{path,value,type,sample}];
 //               handle = leaf path; handleCtrl 'input' (rows carry .jsonpath).
 const haAdapter = {
@@ -4370,7 +4373,7 @@ const haAdapter = {
     return fetchHaEntityCatalog(url, token);
   },
   // Persisted handle: entity_id — exactly what the save collector writes and
-  // modules/ha.js reverse-looks-up (byte-compat, AC-25).
+  // modules/ha.js reverse-looks-up (saved exactly as before).
   entityId(e) { return haEntityIdOf(e); },
   // Chip/option text: "friendly_name (unit) - sensor.x - <state>".
   entityLabel(e) { return haEntityLabelText(e); },
@@ -4443,7 +4446,7 @@ window.catalogAdapters.mqtt = mqttAdapter;
 window.catalogAdapters.external = externalAdapter;
 
 // ---------------------------------------------------------------------------
-// AC-29 row-state helpers (page side). CatalogUI rows stamp themselves; the
+// row-state helpers (page side). CatalogUI rows stamp themselves; the
 // legacy renderers (Load Profile Registers/Fields rows) use these so the save
 // handler sees one consistent dataset contract:
 //   dataset.prevMetric — metric the row held when it entered the DOM
@@ -4467,7 +4470,7 @@ function syncRowClearedFlag(row, selectEl) {
 }
 
 // ---------------------------------------------------------------------------
-// AC-29 save-count note + implicit→explicit-none flip warning (register
+// save-count note + implicit→explicit-none flip warning (register
 // families: modbus / rs232 / dongle). DOM-only — the save collectors read the
 // same rows, so the note always agrees with what a save would persist.
 // ---------------------------------------------------------------------------
@@ -4524,7 +4527,7 @@ document.addEventListener('catalog-rows-changed', (e) => {
 // Legacy renderers (Load Profile Registers/Fields + growatt/felicity restore)
 // build rows directly — cover their metric picks and row removals too. The HA,
 // MQTT and external cards use the same legacy row anatomy, so they join here
-// for a live "Save will persist N of M mapped" note (AC-29/AC-31).
+// for a live "Save will persist N of M mapped" note.
 ['ha-devices-container', 'mqtt-devices-container', 'external-sources-container', 'modbus-devices-container', 'rs232-devices-container', 'dongle-devices-container', 'bms-devices-container', 'bms-wired-devices-container'].forEach(id => {
   const container = document.getElementById(id);
   if (!container) return;
@@ -4542,7 +4545,7 @@ document.addEventListener('catalog-rows-changed', (e) => {
   });
 });
 
-// AC-29 flip warning: a device whose STORED config has no `mappings` key polls
+// flip warning: a device whose STORED config has no `mappings` key polls
 // implicitly (profile-default names). Saving it with zero mapped rows writes
 // `mappings: {}`, which every poller reads as explicit-none — polling stops.
 // Warn when that would happen. Devices already carrying a `mappings` key are
@@ -4575,7 +4578,7 @@ function hideDongleWriteControls(card) {
   if (divider) divider.style.display = 'none';
 }
 
-// ---- Dongle mapping-mode dispatch (issue #108 wave 4, AC-20/AC-22) ---------
+// ---- Dongle mapping-mode dispatch ---------
 // One place that decides which adapter/buttons a dongle card shows, driven by
 // the selected PROFILE (the transport <select> is cosmetic; the profile's
 // protocol/transport is authoritative — mirrors modules/dongle.js + the
@@ -4676,7 +4679,7 @@ async function initDongleCardMappings(card, profileId, savedMappings, mappingsLi
   if (!profileStillSelected()) return;
   const lux = isLuxpowerDongleProfile(profile);
   const reg = !lux && isDongleRegisterProfile(profile);
-  // Card button mode is adapter-driven (#108 wave 4 family dispatch).
+  // Card button mode is adapter-driven.
   applyDongleMappingMode(card, profile);
   if (!lux && !reg) {
     // growatt/felicity + any legacy-only family: unchanged legacy UI.
@@ -4751,7 +4754,7 @@ function buildPvoutputConfig(config) {
 
   // Metric mapping dropdowns. The rows, labels, hints and the per-field
   // kWh/Wh unit selectors live in public/js/pvoutput-units.js so the UI and the
-  // upload mapper share one definition (issue #117).
+  // upload mapper share one definition.
   const mm = config.metric_map || {};
   const pvUnits = window.EPILYKOS_PVOUTPUT_UNITS;
   const container = document.getElementById('pvoutput-metrics-container');
@@ -4772,7 +4775,7 @@ function collectPvoutputConfig() {
   const metricSelections = Array.from(document.querySelectorAll('.pvoutput-metric'), el => ({ key: el.dataset.key, value: el.value }));
   const unitSelections = Array.from(document.querySelectorAll('.pvoutput-metric-unit'), el => ({ key: el.dataset.key, value: el.value }));
   // Writes `<key>_unit` ('kWh'|'Wh') plus the legacy `<key>_is_kwh` boolean
-  // (true only for kWh) — issue #117 AC-2.
+  // (true only for kWh), for older readers.
   const mm = pvUnits.collectMetricMap(metricSelections, unitSelections);
   return {
     enabled: document.getElementById('pvoutput-enabled')?.checked || false,
@@ -5679,7 +5682,7 @@ if (addTuyaBtn) {
 }
 
 // ======================== SAVE ========================
-// AC-38 (_catalogV2 migration marker): a card "used catalog mode" when any of
+// The _catalogV2 marker: a card "used catalog mode" when any of
 // its mapping rows were produced by the shared catalog component — those rows
 // carry data-catalog (CatalogUI.createRow / addMqttDiscoveryRow) or, on the HA
 // card, data-ha-expose. Legacy Load-Profile/Fields imports and manual add-row
@@ -5720,7 +5723,7 @@ async function buildSourcesPayload() {
         let actions = [];
         try { actions = row.dataset.actions ? JSON.parse(row.dataset.actions) : []; } catch { actions = []; }
         if (Array.isArray(actions) && actions.length) {
-          // Persist configured actions as { entityId, actions } (AC-7.3).
+          // Persist configured actions as { entityId, actions }.
           dev.entities[metricName] = { entityId, actions };
         } else {
           // Backward compat: plain entity_id string when no actions configured.
@@ -5728,10 +5731,10 @@ async function buildSourcesPayload() {
         }
       }
     });
-    // AC-38: HA-catalog expose-all rows are deliberately NOT stamped. Expose
+    // HA-catalog expose-all rows are deliberately NOT stamped. Expose
     // provenance (data-ha-expose) is in-session only — restored rows render as
     // manual-anatomy rows, so a _catalogV2 stamp could not round-trip
-    // reload→save and would break the AC-31.14 byte-identical contract.
+    // reload→save and would change settings that were saved unchanged.
     // HA-catalog is not trivially separable; the marker stays register-family
     // + MQTT-cache scoped.
     return dev;
@@ -5749,7 +5752,7 @@ async function buildSourcesPayload() {
       const topic = row.querySelector('.topic-input').value.trim();
       if (metricName && topic) dev.topics[metricName] = topic;
     });
-    // AC-38: MQTT discovery/cache rows are catalog rows — stamp when the card
+    // MQTT discovery/cache rows are catalog rows — stamp when the card
     // persists any (manual topic rows and pure restores carry no data-catalog).
     if (cardHasCatalogRows(card)) dev._catalogV2 = true;
     return dev;
@@ -5777,7 +5780,7 @@ async function buildSourcesPayload() {
       const metricName = row.querySelector('.metric-name').value;
       if (address && metricName) dev.mappings[metricName] = address;
     });
-    // AC-38: catalog-mode saves (fetch/+Add/restore rows) carry data-catalog;
+    // Catalog-mode saves (fetch/+Add/restore rows) carry data-catalog;
     // legacy 'Load Profile Registers' rows never do.
     if (cardHasCatalogRows(card)) dev._catalogV2 = true;
     return dev;
@@ -5876,7 +5879,7 @@ async function buildSourcesPayload() {
     dev.modbus_unit_id = parseInt(card.querySelector('input[name$="[modbus_unit_id]"]').value) || 1;
     dev.poll_interval = parseInt(card.querySelector('input[name$="[poll_interval]"]').value) || (txSel === 'luxpower-tcp' ? 5 : txSel === 'ble-luxpower' ? 15 : 30);
     dev.prefix = card.querySelector('input[name$="[prefix]"]')?.value || '';
-    // Phase-2 (issue #106) explicit-mapping era marker (AC18): every luxpower-tcp
+    // The _luxpowerPhase2 marker (devices saved since LuxPower reads only what is mapped): every luxpower-tcp
     // device saved through the current settings UI is user-managed under
     // mapping:'explicit'. Stamp it so the boot-time legacy migration never
     // treats a phase-2 save (brand-new instance, or one whose mappings were all
@@ -5888,7 +5891,7 @@ async function buildSourcesPayload() {
       const metricName = row.querySelector('.metric-name').value;
       if (address && metricName) dev.mappings[metricName] = address;
     });
-    // AC-38: catalog-mode saves stamp the inert _catalogV2 marker. LuxPower
+    // Catalog-mode saves stamp the inert _catalogV2 marker. LuxPower
     // keeps its existing _luxpowerPhase2 marker ONLY (byte-compat: never add
     // _catalogV2 to luxpower saves); non-LuxPower register families stamp
     // _catalogV2 when any catalog component row is persisted.
@@ -5944,7 +5947,7 @@ async function buildSourcesPayload() {
   if (tuyaCloud.access_id || tuyaCloud.access_secret || tuyaCloud.device_id) {
     payload.tuya_cloud = JSON.stringify(tuyaCloud);
   }
-  // AC-29: an implicit-polling device (stored config has no `mappings` key)
+  // An implicit-polling device (stored config has no `mappings` key)
   // that saves with zero mapped rows would flip to explicit-none and stop
   // polling — confirm before persisting that.
   if (!(await confirmImplicitToExplicitNoneFlips())) {
