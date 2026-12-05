@@ -62,7 +62,12 @@ function bleLinkCount() {
   let n = 0;
   try {
     const { getConfig } = require('./database');
-    const list = key => { try { const v = JSON.parse(getConfig(key) || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; } };
+    const list = key => {
+      try {
+        const v = JSON.parse(getConfig(key) || '[]');
+        return Array.isArray(v) ? v : [];
+      } catch (_) { return []; }
+    };
     n += list('dongle_config').filter(d => d && d.enabled && /^ble/.test(String(d.transport || ''))).length;
     n += list('bms_devices').filter(d => d && d.enabled && d.address && d.transport !== 'wired').length;
   } catch (_) { /* no database (tests): one link */ }
@@ -130,7 +135,9 @@ class BleHelper {
     });
     this.ready.catch(() => {}); // surfaced through request()
     // A level chosen in Settings → Logs before (or while) the helper starts.
-    this.ready.then(() => { if (helperLogLevel) this.request('set_log_level', { level: helperLogLevel }, 5000).catch(() => {}); }, () => {});
+    this.ready.then(() => {
+      if (helperLogLevel) this.request('set_log_level', { level: helperLogLevel }, 5000).catch(() => {});
+    }, () => {});
 
     readline.createInterface({ input: child.stdout }).on('line', line => this._onLine(child, line));
     readline.createInterface({ input: child.stderr }).on('line', line => {
@@ -197,7 +204,9 @@ class BleHelper {
     if (now - this.lastDbusRestart < DBUS_RESTART_MIN_MS) return;
     const repeat = this.lastDbusRestart > 0 && now - this.lastDbusRestart < DBUS_REPEAT_MS;
     this.lastDbusRestart = now;
-    if (repeat) logger.warn('[ble] the D-Bus connection is lost again right after restarting the helper: restart Bluetooth on the host (sudo systemctl restart bluetooth), or the host D-Bus if that does not help');
+    if (repeat) {
+      logger.warn('[ble] the D-Bus connection is lost again right after restarting the helper: restart Bluetooth on the host (sudo systemctl restart bluetooth), or the host D-Bus if that does not help');
+    }
     this._kill('it lost its D-Bus connection to the host');
   }
 
@@ -338,7 +347,8 @@ function bmsKind(address) { return bmsKinds.get(String(address || '').toUpperCas
  * @returns {Promise<{kind: 'jbd'|'jk'}>}
  */
 function bmsSwitch(address, { bmsType = '', which, on, chargeOn, dischargeOn, timeout = 25 }) {
-  return helper().request('bms_switch', { address, bms_type: bmsType || undefined, switch: which, on, charge_on: chargeOn, discharge_on: dischargeOn, timeout }, (timeout + 5) * 1000);
+  const request = { address, bms_type: bmsType || undefined, switch: which, on, charge_on: chargeOn, discharge_on: dischargeOn, timeout };
+  return helper().request('bms_switch', request, (timeout + 5) * 1000);   // the helper's own time-out, plus 5 s
 }
 
 /**
@@ -359,7 +369,13 @@ async function modbusExchange(address, { writeUuid, notifyUuid, frame, timeout =
  */
 async function luxpowerExchange(address, { writeUuid, notifyUuid, frame, timeout = 15, writeMode = 'long-response', chunkDelayMs = 300 }) {
   const result = await helper().request('luxpower', {
-    address, write_uuid: writeUuid, notify_uuid: notifyUuid, frame: frame.toString('hex'), timeout, write_mode: writeMode, chunk_delay_ms: chunkDelayMs
+    address,
+    write_uuid: writeUuid,
+    notify_uuid: notifyUuid,
+    frame: frame.toString('hex'),
+    timeout,
+    write_mode: writeMode,
+    chunk_delay_ms: chunkDelayMs,
   }, (timeout + 5) * 1000);
   const response = Buffer.from(result.frame, 'hex');
   response.diagnostics = result.diagnostics || {};

@@ -92,7 +92,15 @@ function createMonitor({ now = Date.now, available, call, log }) {
     if (reason && !stuck.has(key)) stuck.set(key, { reason, since: t });
     const r = due(t);
     if (!r) return null;
-    if (!available()) { nextAllowed = t + COOLDOWN_MS; log.warn(`[ble] Bluetooth is stuck; ${reason === 'no_adapter' ? 'reload the Bluetooth driver (modprobe -r hci_uart; modprobe hci_uart) and restart BlueZ' : 'restart BlueZ (systemctl restart bluetooth)'} on the host`); return null; }
+    if (!available()) {
+      // Not on EpilykosOS: nothing can be done from here, so say what to do on the host.
+      nextAllowed = t + COOLDOWN_MS;
+      const fix = reason === 'no_adapter'
+        ? 'reload the Bluetooth driver (modprobe -r hci_uart; modprobe hci_uart) and restart BlueZ'
+        : 'restart BlueZ (systemctl restart bluetooth)';
+      log.warn(`[ble] Bluetooth is stuck; ${fix} on the host`);
+      return null;
+    }
     return ask(r, t);
   }
 
