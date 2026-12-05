@@ -1,38 +1,40 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47564851635.1",
-    "version": "1.3.15-dev+38cc905",
-    "commit": "38cc905c0d32be5a6db098921bbccb5dcfdc3f34",
-    "digest": "sha256:7cde2eba61efe1a02e582d13fb2fccf91a94ec6e354c198e9abf52bfee0c9db6",
+    "buildId": "47564790779.1",
+    "version": "1.3.15-dev+b725e3e",
+    "commit": "b725e3e6daad95cb4c7a97fe9976e1949981ce58",
+    "digest": "sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-05T20:21:08Z",
+    "builtAt": "2026-12-05T20:20:26Z",
     "kind": "release",
-    "notes": [
-      "Readable code: chart, table, weather and value cards",
-      "Readable code: charts, notification bell, energy cards and tables",
-      "Readable code: system cards, prepaid and energy cards, and plain comments on the dashboard",
-      "Readable code: flow cards, configurable gauge and dual metric card",
-      "Readable code: Metric trend card",
-      "Fix the power chart statistics when a series has no readings",
-      "Readable code: updates, battery estimator, remaining forecast and notification routes",
-      "Readable code: dashboard layouts and switchable devices",
-      "Readable code: prepaid meter, combined metrics, recap and tunnel",
-      "Readable code: automations engine",
-      "Readable code: remote backup",
-      "Readable code: Home Assistant discovery",
-      "Readable code: device controls",
-      "Readable code: solar production and forecast"
-    ],
+    "notes": [],
     "attestation": {
-      "id": "76911263",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/76911263",
+      "id": "76911360",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/76911360",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:7cde2eba61efe1a02e582d13fb2fccf91a94ec6e354c198e9abf52bfee0c9db6"
+      "subject": "irunmole/epilykos@sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1"
     }
   },
   "history": [
+    {
+      "buildId": "47564790779.1",
+      "version": "1.3.15-dev+b725e3e",
+      "commit": "b725e3e6daad95cb4c7a97fe9976e1949981ce58",
+      "digest": "sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-05T20:20:26Z",
+      "kind": "release",
+      "notes": [],
+      "attestation": {
+        "id": "76911360",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/76911360",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1"
+      }
+    },
     {
       "buildId": "47564851635.1",
       "version": "1.3.15-dev+38cc905",
@@ -615,25 +617,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:a874516aef3d80bb7553b4cdec6fd18611c663cc8dcb557ab02a6df52976f42c"
-      }
-    },
-    {
-      "buildId": "45867990347.1",
-      "version": "1.3.12-dev+49d55c2",
-      "commit": "49d55c2af27214b8e0dd2766429c97b997359868",
-      "digest": "sha256:df237d33a8a6ab19359b35c8474e0eea13bdb4349836a7e2901b1835a72245e8",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-26T17:28:33Z",
-      "kind": "release",
-      "notes": [
-        "InfluxDB 1/7: store past readings from another database (#453)"
-      ],
-      "attestation": {
-        "id": "72778890",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72778890",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:df237d33a8a6ab19359b35c8474e0eea13bdb4349836a7e2901b1835a72245e8"
       }
     }
   ]
