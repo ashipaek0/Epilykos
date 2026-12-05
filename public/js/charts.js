@@ -65,7 +65,14 @@ function resolveMetricField(metricName) {
   return (metricName || '').trim() || null;
 }
 
-function getDatasets(c) { if (c && c.dataset.chartDatasets) { try { return JSON.parse(c.dataset.chartDatasets); } catch (e) {} } return null; }
+function getDatasets(c) {
+  if (c && c.dataset.chartDatasets) {
+    try {
+      return JSON.parse(c.dataset.chartDatasets);
+    } catch (e) {}
+  }
+  return null;
+}
 
 // Charts left on their default series show the generator as well once it has
 // produced anything in the range shown (teal, as on every chart).
@@ -73,15 +80,34 @@ const GENERATOR_COLOR = () => (document.documentElement.getAttribute('data-theme
 function withGenerator(list, data, field, series) {
   return data.some(d => Number(d[field]) > 0) ? list.concat([{ ...series, color: GENERATOR_COLOR() }]) : list;
 }
-function defaultPower() { return [{ label: 'Load', metric: 'consumption', color: '#44403c' }, { label: 'Solar', metric: 'solar', color: '#f59e0b' }, { label: 'Battery Power', metric: 'battery_power', color: '#84a45a' }, { label: 'Grid Import', metric: 'grid_import', color: '#87aec8' }]; }
-function defaultEnergy() { return [{ label: 'Solar Generated', metric: 'daily_solar', color: '#f59e0b' }, { label: 'Grid Imported', metric: 'daily_grid_import', color: '#87aec8' }, { label: 'Energy Consumed', metric: 'daily_consumption', color: '#44403c' }]; }
+function defaultPower() {
+  return [
+    { label: 'Load', metric: 'consumption', color: '#44403c' },
+    { label: 'Solar', metric: 'solar', color: '#f59e0b' },
+    { label: 'Battery Power', metric: 'battery_power', color: '#84a45a' },
+    { label: 'Grid Import', metric: 'grid_import', color: '#87aec8' },
+  ];
+}
+function defaultEnergy() {
+  return [
+    { label: 'Solar Generated', metric: 'daily_solar', color: '#f59e0b' },
+    { label: 'Grid Imported', metric: 'daily_grid_import', color: '#87aec8' },
+    { label: 'Energy Consumed', metric: 'daily_consumption', color: '#44403c' },
+  ];
+}
 
 /** Read chart config from the container's data attribute. */
 function getChartConfig(container) {
   if (!container) return {};
-  try { return JSON.parse(container.dataset.chartConfig || '{}'); } catch (e) { return {}; }
+  try {
+    return JSON.parse(container.dataset.chartConfig || '{}');
+  } catch (e) {
+    return {};
+  }
 }
-function rangeOf(container, kind) { return (container && container.dataset.range) || DEFAULT_RANGE[kind]; }
+function rangeOf(container, kind) {
+  return (container && container.dataset.range) || DEFAULT_RANGE[kind];
+}
 
 /** Grid and text colours from the page's theme tokens. */
 function themeColors() {
@@ -92,17 +118,45 @@ function themeColors() {
   return { grid, text };
 }
 
-const zonePlugin = { id: 'zonePlugin', beforeDraw(chart) { const { ctx, chartArea, scales } = chart; if (!chartArea) return; const zy = scales.y.getPixelForValue(0); if (zy > chartArea.top) { const g = ctx.createLinearGradient(0, chartArea.top, 0, zy); g.addColorStop(0, 'rgba(245,158,11,0.12)'); g.addColorStop(0.6, 'rgba(245,158,11,0.04)'); g.addColorStop(1, 'rgba(245,158,11,0)'); ctx.fillStyle = g; ctx.fillRect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, zy - chartArea.top); } if (zy < chartArea.bottom) { const g = ctx.createLinearGradient(0, zy, 0, chartArea.bottom); g.addColorStop(0, 'rgba(135,174,200,0)'); g.addColorStop(0.4, 'rgba(135,174,200,0.08)'); g.addColorStop(1, 'rgba(135,174,200,0.18)'); ctx.fillStyle = g; ctx.fillRect(chartArea.left, zy, chartArea.right - chartArea.left, chartArea.bottom - zy); } } };
+const zonePlugin = {
+  id: 'zonePlugin',
+  beforeDraw(chart) {
+    const { ctx, chartArea, scales } = chart;
+    if (!chartArea) return;
+    const zy = scales.y.getPixelForValue(0);
+    if (zy > chartArea.top) {
+      const g = ctx.createLinearGradient(0, chartArea.top, 0, zy);
+      g.addColorStop(0, 'rgba(245,158,11,0.12)');
+      g.addColorStop(0.6, 'rgba(245,158,11,0.04)');
+      g.addColorStop(1, 'rgba(245,158,11,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(chartArea.left, chartArea.top, chartArea.right - chartArea.left, zy - chartArea.top);
+    }
+    if (zy < chartArea.bottom) {
+      const g = ctx.createLinearGradient(0, zy, 0, chartArea.bottom);
+      g.addColorStop(0, 'rgba(135,174,200,0)');
+      g.addColorStop(0.4, 'rgba(135,174,200,0.08)');
+      g.addColorStop(1, 'rgba(135,174,200,0.18)');
+      ctx.fillStyle = g;
+      ctx.fillRect(chartArea.left, zy, chartArea.right - chartArea.left, chartArea.bottom - zy);
+    }
+  },
+};
 
 /** Destroy charts whose canvas is no longer in the page. */
 function sweep() {
   for (const [canvas, inst] of instances) {
-    if (!canvas.isConnected) { inst.chart.destroy(); instances.delete(canvas); }
+    if (!canvas.isConnected) {
+      inst.chart.destroy();
+      instances.delete(canvas);
+    }
   }
 }
 function chartsOf(kind) {
   sweep();
-  return [...instances].filter(([, inst]) => inst.kind === kind).map(([canvas, inst]) => ({ canvas, chart: inst.chart, container: canvas.closest('.chart-container') }));
+  return [...instances]
+    .filter(([, inst]) => inst.kind === kind)
+    .map(([canvas, inst]) => ({ canvas, chart: inst.chart, container: canvas.closest('.chart-container') }));
 }
 
 export function destroyCharts() {
@@ -114,16 +168,35 @@ export function destroyCharts() {
 function lineOptions(cfg, yTitle) {
   const { grid, text } = themeColors();
   const appearance = cfg.appearance || {};
-  const valid = (v, fallback, min, max) => v !== '' && v != null && Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : fallback;
+  const valid = (v, fallback, min, max) =>
+    v !== '' && v != null && Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Number(v))) : fallback;
   return {
-    responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: { duration: 300 },
     interaction: { mode: 'index', intersect: false },
-    elements: { line: { borderWidth: valid(appearance.lineWidth, 2, 0.5, 8), tension: 0.35 }, point: { radius: appearance.markers === true ? 2 : 0, hoverRadius: 4 } },
-    scales: {
-      x: { type: 'time', time: { unit: 'hour' }, grid: { color: grid, display: !cfg.hideGrid }, ticks: { color: text, maxRotation: 0, autoSkipPadding: 12 } },
-      y: { title: { display: true, text: yTitle, color: text }, grid: { color: grid, display: !cfg.hideGrid }, ticks: { color: text }, grace: '5%' }
+    elements: {
+      line: { borderWidth: valid(appearance.lineWidth, 2, 0.5, 8), tension: 0.35 },
+      point: { radius: appearance.markers === true ? 2 : 0, hoverRadius: 4 },
     },
-    plugins: { tooltip: { mode: 'index', intersect: false }, legend: { labels: { color: text, boxWidth: 12, boxHeight: 12, usePointStyle: true } } }
+    scales: {
+      x: {
+        type: 'time',
+        time: { unit: 'hour' },
+        grid: { color: grid, display: !cfg.hideGrid },
+        ticks: { color: text, maxRotation: 0, autoSkipPadding: 12 },
+      },
+      y: {
+        title: { display: true, text: yTitle, color: text },
+        grid: { color: grid, display: !cfg.hideGrid },
+        ticks: { color: text },
+        grace: '5%',
+      },
+    },
+    plugins: {
+      tooltip: { mode: 'index', intersect: false },
+      legend: { labels: { color: text, boxWidth: 12, boxHeight: 12, usePointStyle: true } },
+    },
   };
 }
 
@@ -138,8 +211,10 @@ function initKind(kind) {
     const container = canvas.closest('.chart-container');
     const cfg = getChartConfig(container);
     const chartHeight = cfg.appearance?.height;
-    const boundedHeight = chartHeight !== '' && chartHeight != null && Number.isFinite(Number(chartHeight))
-      ? Math.min(1000, Math.max(120, Number(chartHeight))) : null;
+    const boundedHeight =
+      chartHeight !== '' && chartHeight != null && Number.isFinite(Number(chartHeight))
+        ? Math.min(1000, Math.max(120, Number(chartHeight)))
+        : null;
     const canvasWrap = canvas.closest('.power-chart-canvas-wrap');
     if (kind === 'power' && boundedHeight !== null && canvasWrap) canvasWrap.style.height = `${boundedHeight}px`;
     container?.querySelector('.chart-loading')?.remove();
@@ -150,32 +225,87 @@ function initKind(kind) {
       const ds = getDatasets(container) || defaultEnergy();
       chart = new Chart(canvas.getContext('2d'), {
         type: 'bar',
-        data: { labels: [], datasets: ds.map(d => ({ label: d.label, backgroundColor: d.color || '#888', data: [], borderRadius: 4, maxBarThickness: 28 })) },
-        options: { responsive: true, maintainAspectRatio: false, animation: { duration: 300 },
-          scales: { x: { grid: { color: grid, display: !cfg.hideGrid }, ticks: { color: text, maxRotation: 0, autoSkipPadding: 8 } }, y: { title: { display: true, text: 'Energy (kWh)', color: text }, grid: { color: grid, display: !cfg.hideGrid }, ticks: { color: text }, beginAtZero: true } },
-          plugins: { legend: { labels: { color: text, boxWidth: 12, boxHeight: 12, usePointStyle: true } },
+        data: {
+          labels: [],
+          datasets: ds.map(d => ({
+            label: d.label,
+            backgroundColor: d.color || '#888',
+            data: [],
+            borderRadius: 4,
+            maxBarThickness: 28,
+          })),
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: { duration: 300 },
+          scales: {
+            x: {
+              grid: { color: grid, display: !cfg.hideGrid },
+              ticks: { color: text, maxRotation: 0, autoSkipPadding: 8 },
+            },
+            y: {
+              title: { display: true, text: 'Energy (kWh)', color: text },
+              grid: { color: grid, display: !cfg.hideGrid },
+              ticks: { color: text },
+              beginAtZero: true,
+            },
+          },
+          plugins: {
+            legend: { labels: { color: text, boxWidth: 12, boxHeight: 12, usePointStyle: true } },
             // "Week of 12 Jun" / "June 2026" for the 6m and 1y views.
-            tooltip: { mode: 'index', intersect: false, callbacks: { title: items => (items[0] && items[0].chart.$epTitles?.[items[0].dataIndex]) || items[0]?.label || '',
-              // Compare series are named by year or month; the legend adds their totals.
-              label: ctx => ctx.dataset.$name ? `${ctx.dataset.$name}: ${ctx.formattedValue} kWh` : `${ctx.dataset.label ? ctx.dataset.label + ': ' : ''}${ctx.formattedValue}` } } } }
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+              callbacks: {
+                title: items => (items[0] && items[0].chart.$epTitles?.[items[0].dataIndex]) || items[0]?.label || '',
+                // Compare series are named by year or month; the legend adds their totals.
+                label: ctx =>
+                  ctx.dataset.$name
+                    ? `${ctx.dataset.$name}: ${ctx.formattedValue} kWh`
+                    : `${ctx.dataset.label ? ctx.dataset.label + ': ' : ''}${ctx.formattedValue}`,
+              },
+            },
+          },
+        },
       });
     } else if (kind === 'power') {
-      const appearance = cfg.appearance || {}, axes = appearance.axes || {};
+      const appearance = cfg.appearance || {},
+        axes = appearance.axes || {};
       const yUnit = appearance.axisUnit === 'W' ? 'W' : 'kW';
       const opts = lineOptions(cfg, `Power (${yUnit})`);
       // The right axis only shows when a series is plotted on it.
       const usesRight = (getDatasets(container) || defaultPower()).some(d => d && d.axis === 'right');
       for (const id of ['left', 'right']) {
         const axis = axes[id] || {};
-        opts.scales[id === 'left' ? 'y' : 'yRight'] = { type: 'linear', position: id, display: id === 'left' || usesRight, title: { display: true, color: themeColors().text, text: `Power (${axis.unit === 'W' ? 'W' : yUnit})` }, grid: { color: themeColors().grid, display: !cfg.hideGrid && id === 'left' }, ticks: { color: themeColors().text } };
-        if (axis.min !== '' && axis.min != null && Number.isFinite(Number(axis.min))) opts.scales[id === 'left' ? 'y' : 'yRight'].min = Number(axis.min);
-        if (axis.max !== '' && axis.max != null && Number.isFinite(Number(axis.max))) opts.scales[id === 'left' ? 'y' : 'yRight'].max = Number(axis.max);
+        opts.scales[id === 'left' ? 'y' : 'yRight'] = {
+          type: 'linear',
+          position: id,
+          display: id === 'left' || usesRight,
+          title: { display: true, color: themeColors().text, text: `Power (${axis.unit === 'W' ? 'W' : yUnit})` },
+          grid: { color: themeColors().grid, display: !cfg.hideGrid && id === 'left' },
+          ticks: { color: themeColors().text },
+        };
+        if (axis.min !== '' && axis.min != null && Number.isFinite(Number(axis.min)))
+          opts.scales[id === 'left' ? 'y' : 'yRight'].min = Number(axis.min);
+        if (axis.max !== '' && axis.max != null && Number.isFinite(Number(axis.max)))
+          opts.scales[id === 'left' ? 'y' : 'yRight'].max = Number(axis.max);
       }
-      chart = new Chart(canvas.getContext('2d'), { type: 'line', data: { datasets: [] }, options: opts, plugins: cfg.hideGrid ? [] : [zonePlugin] });
+      chart = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { datasets: [] },
+        options: opts,
+        plugins: cfg.hideGrid ? [] : [zonePlugin],
+      });
     } else {
       const ds = getDatasets(container) || [];
-      const yTitle = (ds[0] && ds[0].unit) ? ds[0].unit : (cfg.yAxis?.unit || 'Value');
-      chart = new Chart(canvas.getContext('2d'), { type: 'line', data: { datasets: [] }, options: lineOptions(cfg, yTitle), plugins: cfg.hideGrid ? [] : [zonePlugin] });
+      const yTitle = ds[0] && ds[0].unit ? ds[0].unit : cfg.yAxis?.unit || 'Value';
+      chart = new Chart(canvas.getContext('2d'), {
+        type: 'line',
+        data: { datasets: [] },
+        options: lineOptions(cfg, yTitle),
+        plugins: cfg.hideGrid ? [] : [zonePlugin],
+      });
     }
     instances.set(canvas, { chart, kind });
     created.push({ canvas, chart, container });
@@ -184,25 +314,63 @@ function initKind(kind) {
   // empty when Chart.js loaded after the first full update (updates in between
   // are deltas without history), or when no source sends updates at all.
   const refresh = { power: refreshPowerChartFor, energy: refreshEnergyChartFor, metric: refreshMetricChartFor }[kind];
-  created.forEach(c => { if (refresh) refresh(c); });
+  created.forEach(c => {
+    if (refresh) refresh(c);
+  });
   return created;
 }
 
-export function initPowerChart() { return initKind('power'); }
-export function initEnergyChart() { return initKind('energy'); }
-export function initMetricChart() { return initKind('metric'); }
+export function initPowerChart() {
+  return initKind('power');
+}
+export function initEnergyChart() {
+  return initKind('energy');
+}
+export function initMetricChart() {
+  return initKind('metric');
+}
 
-function resolveColor(color) { if (!color) return '#ccc'; if (color.startsWith('#')) return color; return '#ccc'; }
+function resolveColor(color) {
+  if (!color) return '#ccc';
+  if (color.startsWith('#')) return color;
+  return '#ccc';
+}
 
-export function applyGradientFills(chart) { if (!chart || !chart.ctx) return; requestAnimationFrame(() => { const ctx = chart.ctx, ca = chart.chartArea; if (!ca) { setTimeout(() => applyGradientFills(chart), 50); return; } chart.data.datasets.forEach((ds, i) => { if (!chart.getDatasetMeta(i).hidden && ds.data.length) { const g = ctx.createLinearGradient(0, ca.bottom, 0, ca.top), hx = resolveColor(ds.baseColor || ds.borderColor || '#ccc'), r = parseInt(hx.slice(1, 3), 16), gv = parseInt(hx.slice(3, 5), 16), b = parseInt(hx.slice(5, 7), 16); g.addColorStop(0, `rgba(${r},${gv},${b},0.03)`); g.addColorStop(0.5, `rgba(${r},${gv},${b},0.08)`); g.addColorStop(1, `rgba(${r},${gv},${b},0.16)`); ds.backgroundColor = g; } }); chart.update(); }); }
+export function applyGradientFills(chart) {
+  if (!chart || !chart.ctx) return;
+  requestAnimationFrame(() => {
+    const ctx = chart.ctx,
+      ca = chart.chartArea;
+    if (!ca) {
+      setTimeout(() => applyGradientFills(chart), 50);
+      return;
+    }
+    chart.data.datasets.forEach((ds, i) => {
+      if (!chart.getDatasetMeta(i).hidden && ds.data.length) {
+        const g = ctx.createLinearGradient(0, ca.bottom, 0, ca.top),
+          hx = resolveColor(ds.baseColor || ds.borderColor || '#ccc'),
+          r = parseInt(hx.slice(1, 3), 16),
+          gv = parseInt(hx.slice(3, 5), 16),
+          b = parseInt(hx.slice(5, 7), 16);
+        g.addColorStop(0, `rgba(${r},${gv},${b},0.03)`);
+        g.addColorStop(0.5, `rgba(${r},${gv},${b},0.08)`);
+        g.addColorStop(1, `rgba(${r},${gv},${b},0.16)`);
+        ds.backgroundColor = g;
+      }
+    });
+    chart.update();
+  });
+}
 
 export function updateChartColors() {
   sweep();
   const { grid, text } = themeColors();
   for (const [canvas, { chart, kind }] of instances) {
     const cfg = getChartConfig(canvas.closest('.chart-container'));
-    chart.options.scales.x.grid.color = grid; chart.options.scales.y.grid.color = grid;
-    chart.options.scales.x.ticks.color = text; chart.options.scales.y.ticks.color = text;
+    chart.options.scales.x.grid.color = grid;
+    chart.options.scales.y.grid.color = grid;
+    chart.options.scales.x.ticks.color = text;
+    chart.options.scales.y.ticks.color = text;
     chart.options.scales.y.title.color = text;
     chart.options.plugins.legend.labels.color = text;
     chart.update();
@@ -216,7 +384,16 @@ async function powerHistoryFor(range) {
   if (range === '3d') {
     const r = await fetch('/api/history?days=3');
     const hd = await r.json();
-    return hd.map(d => ({ timestamp: d.timestamp, consumption_kw: d.consumption_kw ?? 0, solar_kw: d.solar_kw ?? 0, battery_charge_kw: d.battery_charge_kw ?? 0, battery_discharge_kw: d.battery_discharge_kw ?? 0, battery_power_kw: d.battery_power_kw ?? 0, grid_import_kw: d.grid_import_kw ?? 0, grid_export_kw: d.grid_export_kw ?? 0 }));
+    return hd.map(d => ({
+      timestamp: d.timestamp,
+      consumption_kw: d.consumption_kw ?? 0,
+      solar_kw: d.solar_kw ?? 0,
+      battery_charge_kw: d.battery_charge_kw ?? 0,
+      battery_discharge_kw: d.battery_discharge_kw ?? 0,
+      battery_power_kw: d.battery_power_kw ?? 0,
+      grid_import_kw: d.grid_import_kw ?? 0,
+      grid_export_kw: d.grid_export_kw ?? 0,
+    }));
   }
   const s = await fetchDashboardState();
   return s.powerHistory;
@@ -224,38 +401,75 @@ async function powerHistoryFor(range) {
 
 export function updatePowerChartData(chart, container, data) {
   const cfg = getChartConfig(container);
-  const ds = getDatasets(container) || withGenerator(defaultPower(), data, 'generator_kw', { label: 'Generator', metric: 'generator' });
+  const ds =
+    getDatasets(container) ||
+    withGenerator(defaultPower(), data, 'generator_kw', { label: 'Generator', metric: 'generator' });
   const appearance = cfg.appearance || {};
   const existing = chart.data.datasets;
   const axisConfigs = appearance.axes || {};
   ds.forEach((d, i) => {
     const f = resolvePowerField(d.metric);
-    const axis = d.axis === 'right' ? 'right' : 'left', axisCfg = axisConfigs[axis] || {};
-    const plotUnit = axisCfg.unit === 'W' || axisCfg.unit === 'kW' ? axisCfg.unit : (appearance.axisUnit === 'W' ? 'W' : 'kW');
+    const axis = d.axis === 'right' ? 'right' : 'left',
+      axisCfg = axisConfigs[axis] || {};
+    const plotUnit =
+      axisCfg.unit === 'W' || axisCfg.unit === 'kW' ? axisCfg.unit : appearance.axisUnit === 'W' ? 'W' : 'kW';
     const unit = d.unit === 'W' || d.unit === 'kW' ? d.unit : plotUnit;
-    const pts = data.map(p => ({ x: p.timestamp, y: f ? ((p[f] ?? 0) * (plotUnit === 'W' ? 1000 : 1)) : 0 }));
-    const color = resolveColor(d.color), opacity = Number.isFinite(Number(d.opacity ?? appearance.opacity)) ? Math.min(1, Math.max(0, Number(d.opacity ?? appearance.opacity))) : 1;
-    const lineWidth = Number.isFinite(Number(d.lineWidth ?? appearance.lineWidth)) && Number(d.lineWidth ?? appearance.lineWidth) > 0 ? Math.min(8, Math.max(0.5, Number(d.lineWidth ?? appearance.lineWidth))) : 2;
+    const pts = data.map(p => ({ x: p.timestamp, y: f ? (p[f] ?? 0) * (plotUnit === 'W' ? 1000 : 1) : 0 }));
+    const color = resolveColor(d.color),
+      opacity = Number.isFinite(Number(d.opacity ?? appearance.opacity))
+        ? Math.min(1, Math.max(0, Number(d.opacity ?? appearance.opacity)))
+        : 1;
+    const lineWidth =
+      Number.isFinite(Number(d.lineWidth ?? appearance.lineWidth)) && Number(d.lineWidth ?? appearance.lineWidth) > 0
+        ? Math.min(8, Math.max(0.5, Number(d.lineWidth ?? appearance.lineWidth)))
+        : 2;
     const lineStyle = d.lineStyle || appearance.lineStyle;
-    const style = { yAxisID: axis === 'right' ? 'yRight' : 'y', borderColor: opacity < 1 && /^#[0-9a-f]{6}$/i.test(color) ? `rgba(${parseInt(color.slice(1,3),16)},${parseInt(color.slice(3,5),16)},${parseInt(color.slice(5,7),16)},${opacity})` : color, fill: cfg.fill !== false, borderWidth: lineWidth, borderDash: lineStyle === 'dashed' ? [6, 4] : (lineStyle === 'dotted' ? [2, 3] : []), borderCapStyle: 'round', pointRadius: (d.markers ?? appearance.markers) === true ? 2 : 0, unit, baseColor: color };
-    if (i < existing.length) { Object.assign(existing[i], style, { label: d.label, data: pts }); }
-    else existing.push({ label: d.label, data: pts, ...style, tension: 0.35 });
+    const style = {
+      yAxisID: axis === 'right' ? 'yRight' : 'y',
+      borderColor:
+        opacity < 1 && /^#[0-9a-f]{6}$/i.test(color)
+          ? `rgba(${parseInt(color.slice(1, 3), 16)},${parseInt(color.slice(3, 5), 16)},${parseInt(color.slice(5, 7), 16)},${opacity})`
+          : color,
+      fill: cfg.fill !== false,
+      borderWidth: lineWidth,
+      borderDash: lineStyle === 'dashed' ? [6, 4] : lineStyle === 'dotted' ? [2, 3] : [],
+      borderCapStyle: 'round',
+      pointRadius: (d.markers ?? appearance.markers) === true ? 2 : 0,
+      unit,
+      baseColor: color,
+    };
+    if (i < existing.length) {
+      Object.assign(existing[i], style, { label: d.label, data: pts });
+    } else existing.push({ label: d.label, data: pts, ...style, tension: 0.35 });
   });
   while (existing.length > ds.length) existing.pop();
   chart.options.scales.x.time.unit = rangeOf(container, 'power') === '3d' ? 'day' : 'hour';
   const usesRight = ds.some(d => d && d.axis === 'right');
   for (const axis of ['left', 'right']) {
-    const scale = chart.options.scales[axis === 'left' ? 'y' : 'yRight'], axisCfg = appearance.axes?.[axis] || {};
+    const scale = chart.options.scales[axis === 'left' ? 'y' : 'yRight'],
+      axisCfg = appearance.axes?.[axis] || {};
     if (axis === 'right') scale.display = usesRight;
-    const fallbackMin = axis === 'left' ? appearance.axisMin : undefined, fallbackMax = axis === 'left' ? appearance.axisMax : undefined;
-    const min = axisCfg.min !== '' && axisCfg.min != null ? axisCfg.min : fallbackMin, max = axisCfg.max !== '' && axisCfg.max != null ? axisCfg.max : fallbackMax;
-    if (min !== '' && min != null && Number.isFinite(Number(min))) scale.min = Number(min); else delete scale.min;
-    if (max !== '' && max != null && Number.isFinite(Number(max))) scale.max = Number(max); else delete scale.max;
+    const fallbackMin = axis === 'left' ? appearance.axisMin : undefined,
+      fallbackMax = axis === 'left' ? appearance.axisMax : undefined;
+    const min = axisCfg.min !== '' && axisCfg.min != null ? axisCfg.min : fallbackMin,
+      max = axisCfg.max !== '' && axisCfg.max != null ? axisCfg.max : fallbackMax;
+    if (min !== '' && min != null && Number.isFinite(Number(min))) scale.min = Number(min);
+    else delete scale.min;
+    if (max !== '' && max != null && Number.isFinite(Number(max))) scale.max = Number(max);
+    else delete scale.max;
     scale.title.text = `Power (${axisCfg.unit === 'W' ? 'W' : axisCfg.unit === 'kW' ? 'kW' : appearance.axisUnit === 'W' ? 'W' : 'kW'})`;
   }
   chart.options.plugins.legend.display = appearance.legend !== false;
   const legend = chart.options.plugins.legend;
-  legend.onClick = (event, item, data) => { const standard = Chart.defaults?.plugins?.legend?.onClick; if (standard) standard.call(legend, event, item, data); else { const i=item.datasetIndex; chart.getDatasetMeta(i).hidden = chart.isDatasetVisible(i); chart.update(); } };
+  legend.onClick = (event, item, data) => {
+    const standard = Chart.defaults?.plugins?.legend?.onClick;
+    if (standard) standard.call(legend, event, item, data);
+    else {
+      const i = item.datasetIndex;
+      chart.getDatasetMeta(i).hidden = chart.isDatasetVisible(i);
+      chart.update();
+    }
+  };
   chart.options.plugins.tooltip.enabled = appearance.tooltip !== false;
   chart.update();
   if (cfg.fill !== false) applyGradientFills(chart);
@@ -282,47 +496,139 @@ const POWER_STATS_TTL_MS = 60_000;
 const powerFetchedAt = new WeakMap(); // container → last 3-day history fetch
 const powerFetchInFlight = new WeakSet(); // containers with a history fetch running
 export async function refreshPowerChartFor({ chart, container }, suppliedState) {
-  const cfg = getChartConfig(container), statsCfg = normalizePowerStatsConfig(cfg);
+  const cfg = getChartConfig(container),
+    statsCfg = normalizePowerStatsConfig(cfg);
   let gate = powerRequestGates.get(container);
-  if (!gate) { gate = createPowerStatsRequestGate(); powerRequestGates.set(container, gate); }
-  const range = rangeOf(container, 'power'), to = Math.floor(Date.now() / 1000), from = to - (range === '3d' ? 72 : 24) * 3600;
-  const snapshot = gate.capture({ from, to, range, config: JSON.stringify(cfg), datasets: JSON.stringify(getDatasets(container) || defaultPower()) });
+  if (!gate) {
+    gate = createPowerStatsRequestGate();
+    powerRequestGates.set(container, gate);
+  }
+  const range = rangeOf(container, 'power'),
+    to = Math.floor(Date.now() / 1000),
+    from = to - (range === '3d' ? 72 : 24) * 3600;
+  const snapshot = gate.capture({
+    from,
+    to,
+    range,
+    config: JSON.stringify(cfg),
+    datasets: JSON.stringify(getDatasets(container) || defaultPower()),
+  });
   try {
     let data = suppliedState?.powerHistory;
     if (!data) {
       powerFetchInFlight.add(container);
-      try { data = await powerHistoryFor(range); } finally { powerFetchInFlight.delete(container); }
+      try {
+        data = await powerHistoryFor(range);
+      } finally {
+        powerFetchInFlight.delete(container);
+      }
     }
-    if (!gate.isCurrent(snapshot) || snapshot.config !== JSON.stringify(getChartConfig(container)) || snapshot.datasets !== JSON.stringify(getDatasets(container) || defaultPower()) || snapshot.range !== rangeOf(container, 'power')) return;
-    const points = (data || []).filter(p => { const t = Number(p.timestamp), seconds = t > 1e11 ? t / 1000 : t; return seconds >= from && seconds < to; });
+    if (
+      !gate.isCurrent(snapshot) ||
+      snapshot.config !== JSON.stringify(getChartConfig(container)) ||
+      snapshot.datasets !== JSON.stringify(getDatasets(container) || defaultPower()) ||
+      snapshot.range !== rangeOf(container, 'power')
+    )
+      return;
+    const points = (data || []).filter(p => {
+      const t = Number(p.timestamp),
+        seconds = t > 1e11 ? t / 1000 : t;
+      return seconds >= from && seconds < to;
+    });
     updatePowerChartData(chart, container, points);
     const mount = container.querySelector('.power-stats');
     if (!statsCfg.enabled || !mount) return;
-    const ds = JSON.parse(snapshot.datasets), fields = [...new Set(ds.map(d => resolvePowerStatsField(d.metric)).filter(Boolean))];
-    if (!fields.length) { mount.hidden = false; const body=mount.querySelector('tbody'); if(body)body.replaceChildren(); return; }
+    const ds = JSON.parse(snapshot.datasets),
+      fields = [...new Set(ds.map(d => resolvePowerStatsField(d.metric)).filter(Boolean))];
+    if (!fields.length) {
+      mount.hidden = false;
+      const body = mount.querySelector('tbody');
+      if (body) body.replaceChildren();
+      return;
+    }
     // Live updates arrive every few seconds; statistics over 24 h / 3 d don't
     // need re-querying that often. Reuse a response for a minute, with its range.
     const statsWindow = powerStatsWindow(range);
     // The window's start is part of the key, so the first request after midnight is never served the old day.
-    const statsKey = `${range}|${statsWindow.from}|${fields.join(',')}`, cachedStats = powerStatsCache.get(container);
-    let response, statsRange = statsWindow;
-    if (!suppliedState?.forceStats && cachedStats && cachedStats.key === statsKey && Date.now() - cachedStats.at < POWER_STATS_TTL_MS) {
-      response = cachedStats.response; statsRange = cachedStats.range;
+    const statsKey = `${range}|${statsWindow.from}|${fields.join(',')}`,
+      cachedStats = powerStatsCache.get(container);
+    let response,
+      statsRange = statsWindow;
+    if (
+      !suppliedState?.forceStats &&
+      cachedStats &&
+      cachedStats.key === statsKey &&
+      Date.now() - cachedStats.at < POWER_STATS_TTL_MS
+    ) {
+      response = cachedStats.response;
+      statsRange = cachedStats.range;
     } else {
-      const r = await fetch(`/api/history/power-stats?from=${statsWindow.from}&to=${statsWindow.to}&fields=${encodeURIComponent(fields.join(','))}`);
+      const r = await fetch(
+        `/api/history/power-stats?from=${statsWindow.from}&to=${statsWindow.to}&fields=${encodeURIComponent(fields.join(','))}`
+      );
       if (!r.ok) throw new Error(`Statistics request failed (HTTP ${r.status})`);
       response = await r.json();
       powerStatsCache.set(container, { key: statsKey, at: Date.now(), response, range: statsRange });
     }
-    if (!gate.isCurrent(snapshot) || snapshot.config !== JSON.stringify(getChartConfig(container)) || snapshot.datasets !== JSON.stringify(getDatasets(container) || defaultPower()) || snapshot.range !== rangeOf(container, 'power')) return;
+    if (
+      !gate.isCurrent(snapshot) ||
+      snapshot.config !== JSON.stringify(getChartConfig(container)) ||
+      snapshot.datasets !== JSON.stringify(getDatasets(container) || defaultPower()) ||
+      snapshot.range !== rangeOf(container, 'power')
+    )
+      return;
     const legend = chart.options.plugins.legend;
-    legend.onClick = (event, item, data) => { const standard = Chart.defaults?.plugins?.legend?.onClick; if (standard) standard.call(legend, event, item, data); else { const i=item.datasetIndex; chart.getDatasetMeta(i).hidden = chart.isDatasetVisible(i); chart.update(); } };
+    legend.onClick = (event, item, data) => {
+      const standard = Chart.defaults?.plugins?.legend?.onClick;
+      if (standard) standard.call(legend, event, item, data);
+      else {
+        const i = item.datasetIndex;
+        chart.getDatasetMeta(i).hidden = chart.isDatasetVisible(i);
+        chart.update();
+      }
+    };
     chart.update();
-    if (mount && statsCfg.enabled) updatePowerStatsSection(mount, response, ds, statsRange, { isHidden: i => !chart.isDatasetVisible(i), resolveColor: i => chart.data.datasets[i]?.borderColor || chart.data.datasets[i]?.backgroundColor, toggleSeries: i => { if (chart.isDatasetVisible(i)) chart.hide(i); else chart.show(i); chart.update(); refreshPowerChartFor({chart,container}, { forceStats: false }); } });
-  } catch (e) { if (gate.isCurrent(snapshot) && snapshot.config === JSON.stringify(getChartConfig(container)) && snapshot.datasets === JSON.stringify(getDatasets(container) || defaultPower()) && snapshot.range === rangeOf(container, 'power') && statsCfg.enabled) { const mount = container.querySelector('.power-stats'); if (mount) { mount.hidden = false; let notice=mount.querySelector('.power-stats-unavailable'); if(!notice){notice=document.createElement('p');notice.className='power-stats-unavailable';notice.setAttribute('role','status');mount.append(notice);} notice.textContent=`Statistics unavailable: ${e.message || 'request failed'}.`; const body=mount.querySelector('tbody');if(body)body.replaceChildren(); } } console.warn('[charts] power refresh failed:', e); }
+    if (mount && statsCfg.enabled)
+      updatePowerStatsSection(mount, response, ds, statsRange, {
+        isHidden: i => !chart.isDatasetVisible(i),
+        resolveColor: i => chart.data.datasets[i]?.borderColor || chart.data.datasets[i]?.backgroundColor,
+        toggleSeries: i => {
+          if (chart.isDatasetVisible(i)) chart.hide(i);
+          else chart.show(i);
+          chart.update();
+          refreshPowerChartFor({ chart, container }, { forceStats: false });
+        },
+      });
+  } catch (e) {
+    if (
+      gate.isCurrent(snapshot) &&
+      snapshot.config === JSON.stringify(getChartConfig(container)) &&
+      snapshot.datasets === JSON.stringify(getDatasets(container) || defaultPower()) &&
+      snapshot.range === rangeOf(container, 'power') &&
+      statsCfg.enabled
+    ) {
+      const mount = container.querySelector('.power-stats');
+      if (mount) {
+        mount.hidden = false;
+        let notice = mount.querySelector('.power-stats-unavailable');
+        if (!notice) {
+          notice = document.createElement('p');
+          notice.className = 'power-stats-unavailable';
+          notice.setAttribute('role', 'status');
+          mount.append(notice);
+        }
+        notice.textContent = `Statistics unavailable: ${e.message || 'request failed'}.`;
+        const body = mount.querySelector('tbody');
+        if (body) body.replaceChildren();
+      }
+    }
+    console.warn('[charts] power refresh failed:', e);
+  }
 }
 
-export async function refreshPowerChart() { for (const c of chartsOf('power')) await refreshPowerChartFor(c); }
+export async function refreshPowerChart() {
+  for (const c of chartsOf('power')) await refreshPowerChartFor(c);
+}
 
 /** Change one power chart's range (and optionally its series). */
 export function setPowerRange(range, datasets, container) {
@@ -350,7 +656,8 @@ export function updatePowerChartFromState(state) {
     // it redraw the chart; an empty chart fetches once. Fetching on every delta
     // made each request supersede the last, so the chart never filled.
     if (Array.isArray(state.powerHistory) && state.powerHistory.length) refreshPowerChartFor(c, state);
-    else if (!c.chart.data.datasets.some(d => d.data && d.data.length) && !powerFetchInFlight.has(c.container)) refreshPowerChartFor(c);
+    else if (!c.chart.data.datasets.some(d => d.data && d.data.length) && !powerFetchInFlight.has(c.container))
+      refreshPowerChartFor(c);
   }
 }
 
@@ -364,12 +671,13 @@ const ENERGY_GROUPING = { '6m': 'week', '1y': 'month' };
 export function energyRangeDays(range, now = new Date()) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const daysSince = start => Math.round((today - start) / 86400000) + 1;
-  if (range === '6m') return 25 * 7 + ((today.getDay() + 6) % 7) + 1;          // 26 weeks, each from a Monday
-  if (range === '1y') return daysSince(new Date(today.getFullYear(), today.getMonth() - 11, 1));  // 12 months
+  if (range === '6m') return 25 * 7 + ((today.getDay() + 6) % 7) + 1; // 26 weeks, each from a Monday
+  if (range === '1y') return daysSince(new Date(today.getFullYear(), today.getMonth() - 11, 1)); // 12 months
   return parseInt(range, 10) || 7;
 }
 
-const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const ymd = d =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Daily rows summed into weeks (from Monday) or months; days are left as they are. */
 export function groupEnergy(rows, by) {
@@ -378,10 +686,15 @@ export function groupEnergy(rows, by) {
   let cur = null;
   for (const r of rows) {
     const d = new Date(r.day + 'T00:00:00');
-    const start = by === 'month' ? new Date(d.getFullYear(), d.getMonth(), 1)
-      : new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+    const start =
+      by === 'month'
+        ? new Date(d.getFullYear(), d.getMonth(), 1)
+        : new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
     const key = ymd(start);
-    if (!cur || cur.day !== key) { cur = { day: key, by }; out.push(cur); }
+    if (!cur || cur.day !== key) {
+      cur = { day: key, by };
+      out.push(cur);
+    }
     for (const [k, v] of Object.entries(r)) if (k.endsWith('_kwh')) cur[k] = (cur[k] || 0) + (Number(v) || 0);
   }
   return out;
@@ -389,14 +702,20 @@ export function groupEnergy(rows, by) {
 
 function energyLabels(d) {
   const date = new Date(d.day + 'T00:00:00');
-  if (d.by === 'month') return [date.toLocaleDateString(undefined, { month: 'short' }), date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })];
+  if (d.by === 'month')
+    return [
+      date.toLocaleDateString(undefined, { month: 'short' }),
+      date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+    ];
   const day = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   return [day, d.by === 'week' ? `Week of ${day}` : day];
 }
 
 function updateEnergyChartData(chart, container, data) {
   if (!data || !data.length) return;
-  const src = getDatasets(container) || withGenerator(defaultEnergy(), data, 'generator_kwh', { label: 'Generator', metric: 'daily_generator' });
+  const src =
+    getDatasets(container) ||
+    withGenerator(defaultEnergy(), data, 'generator_kwh', { label: 'Generator', metric: 'daily_generator' });
   const labels = data.map(energyLabels);
   chart.data.labels = labels.map(l => l[0]);
   chart.$epTitles = labels.map(l => l[1]);
@@ -404,8 +723,18 @@ function updateEnergyChartData(chart, container, data) {
   src.forEach((s, i) => {
     const f = resolveEnergyField(s.metric);
     const vals = f ? data.map(d => d[f] || 0) : [];
-    if (i < existing.length) { existing[i].label = s.label; existing[i].data = vals; existing[i].backgroundColor = s.color || '#888'; }
-    else existing.push({ label: s.label, data: vals, backgroundColor: s.color || '#888', borderRadius: 4, maxBarThickness: 28 });
+    if (i < existing.length) {
+      existing[i].label = s.label;
+      existing[i].data = vals;
+      existing[i].backgroundColor = s.color || '#888';
+    } else
+      existing.push({
+        label: s.label,
+        data: vals,
+        backgroundColor: s.color || '#888',
+        borderRadius: 4,
+        maxBarThickness: 28,
+      });
   });
   while (existing.length > src.length) existing.pop();
   chart.update();
@@ -414,13 +743,16 @@ function updateEnergyChartData(chart, container, data) {
 // ── Energy: compare ───────────────────────────────────────────────────────
 // "Compare" puts one metric side by side: each year against the others (Jan to
 // Dec), or this month against last month, day by day.
-const COMPARE_ALPHA = [1, 0.7, 0.5, 0.35];   // newest first
+const COMPARE_ALPHA = [1, 0.7, 0.5, 0.35]; // newest first
 const MAX_COMPARE_YEARS = 4;
 
 /** One metric's monthly totals per year, newest years last; months with no record are null. */
 export function compareYears(rows, field, maxYears = MAX_COMPARE_YEARS, now = new Date()) {
   const byMonth = new Map((rows || []).map(r => [r.month, r]));
-  const years = [...new Set((rows || []).map(r => Number(String(r.month).slice(0, 4))).filter(Number.isFinite))].sort((a, b) => b - a).slice(0, maxYears).reverse();
+  const years = [...new Set((rows || []).map(r => Number(String(r.month).slice(0, 4))).filter(Number.isFinite))]
+    .sort((a, b) => b - a)
+    .slice(0, maxYears)
+    .reverse();
   const month = i => new Date(2000, i, 1);
   return {
     labels: Array.from({ length: 12 }, (_, i) => month(i).toLocaleDateString(undefined, { month: 'short' })),
@@ -430,8 +762,13 @@ export function compareYears(rows, field, maxYears = MAX_COMPARE_YEARS, now = ne
         const row = byMonth.get(`${y}-${String(i + 1).padStart(2, '0')}`);
         return row ? Math.round((Number(row[field]) || 0) * 100) / 100 : null;
       });
-      return { name: String(y), total: values.reduce((a, v) => a + (v || 0), 0), values, partial: y === now.getFullYear() };
-    })
+      return {
+        name: String(y),
+        total: values.reduce((a, v) => a + (v || 0), 0),
+        values,
+        partial: y === now.getFullYear(),
+      };
+    }),
   };
 }
 
@@ -442,7 +779,8 @@ export function compareYears(rows, field, maxYears = MAX_COMPARE_YEARS, now = ne
 export function compareTotals(rows, fields, now = new Date()) {
   const byYear = new Map();
   for (const r of rows || []) {
-    const y = Number(String(r.month).slice(0, 4)), m = Number(String(r.month).slice(5, 7));
+    const y = Number(String(r.month).slice(0, 4)),
+      m = Number(String(r.month).slice(5, 7));
     if (!Number.isFinite(y) || !(m >= 1 && m <= 12)) continue;
     if (!byYear.has(y)) byYear.set(y, { months: new Set(), sums: Object.fromEntries(fields.map(f => [f, 0])) });
     const e = byYear.get(y);
@@ -456,9 +794,11 @@ export function compareTotals(rows, fields, now = new Date()) {
     titles: years.map(y => {
       const months = [...byYear.get(y).months].sort((a, b) => a - b);
       if (y === now.getFullYear()) return `${y} · so far`;
-      return months.length < 12 ? `${y} · ${monthName(months[0])} to ${monthName(months[months.length - 1])}` : String(y);
+      return months.length < 12
+        ? `${y} · ${monthName(months[0])} to ${monthName(months[months.length - 1])}`
+        : String(y);
     }),
-    series: fields.map(f => ({ field: f, values: years.map(y => Math.round(byYear.get(y).sums[f] * 100) / 100) }))
+    series: fields.map(f => ({ field: f, values: years.map(y => Math.round(byYear.get(y).sums[f] * 100) / 100) })),
   };
 }
 
@@ -485,8 +825,13 @@ export function compareMonths(rows, field, now = new Date()) {
         const row = byDay.get(ymd(new Date(m.getFullYear(), m.getMonth(), day)));
         return row ? Math.round((Number(row[field]) || 0) * 100) / 100 : 0;
       });
-      return { name: m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }), total: values.reduce((a, v) => a + (v || 0), 0), values, partial: current };
-    })
+      return {
+        name: m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
+        total: values.reduce((a, v) => a + (v || 0), 0),
+        values,
+        partial: current,
+      };
+    }),
   };
 }
 
@@ -511,8 +856,10 @@ function updateEnergyCompareData(chart, container, view, color) {
   chart.data.datasets = view.series.map((s, i) => ({
     $name: s.name,
     label: `${s.name} · ${fmtKwh(s.total)} kWh${s.partial ? ' so far' : ''}`,
-    data: s.values, backgroundColor: shade(color, COMPARE_ALPHA[Math.min(last - i, COMPARE_ALPHA.length - 1)]),
-    borderRadius: 3, maxBarThickness: 18
+    data: s.values,
+    backgroundColor: shade(color, COMPARE_ALPHA[Math.min(last - i, COMPARE_ALPHA.length - 1)]),
+    borderRadius: 3,
+    maxBarThickness: 18,
   }));
   chart.update();
 }
@@ -521,8 +868,12 @@ function updateEnergyTotalsData(chart, view, series) {
   chart.data.labels = view.labels;
   chart.$epTitles = view.titles;
   chart.data.datasets = series.map((s, i) => ({
-    $name: s.label, label: s.label, data: view.series[i].values,
-    backgroundColor: s.color || '#888', borderRadius: 4, maxBarThickness: 36
+    $name: s.label,
+    label: s.label,
+    data: view.series[i].values,
+    backgroundColor: s.color || '#888',
+    borderRadius: 4,
+    maxBarThickness: 36,
   }));
   chart.update();
 }
@@ -535,12 +886,17 @@ function syncCompareControls(container, on, mode, series, metric) {
   if (!on) return;
   box.querySelector('.chart-compare-mode').value = mode;
   const select = box.querySelector('.chart-compare-metric');
-  select.hidden = mode === 'total';   // yearly totals show every series of the card
+  select.hidden = mode === 'total'; // yearly totals show every series of the card
   const wanted = series.map(s => s.metric).join('|');
   if (select.dataset.metrics !== wanted) {
     select.dataset.metrics = wanted;
     select.innerHTML = '';
-    for (const s of series) { const o = document.createElement('option'); o.value = s.metric; o.textContent = s.label; select.appendChild(o); }
+    for (const s of series) {
+      const o = document.createElement('option');
+      o.value = s.metric;
+      o.textContent = s.label;
+      select.appendChild(o);
+    }
   }
   select.value = metric;
 }
@@ -554,12 +910,17 @@ async function refreshEnergyCompare({ chart, container }) {
   const field = resolveEnergyField(chosen.metric);
   const now = new Date();
   if (mode === 'total') {
-    const view = compareTotals(await (await fetch('/api/monthly?all=1')).json(), series.map(s => resolveEnergyField(s.metric)), now);
+    const view = compareTotals(
+      await (await fetch('/api/monthly?all=1')).json(),
+      series.map(s => resolveEnergyField(s.metric)),
+      now
+    );
     return updateEnergyTotalsData(chart, view, series);
   }
-  const view = mode === 'month'
-    ? compareMonths(await (await fetch(`/api/daily?days=${compareMonthDays(now)}`)).json(), field, now)
-    : compareYears(await (await fetch('/api/monthly?all=1')).json(), field, MAX_COMPARE_YEARS, now);
+  const view =
+    mode === 'month'
+      ? compareMonths(await (await fetch(`/api/daily?days=${compareMonthDays(now)}`)).json(), field, now)
+      : compareYears(await (await fetch('/api/monthly?all=1')).json(), field, MAX_COMPARE_YEARS, now);
   updateEnergyCompareData(chart, container, view, chosen.color);
 }
 
@@ -570,26 +931,34 @@ async function refreshEnergyChartFor({ chart, container }) {
     syncCompareControls(container, false);
     const r = await fetch(`/api/daily?days=${energyRangeDays(range)}`);
     updateEnergyChartData(chart, container, groupEnergy(await r.json(), ENERGY_GROUPING[range]));
-  } catch (e) { console.warn('[charts] energy refresh failed:', e); }
+  } catch (e) {
+    console.warn('[charts] energy refresh failed:', e);
+  }
 }
 
-export async function refreshEnergyChart() { for (const c of chartsOf('energy')) await refreshEnergyChartFor(c); }
+export async function refreshEnergyChart() {
+  for (const c of chartsOf('energy')) await refreshEnergyChartFor(c);
+}
 
 /** Change one energy chart's range (all of them when no container is given). */
 export function setEnergyRange(range, container) {
-  chartsOf('energy').filter(c => !container || c.container === container).forEach(c => {
-    c.container.dataset.range = range;
-    refreshEnergyChartFor(c);
-  });
+  chartsOf('energy')
+    .filter(c => !container || c.container === container)
+    .forEach(c => {
+      c.container.dataset.range = range;
+      refreshEnergyChartFor(c);
+    });
 }
 
 /** Change what one energy chart compares: { mode: 'year' | 'month' | 'total' } and/or { metric }. */
 export function setEnergyCompare({ mode, metric } = {}, container) {
-  chartsOf('energy').filter(c => !container || c.container === container).forEach(c => {
-    if (mode) c.container.dataset.compareMode = mode;
-    if (metric) c.container.dataset.compareMetric = metric;
-    refreshEnergyChartFor(c);
-  });
+  chartsOf('energy')
+    .filter(c => !container || c.container === container)
+    .forEach(c => {
+      if (mode) c.container.dataset.compareMode = mode;
+      if (metric) c.container.dataset.compareMetric = metric;
+      refreshEnergyChartFor(c);
+    });
 }
 
 const energyFetchedAt = new WeakMap();
@@ -637,7 +1006,14 @@ function updateMetricChartData(chart, container, data, dsIndex) {
     existing[dsIndex].borderColor = resolveColor(d.color);
     existing[dsIndex].fill = cfg.fill !== false;
   } else {
-    existing.push({ label: d.label || 'Metric', data: pts, borderColor: resolveColor(d.color), fill: cfg.fill !== false, tension: 0.35, borderWidth: 2 });
+    existing.push({
+      label: d.label || 'Metric',
+      data: pts,
+      borderColor: resolveColor(d.color),
+      fill: cfg.fill !== false,
+      tension: 0.35,
+      borderWidth: 2,
+    });
   }
   while (existing.length > src.length) existing.pop();
   chart.options.scales.x.time.unit = rangeOf(container, 'metric') === '24h' ? 'hour' : 'day';
@@ -648,33 +1024,42 @@ function updateMetricChartData(chart, container, data, dsIndex) {
 async function refreshMetricChartFor({ chart, container }) {
   const ds = getDatasets(container) || [];
   const range = rangeOf(container, 'metric');
-  const hours = range === '3d' ? 72 : (range === '7d' ? 168 : 24);
-  const results = await Promise.all(ds.map(async (d, i) => {
-    let points = [];
-    if (d.metric && resolveMetricField(d.metric)) {
-      try {
-        const r = await fetch(`/api/metrics/history?metric=${encodeURIComponent(d.metric)}&hours=${hours}`);
-        if (r.ok) {
-          const arr = await r.json();
-          if (Array.isArray(arr)) points = arr.map(p => ({ x: p.timestamp, y: (p.value ?? 0) * (parseFloat(d.scale || 1) || 1) }));
+  const hours = range === '3d' ? 72 : range === '7d' ? 168 : 24;
+  const results = await Promise.all(
+    ds.map(async (d, i) => {
+      let points = [];
+      if (d.metric && resolveMetricField(d.metric)) {
+        try {
+          const r = await fetch(`/api/metrics/history?metric=${encodeURIComponent(d.metric)}&hours=${hours}`);
+          if (r.ok) {
+            const arr = await r.json();
+            if (Array.isArray(arr))
+              points = arr.map(p => ({ x: p.timestamp, y: (p.value ?? 0) * (parseFloat(d.scale || 1) || 1) }));
+          }
+        } catch (e) {
+          points = [];
         }
-      } catch (e) { points = []; }
-    }
-    updateMetricChartData(chart, container, points, i);
-    return points.length > 0;
-  }));
+      }
+      updateMetricChartData(chart, container, points, i);
+      return points.length > 0;
+    })
+  );
   setMetricEmptyState(container, !results.some(Boolean));
 }
 
-export async function refreshMetricChart() { for (const c of chartsOf('metric')) await refreshMetricChartFor(c); }
+export async function refreshMetricChart() {
+  for (const c of chartsOf('metric')) await refreshMetricChartFor(c);
+}
 
 /** Change one metric chart's range (and optionally its series). */
 export function setMetricRange(range, datasets, container) {
-  chartsOf('metric').filter(c => !container || c.container === container).forEach(c => {
-    c.container.dataset.range = range;
-    if (datasets) c.container.dataset.chartDatasets = JSON.stringify(datasets);
-    refreshMetricChartFor(c);
-  });
+  chartsOf('metric')
+    .filter(c => !container || c.container === container)
+    .forEach(c => {
+      c.container.dataset.range = range;
+      if (datasets) c.container.dataset.chartDatasets = JSON.stringify(datasets);
+      refreshMetricChartFor(c);
+    });
 }
 
 // Metric history changes slowly; a push every few seconds needn't refetch it.

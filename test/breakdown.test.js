@@ -181,7 +181,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
   await check('cards: off by default, so a combined total shows no sign of its parts', () => {
     assert.strictEqual(bd.breakdownMode({}), 'off'); assert.strictEqual(bd.breakdownMode({ breakdown: 'bogus' }), 'off');
     assert.strictEqual(bd.breakdownMode({ breakdown: 'hover' }), 'hover'); assert.strictEqual(bd.breakdownDepth({}), 'one');
-    assert.match(read('public/js/components/breakdown.js'), /mode === 'off' \? \[\] : nodeRows/);
+    assert.match(read('public/js/components/breakdown.js'), /mode === 'off'\s*\?\s*\[\]\s*:\s*nodeRows/);
   });
 
   await check('cards: energy parts use the kWh sent with them', () => {
