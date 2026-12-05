@@ -1,3 +1,10 @@
+/**
+ * The app's logger (winston). Every line goes to the console, to the in-memory buffer behind Settings → Logs
+ * (modules/logBuffer.js), and, unless LOG_TO_FILE=false, to a daily log file in logs/.
+ *
+ * Use `logger` directly, or getLogger('name') for lines tagged with where they came from. The level starts at
+ * LOG_LEVEL (info by default) and can be changed at run time with setLevel().
+ */
 const winston = require('winston');
 const DailyRotateFile = require('winston-daily-rotate-file');
 const path = require('path');

@@ -1,3 +1,6 @@
+/**
+ * Reading metrics back: every metric's latest value, and one metric's history (thinned for visitors).
+ */
 const { getDb, flushMetrics } = require('./database');
 const { readMetricSeries } = require('./timeseriesReader');
 
@@ -6,18 +9,19 @@ const { readMetricSeries } = require('./timeseriesReader');
 // epoch rather than "now" (avoids a timing race with in-flight writes).
 const OPEN_END = Number.MAX_SAFE_INTEGER;
 
+/** Every metric's latest value: { name: { value, type, timestamp (ms), unit } }. Text readings come back as text. */
 function getCurrentMetrics() {
-  flushMetrics(); // read-your-write: drain the write queue before serving
+  flushMetrics();   // include readings still waiting to be written
   const db = getDb();
   const rows = db.prepare('SELECT metric, value, value_text, value_type, timestamp, unit FROM latest_metrics').all();
   const result = {};
-  rows.forEach(r => { 
-    result[r.metric] = { 
-      value: r.value_text != null ? r.value_text : r.value, 
+  rows.forEach(r => {
+    result[r.metric] = {
+      value: r.value_text != null ? r.value_text : r.value,
       type: r.value_type || 'number',
-      timestamp: r.timestamp * 1000, 
-      unit: r.unit || null 
-    }; 
+      timestamp: r.timestamp * 1000,
+      unit: r.unit || null
+    };
   });
   return result;
 }
@@ -51,7 +55,7 @@ function thinSeries(points, maxPoints, spanMs) {
  *   public cards ask for at most a week, and a week at the stored 5-minute resolution is 2,016 points
  */
 function getMetricHistory(metric, hours = 24, { maxPoints } = {}) {
-  flushMetrics(); // read-your-write: drain the write queue before serving
+  flushMetrics();   // include readings still waiting to be written
   const db = getDb();
   if (!metric) throw new Error('Metric name required');
   const since = Math.floor(Date.now() / 1000) - hours * 3600;
