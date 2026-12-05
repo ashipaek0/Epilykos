@@ -1,16 +1,29 @@
-const { logger } = require('./logger');
+/**
+ * MQTT sources (Settings > Sources > MQTT). Unlike the other sources MQTT isn't polled: each broker is kept connected,
+ * and every message on a mapped topic is saved as that metric's reading straight away.
+ *
+ * Sources that use the same broker with the same sign-in share one connection. A notification goes out when an
+ * established connection drops, and again when it comes back.
+ */
 const mqtt = require('mqtt');
+const { logger } = require('./logger');
 const { getConfig, queueMetricValue } = require('./database');
 const { emitEvent } = require('./notifications/events');
 
 /** Broker address without credentials, for alerts. */
 function brokerLabel(broker) {
-  try { const u = new URL(broker); return u.host || broker; } catch (_) { return String(broker).replace(/\/\/[^@/]*@/, '//'); }
+  try {
+    const u = new URL(broker);
+    return u.host || broker;
+  } catch (_) {
+    return String(broker).replace(/\/\/[^@/]*@/, '//');
+  }
 }
 
-const mqttClients = new Map();
-const brokerGroups = new Map();
+const mqttClients = new Map();    // broker address → client (a Symbol key for a second sign-in to the same broker)
+const brokerGroups = new Map();   // broker + sign-in → { broker, client, devices }
 
+/** (Re)connects every enabled MQTT source. Called at start-up and whenever the MQTT settings are saved. */
 function setupMqtt() {
   for (const client of mqttClients.values()) {
     client.removeAllListeners('message'); // retired subscriptions must not write metrics
@@ -50,10 +63,12 @@ function setupMqtt() {
         dropped = false;
         emitEvent('mqtt.connected', { subject: brokerLabel(device.broker), message: `MQTT broker ${brokerLabel(device.broker)} is connected again.` });
       }
+      // (Re)subscribe on every connect: a new connection starts with no subscriptions.
       const topics = [...new Set(group.devices.flatMap(d => Object.values(d.topics || {}).filter(t => t)))];
       if (topics.length) client.subscribe(topics);
     });
 
+    // A message is saved for every metric mapped to its topic, in every source sharing this connection.
     client.on('message', (topic, message) => {
       const msg = message.toString().trim();
       const now = Math.floor(Date.now() / 1000);
@@ -75,8 +90,13 @@ function setupMqtt() {
 
 function restartMqtt() { setupMqtt(); }
 
+/**
+ * Publishes a payload to a topic (toggle cards, Controls, automations). When the broker has several connections (one
+ * per sign-in), the one whose sources map this topic is used.
+ */
 function executeMqttAction(brokerName, topic, payload) {
-  const group = [...brokerGroups.values()].find(g => g.broker === brokerName && g.devices.some(d => Object.values(d.topics || {}).includes(topic)));
+  const mapsTopic = g => g.devices.some(d => Object.values(d.topics || {}).includes(topic));
+  const group = [...brokerGroups.values()].find(g => g.broker === brokerName && mapsTopic(g));
   const client = group ? group.client : mqttClients.get(brokerName);
   if (!client) return { error: `MQTT broker "${brokerName}" not connected` };
   if (!client.connected) return { success: false, error: 'MQTT client not connected' };
