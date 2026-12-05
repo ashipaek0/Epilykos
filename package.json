@@ -21,13 +21,13 @@
     "gridstack": "^14.1.1",
     "modbus-serial": "^8.0.25",
     "morgan": "^1.12.1",
-    "mqtt": "^5.16.1",
+    "mqtt": "^5.17.0",
     "multer": "^2.5.0",
     "qrcode": "^1.5.4",
     "serialport": "^13.0.0",
     "web-push": "^4.0.0",
     "winston": "^3.17.0",
     "winston-daily-rotate-file": "^5.0.0",
-    "ws": "^8.23.0"
+    "ws": "^8.23.1"
   }
 }
