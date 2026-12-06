@@ -23,11 +23,22 @@ export const LAYOUTS = ['stacked', 'side'];
 export function heroOptions(config = {}) {
   const states = (Array.isArray(config.states) ? config.states : [])
     .map(s => ({
-      metric: String((s && s.metric) || '').trim(), when: WHEN.includes(s && s.when) ? s.when : 'on', limit: num(s && s.limit, 0),
-      headline: word(s && s.headline, '', 80), pill: word(s && s.pill, '', 40), color: hexColor(s && s.color)
+      metric: String((s && s.metric) || '').trim(),
+      when: WHEN.includes(s && s.when) ? s.when : 'on',
+      limit: num(s && s.limit, 0),
+      headline: word(s && s.headline, '', 80),
+      pill: word(s && s.pill, '', 40),
+      color: hexColor(s && s.color),
     }))
-    .filter(s => s.headline || s.pill).slice(0, MAX_STATES);
-  return { title: word(config.title, '', 40), image: imageUrl(config.image), layout: LAYOUTS.includes(config.layout) ? config.layout : 'stacked', extras: extraOptions(config.extras), states };
+    .filter(s => s.headline || s.pill)
+    .slice(0, MAX_STATES);
+  return {
+    title: word(config.title, '', 40),
+    image: imageUrl(config.image),
+    layout: LAYOUTS.includes(config.layout) ? config.layout : 'stacked',
+    extras: extraOptions(config.extras),
+    states,
+  };
 }
 
 /** The first state whose rule is true for these metrics, or null. */
@@ -40,7 +51,12 @@ export function activeState(options, metrics) {
   return null;
 }
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
 
 export function buildSystemHero(block = {}) {
   const o = heroOptions(block.config || {});
@@ -49,7 +65,7 @@ export function buildSystemHero(block = {}) {
   card.dataset.blockId = block.id || '';
   card.dataset.heroCfg = JSON.stringify(o);
   card.classList.toggle('sh-has-image', !!o.image);
-  const body = el('div', 'sh-body');   // the arrangement lives here: a container query cannot restyle the card that is the container
+  const body = el('div', 'sh-body'); // the arrangement lives here: a container query cannot restyle the card that is the container
   const text = el('div', 'sh-text');
   if (o.title) text.appendChild(el('div', 'sh-title', o.title));
   text.appendChild(el('div', 'sh-headline'));
@@ -57,8 +73,15 @@ export function buildSystemHero(block = {}) {
   if (o.image) {
     const art = el('div', 'sh-art');
     const img = document.createElement('img');
-    img.className = 'sh-img'; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; img.src = o.image;
-    img.addEventListener('error', () => { card.classList.remove('sh-has-image'); art.remove(); });
+    img.className = 'sh-img';
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.src = o.image;
+    img.addEventListener('error', () => {
+      card.classList.remove('sh-has-image');
+      art.remove();
+    });
     art.appendChild(img);
     body.appendChild(art);
   }
@@ -70,10 +93,16 @@ export function buildSystemHero(block = {}) {
 export function updateSystemHero(state) {
   const metrics = (state && state.metrics) || {};
   document.querySelectorAll('.system-hero-card').forEach(card => {
-    let o; try { o = JSON.parse(card.dataset.heroCfg); } catch (e) { return; }
+    let o;
+    try {
+      o = JSON.parse(card.dataset.heroCfg);
+    } catch (e) {
+      return;
+    }
     const s = activeState(o, metrics);
     const values = extraValues(o.extras, metrics);
-    const headline = card.querySelector('.sh-headline'), pill = card.querySelector('.sh-pill');
+    const headline = card.querySelector('.sh-headline'),
+      pill = card.querySelector('.sh-pill');
     headline.textContent = s ? fillWords(s.headline, values) : '';
     pill.textContent = s ? fillWords(s.pill, values) : '';
     pill.style.setProperty('--sh-pill', (s && s.color) || '');

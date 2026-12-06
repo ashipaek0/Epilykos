@@ -1,4 +1,4 @@
-/* Epilykos — PVOutput energy-unit rules (issue #117).
+/* Epilykos — PVOutput energy-unit rules.
  *
  * Single source of truth shared by the Settings page (browser classic script,
  * loaded before settings.js) and the PVOutput mapper (Node require), so the UI
@@ -13,15 +13,15 @@
  *   1. metric_map.<key>_unit === 'Wh'    → Wh  (no conversion)
  *   2. metric_map.<key>_unit === 'kWh'   → kWh (×1000)
  *   3. metric_map.<key>_is_kwh === false → Wh  (legacy explicit Wh)
- *   4. anything else (absent / undefined / pre-#117 config) → kWh (×1000)
+ *   4. anything else (absent / undefined / settings saved before units were chosen per field) → kWh (×1000)
  *
- * Rule 4 is what repairs configs saved before #117 with no user action (D2).
+ * Rule 4 is what repairs settings saved before units were chosen per field, with no user action.
  * Every check is an explicit === / string comparison, never bare truthiness, so
  * a serialized string such as "false" can never be read as truthy.
  *
  * Only v1 (energy generated) and v3 (energy consumed) are energy fields in the
  * addstatus schema — v2/v4 are power (W), v5 is °C, v6 is V. The unit is never
- * auto-detected from the metric envelope (D5 — determinism).
+ * auto-detected from the metric envelope.
  */
 (function () {
   'use strict';
@@ -88,10 +88,10 @@
       if (norm === 'kwh') return 'kWh';
     }
 
-    // Legacy boolean (D7/D8): only an explicit `false` means "already Wh".
+    // Legacy boolean: only an explicit `false` means "already Wh".
     if (mm[key + '_is_kwh'] === false) return 'Wh';
 
-    // D2: default — missing flag, undefined, or a pre-#117 config.
+    // Default — missing flag, undefined, or a settings saved before units were chosen per field.
     return 'kWh';
   }
 
@@ -103,7 +103,7 @@
 
   /**
    * HTML for one kWh/Wh unit selector, preselected from the saved config.
-   * Preselection order: `_unit` → legacy `_is_kwh` → kWh (AC-3).
+   * Preselection order: `_unit` → legacy `_is_kwh` → kWh.
    */
   function buildUnitSelectorHtml(key, map, escapeFn, label) {
     var esc = typeof escapeFn === 'function' ? escapeFn : defaultEscape;
@@ -148,7 +148,7 @@
   /**
    * Build the metric_map saved to pvoutput_config from the rendered controls.
    * Writes `<key>_unit` ('kWh'|'Wh') AND the legacy `<key>_is_kwh` boolean
-   * (true only for kWh) for backward compatibility (AC-2).
+   * (true only for kWh) for backward compatibility.
    * @param {Array<{key:string,value:string}>} metricSelections — .pvoutput-metric
    * @param {Array<{key:string,value:string}>} unitSelections — .pvoutput-metric-unit
    */

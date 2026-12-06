@@ -59,43 +59,82 @@ function createGdriveDestination({ auth, tokens, fetchImpl = fetch, chunkBytes =
         if (error.cloudBackup) throw error;
         throw Object.assign(new Error('Cannot reach Google Drive: ' + (error.cause && error.cause.code || error.message)), { transient: true });
       }
-      if (res.status === 401 && round === 0) { try { await res.arrayBuffer(); } catch (_) {} continue; }
+      // A 401 the first time round: the access token expired. Drain the answer and try once more with a new one.
+      if (res.status === 401 && round === 0) {
+        try { await res.arrayBuffer(); } catch (_) {}
+        continue;
+      }
       return res;
     }
   }
+  /**
+   * The error for a failed Drive request, in plain words. Problems that may pass (Google busy, rate limits, server
+   * errors) are marked transient, so retrying() tries again.
+   */
   async function failure(what, res) {
     let reason = '', message = '';
-    try { const j = await res.json(); reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || ''; message = (j.error && j.error.message) || ''; } catch (_) { /* not JSON */ }
+    try {
+      const j = await res.json();
+      reason = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || '';
+      message = (j.error && j.error.message) || '';
+    } catch (_) { /* not JSON */ }
     if (res.status === 401) return problem('Google Drive access was removed or has expired. Connect it again.', 'GOOGLE_REVOKED');
     if (reason === 'storageQuotaExceeded' || reason === 'quotaExceeded') return problem('Google Drive is full.', 'FULL');
-    if (res.status === 403 && (reason === 'rateLimitExceeded' || reason === 'userRateLimitExceeded')) return Object.assign(new Error('Google asked Epilykos to slow down.'), { transient: true });
+    if (res.status === 403 && (reason === 'rateLimitExceeded' || reason === 'userRateLimitExceeded')) {
+      return Object.assign(new Error('Google asked Epilykos to slow down.'), { transient: true });
+    }
     if (res.status === 403) return problem(`Google Drive refused ${what}${message ? ': ' + message : ''}.`, 'FORBIDDEN');
     if (res.status === 404) return problem(`Google Drive could not find what Epilykos asked for while ${what}.`, 'NOT_FOUND');
     const error = Object.assign(new Error(`Google Drive answered ${res.status} when ${what}${message ? ': ' + message : ''}.`), { status: res.status });
-    if (res.status >= 500 || res.status === 408 || res.status === 429) error.transient = true; else error.cloudBackup = true;
+    if (res.status >= 500 || res.status === 408 || res.status === 429) error.transient = true;
+    else error.cloudBackup = true;
     return error;
   }
   /** Runs `attempt` again for problems that may pass (the network, Google being busy); anything else is thrown at once. */
   async function retrying(attempt) {
     let last;
     for (let n = 1; n <= ATTEMPTS; n++) {
-      try { return await attempt(n); } catch (error) { if (!error.transient) throw error; last = error; if (n < ATTEMPTS) await sleep(retryDelay(n)); }
+      try {
+        return await attempt(n);
+      } catch (error) {
+        if (!error.transient) throw error;
+        last = error;
+        if (n < ATTEMPTS) await sleep(retryDelay(n));
+      }
     }
-    last.cloudBackup = true; throw last;
+    last.cloudBackup = true;
+    throw last;
   }
-  const json = async (what, res) => { if (!res.ok) throw await failure(what, res); return readJson(res, what); };
 
+  /** A successful answer's JSON, or the failure as an error. */
+  const json = async (what, res) => {
+    if (!res.ok) throw await failure(what, res);
+    return readJson(res, what);
+  };
+
+  // A random id for this box, made once: it tells this box's copies apart from another box's in the same Drive.
   const boxId = () => {
     let { box } = tokens.get();
-    if (!box) { box = crypto.randomBytes(8).toString('hex'); tokens.save({ box }); }
+    if (!box) {
+      box = crypto.randomBytes(8).toString('hex');
+      tokens.save({ box });
+    }
     return box;
   };
 
+  /** The Drive folder copies go in: the saved one if it still exists (and isn't in the bin), else found or made. */
   async function ensureFolder() {
     const saved = tokens.get().folder_id;
     if (saved) {
       const res = await request('GET', `${api}/files/${encodeURIComponent(saved)}?fields=id,trashed`);
-      if (res.ok) { const f = await readJson(res, 'looking for the Epilykos folder'); if (!f.trashed) return saved; } else if (res.status !== 404) throw await failure('looking for the Epilykos folder', res); else discard(res);
+      if (res.ok) {
+        const f = await readJson(res, 'looking for the Epilykos folder');
+        if (!f.trashed) return saved;
+      } else if (res.status !== 404) {
+        throw await failure('looking for the Epilykos folder', res);
+      } else {
+        discard(res);
+      }
     }
     const q = `name = ${quote(FOLDER_NAME)} and mimeType = '${FOLDER_MIME}' and trashed = false and 'root' in parents`;
     const found = await retrying(async () => json('looking for the Epilykos folder', await request('GET', `${api}/files?q=${encodeURIComponent(q)}&orderBy=createdTime&fields=files(id)&pageSize=10&spaces=drive`)));
@@ -162,14 +201,23 @@ function createGdriveDestination({ auth, tokens, fetchImpl = fetch, chunkBytes =
         if (attempt < ATTEMPTS) await sleep(retryDelay(attempt));
       }
     }
-    last.cloudBackup = true; throw last;
+    last.cloudBackup = true;
+    throw last;
   }
 
+  /** The files in the folder with this name, newest first. */
   async function filesNamed(name, folder) {
     const q = `'${folder}' in parents and trashed = false and name = ${quote(name)}`;
-    const out = await retrying(async () => json('looking for a copy', await request('GET', `${api}/files?q=${encodeURIComponent(q)}&fields=files(id,name,size,md5Checksum,appProperties)&pageSize=20&orderBy=createdTime desc`)));
+    const url = `${api}/files?q=${encodeURIComponent(q)}&fields=files(id,name,size,md5Checksum,appProperties)&pageSize=20&orderBy=createdTime desc`;
+    const out = await retrying(async () => json('looking for a copy', await request('GET', url)));
     return out.files || [];
   }
+
+  /** Deletes a file; one already gone is fine. */
+  const deleteFile = (id, what) => retrying(async () => {
+    const res = await request('DELETE', `${api}/files/${encodeURIComponent(id)}`);
+    if (!res.ok && res.status !== 404) throw await failure(what, res);
+  });
 
   return {
     type: 'gdrive',
@@ -178,7 +226,7 @@ function createGdriveDestination({ auth, tokens, fetchImpl = fetch, chunkBytes =
       const folder = await ensureFolder();
       const probe = Buffer.from('ok');
       const record = await resumable({ name: `.epilykos-write-test-${crypto.randomBytes(4).toString('hex')}`, parents: [folder], appProperties: { box: boxId() } }, probe.length, async () => probe);
-      await retrying(async () => { const res = await request('DELETE', `${api}/files/${encodeURIComponent(record.id)}`); if (!res.ok && res.status !== 404) throw await failure('removing the test file', res); });
+      await deleteFile(record.id, 'removing the test file');
       return { ok: true, warnings: [] };
     },
     async put(name, readable, { size } = {}) {
@@ -192,7 +240,11 @@ function createGdriveDestination({ auth, tokens, fetchImpl = fetch, chunkBytes =
         while (!ended && heldBytes < chunkBytes) {
           const { value, done } = await iterator.next();
           if (done) { ended = true; break; }
-          sha.update(value); md5.update(value); total += value.length; held.push(value); heldBytes += value.length;
+          sha.update(value);
+          md5.update(value);
+          total += value.length;
+          held.push(value);
+          heldBytes += value.length;
         }
         const all = Buffer.concat(held, heldBytes);
         const take = Math.min(chunkBytes, all.length);
@@ -225,8 +277,13 @@ function createGdriveDestination({ auth, tokens, fetchImpl = fetch, chunkBytes =
       let pageToken = '';
       do {
         const q = `'${folder}' in parents and trashed = false and name contains 'epilykos-backup-'`;
-        const page = await retrying(async () => json('listing the copies', await request('GET', `${api}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name,size,appProperties)&pageSize=100${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`)));
-        for (const f of page.files || []) if (NAME.test(f.name)) out.push({ name: f.name, size: Number(f.size) || 0, own: Boolean(f.appProperties && f.appProperties.box === box) });
+        const next = pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '';
+        const url = `${api}/files?q=${encodeURIComponent(q)}&fields=nextPageToken,files(id,name,size,appProperties)&pageSize=100${next}`;
+        const page = await retrying(async () => json('listing the copies', await request('GET', url)));
+        for (const f of page.files || []) {
+          if (!NAME.test(f.name)) continue;
+          out.push({ name: f.name, size: Number(f.size) || 0, own: Boolean(f.appProperties && f.appProperties.box === box) });
+        }
         pageToken = page.nextPageToken || '';
       } while (pageToken);
       return out;
@@ -237,7 +294,11 @@ function createGdriveDestination({ auth, tokens, fetchImpl = fetch, chunkBytes =
         const folder = await ensureFolder();
         const file = (await filesNamed(name, folder))[0];
         if (!file) throw problem('That copy is no longer on Google Drive.', 'NOT_FOUND');
-        const res = await retrying(async () => { const r = await request('GET', `${api}/files/${encodeURIComponent(file.id)}?alt=media`, { timeout: 10 * 60000 }); if (!r.ok) throw await failure('downloading the copy', r); return r; });
+        const res = await retrying(async () => {
+          const r = await request('GET', `${api}/files/${encodeURIComponent(file.id)}?alt=media`, { timeout: 10 * 60000 });
+          if (!r.ok) throw await failure('downloading the copy', r);
+          return r;
+        });
         yield* Readable.fromWeb(res.body);
       })());
     },
@@ -247,7 +308,7 @@ function createGdriveDestination({ auth, tokens, fetchImpl = fetch, chunkBytes =
       const box = boxId();
       for (const f of await filesNamed(name, folder)) {
         if (f.appProperties && f.appProperties.box && f.appProperties.box !== box) continue;   // another box's copy
-        await retrying(async () => { const res = await request('DELETE', `${api}/files/${encodeURIComponent(f.id)}`); if (!res.ok && res.status !== 404) throw await failure('removing a copy', res); });
+        await deleteFile(f.id, 'removing a copy');
       }
     },
     async cleanPartial() { /* an upload that never finished leaves nothing in Drive */ }

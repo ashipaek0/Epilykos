@@ -1,13 +1,19 @@
 /**
- * SQLite Database Layer
+ * The database: one SQLite file, data/energy.db.
  *
- * Single-file SQLite database at ./data/energy.db (WAL mode for concurrent reads).
- * Tables: history (power time-series), grid_status (ON/OFF state changes),
- * config (key-value settings), metrics (time-series), latest_metrics (current values).
+ * Main tables:
+ *   config          every setting, as key → text (JSON for anything structured)
+ *   metrics         every reading, raw, for 30 days       metrics_5m   5-minute summaries after that
+ *   latest_metrics  the newest value of each metric (what the dashboard shows)
+ *   history         the role readings (solar, consumption, battery, grid...) each poll; history_5m after 30 days
+ *   grid_status / generator_status   when the grid or generator went on and off
+ * plus smaller tables for PVOutput, savings, the recap cache and combined-metric parts.
  *
- * Key functions:
- * - getConfig(key) / setConfig(key, value) — key-value config store
- * - initializeDatabase() — creates tables, seeds defaults, migrates legacy configs
+ * Also here:
+ *   - getConfig / setConfig, which encrypt and decrypt saved secrets (passwords, API keys) as they go;
+ *   - the write queue: readings are buffered and written together every 5 seconds, which is far
+ *     kinder to an SD card than one write per reading;
+ *   - start-up migrations that bring older databases up to date.
  *
  * @module database
  */
@@ -28,12 +34,25 @@ const {
 let db;
 const DB_PATH = './data/energy.db';
 
-// Default dashboard layout seeded on first run (dashboard_layouts and the
-// legacy dashboard_config blob both start from this).
-// Starter dashboard: cards that read the metric roles (Settings > Metrics),
-// so it carries no metric names of its own. '{{role:...}}' is filled in from
-// the roles when the dashboard is read (dashboard-config.js).
-const DEFAULT_DASHBOARD_LAYOUTS_JSON = `[{"id":"main","name":"Main","layout":[{"id":"b_overview","type":"system-overview","gridX":0,"gridY":0,"gridW":12,"gridH":7,"enabled":true,"config":{}},{"id":"b_totals","type":"energy-totals","gridX":0,"gridY":7,"gridW":12,"gridH":3,"enabled":true,"config":{}},{"id":"b_energy","type":"energy-tabs","gridX":0,"gridY":10,"gridW":12,"gridH":9,"enabled":true,"config":{"title":"Energy"}},{"id":"b_forecast","type":"forecast-pvtoday","gridX":0,"gridY":19,"gridW":6,"gridH":7,"enabled":true,"config":{"location_name":"","metrics":{"generated":"{{role:solar}}"}}},{"id":"b_grid","type":"grid-card","gridX":6,"gridY":19,"gridW":6,"gridH":7,"enabled":true,"config":{"showTimeline":true,"metrics":{"grid_status":""}}},{"id":"b_savings","type":"savings-summary","gridX":0,"gridY":26,"gridW":4,"gridH":4,"enabled":true,"config":{}},{"id":"b_power","type":"chart-power","gridX":4,"gridY":26,"gridW":8,"gridH":8,"enabled":true,"config":{"title":"Power"}},{"id":"b_daily","type":"data-table-daily","gridX":0,"gridY":34,"gridW":12,"gridH":8,"enabled":true,"config":{}}]}]`;
+// The starter dashboard on a new install. Its cards read the metric roles (Settings → Metrics), so it
+// names no metrics of its own; '{{role:...}}' is filled in from the roles when the dashboard is
+// read (dashboard-config.js).
+const DEFAULT_DASHBOARD_LAYOUTS = [
+  {
+    id: 'main', name: 'Main',
+    layout: [
+      { id: 'b_overview', type: 'system-overview', gridX: 0, gridY: 0, gridW: 12, gridH: 7, enabled: true, config: {} },
+      { id: 'b_totals', type: 'energy-totals', gridX: 0, gridY: 7, gridW: 12, gridH: 3, enabled: true, config: {} },
+      { id: 'b_energy', type: 'energy-tabs', gridX: 0, gridY: 10, gridW: 12, gridH: 9, enabled: true, config: { title: 'Energy' } },
+      { id: 'b_forecast', type: 'forecast-pvtoday', gridX: 0, gridY: 19, gridW: 6, gridH: 7, enabled: true, config: { location_name: '', metrics: { generated: '{{role:solar}}' } } },
+      { id: 'b_grid', type: 'grid-card', gridX: 6, gridY: 19, gridW: 6, gridH: 7, enabled: true, config: { showTimeline: true, metrics: { grid_status: '' } } },
+      { id: 'b_savings', type: 'savings-summary', gridX: 0, gridY: 26, gridW: 4, gridH: 4, enabled: true, config: {} },
+      { id: 'b_power', type: 'chart-power', gridX: 4, gridY: 26, gridW: 8, gridH: 8, enabled: true, config: { title: 'Power' } },
+      { id: 'b_daily', type: 'data-table-daily', gridX: 0, gridY: 34, gridW: 12, gridH: 8, enabled: true, config: {} },
+    ],
+  },
+];
+const DEFAULT_DASHBOARD_LAYOUTS_JSON = JSON.stringify(DEFAULT_DASHBOARD_LAYOUTS);
 
 function getDb() {
   databaseWork.assertCurrent();
@@ -41,6 +60,7 @@ function getDb() {
   return db;
 }
 
+/** Adds the history columns newer versions use (generator, last readings, net battery power). */
 function migratePowerStatsSchema(handle) {
   // Generator input (power + energy today), added after the first release.
   const historyColumns = new Set(handle.prepare('PRAGMA table_info(history)').all().map(column => column.name));
@@ -72,6 +92,7 @@ function migratePowerStatsSchema(handle) {
   }
 }
 
+/** Opens the database file with Epilykos's settings (WAL mode, untrusted schema off). */
 function openConnection(dbFile, fileMustExist = false) {
   db = new Database(dbFile, { fileMustExist });
   db.pragma('trusted_schema = OFF');
@@ -83,13 +104,20 @@ function openConnection(dbFile, fileMustExist = false) {
   return db;
 }
 
-// Only for the private candidate whose initialization already succeeded.
-// Opening it must not replay migrations/default writes after live closure.
+/**
+ * Opens a restored database that was already migrated while it was prepared, without running the
+ * start-up steps again (a restore uses this; start-up uses initializeDatabase).
+ */
 function openPreparedDatabase() {
   if (db?.open) throw new Error('Close the live database before opening a prepared restore');
   return openConnection(DB_PATH, true);
 }
 
+/**
+ * Opens the database at start-up: finishes or undoes an interrupted restore, creates any missing
+ * tables and columns, fills in default settings and moves old settings to their current form.
+ * `filePath` is only set when preparing a restored copy.
+ */
 function initializeDatabase({ filePath = DB_PATH } = {}) {
   if (filePath === DB_PATH) {
     if (db?.open && fs.existsSync(path.join(path.dirname(DB_PATH), '.restore-transaction.json'))) {
@@ -103,15 +131,28 @@ function initializeDatabase({ filePath = DB_PATH } = {}) {
     try {
       fs.mkdirSync(dataDir, { recursive: true });
     } catch (err) {
-      if (filePath !== DB_PATH) throw err; // disposable restore preparation must never fall back
-      // Still run the schema setup below so the in-memory DB is usable.
+      if (filePath !== DB_PATH) throw err;   // a restore copy must never fall back to memory
+      // Keep the app running on a database in memory (nothing will be kept), and say why loudly.
       logger.error(`Cannot create data directory ${dataDir}: ${err.message}. Falling back to in-memory database.`);
       dbFile = ':memory:';
     }
   }
 
   openConnection(dbFile);
+  createTables(db);
+  migrateColumns(db);
+  seedDefaultSettings(db);
+  migrateLegacyConfig();
+  migrateDashboardConfigBlob();   // must run before the default dashboards are put in
+  ensureDefaultDashboards();
+  // No metric names ship with the app: metrics come from the sources you add. Installs from before
+  // that had 35 names put in for them; the ones nothing uses are removed (once).
+  removeUnusedSeededMetrics();
+  logger.info('Database initialized');
+}
 
+/** Creates any table that doesn't exist yet. */
+function createTables(db) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS history (
       timestamp INTEGER PRIMARY KEY,
@@ -222,26 +263,7 @@ function initializeDatabase({ filePath = DB_PATH } = {}) {
     );
   `);
 
-  const hasColumn = (tableName, columnName) => {
-    const columns = db.prepare(`PRAGMA table_info(${tableName})`).all();
-    return columns.some(c => c.name === columnName);
-  };
-
-  const addColumnIfNotExists = (tableName, columnName, definition) => {
-    if (!hasColumn(tableName, columnName)) {
-      db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`);
-    }
-  };
-
-  // Safe schema migrations with explicit PRAGMA column checking
-  migratePowerStatsSchema(db);
-  addColumnIfNotExists('latest_metrics', 'unit', 'TEXT');
-  addColumnIfNotExists('latest_metrics', 'value_text', 'TEXT');
-  addColumnIfNotExists('latest_metrics', 'value_type', "TEXT DEFAULT 'number'");
-  addColumnIfNotExists('metrics', 'value_text', 'TEXT');
-  addColumnIfNotExists('metrics', 'value_type', "TEXT DEFAULT 'number'");
-
-  // PVOutput integration tables
+  // PVOutput: uploads waiting to go, what was sent, alerts received and the system's details.
   db.exec(`
     CREATE TABLE IF NOT EXISTS pvoutput_upload_queue (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -319,8 +341,24 @@ function initializeDatabase({ filePath = DB_PATH } = {}) {
       PRIMARY KEY (day, total, part)
     );
   `);
+}
 
-  // Ensure essential keys exist
+/** Adds the columns newer versions use to tables made by older ones. */
+function migrateColumns(db) {
+  const hasColumn = (tableName, columnName) => db.prepare(`PRAGMA table_info(${tableName})`).all().some(c => c.name === columnName);
+  const addColumnIfNotExists = (tableName, columnName, definition) => {
+    if (!hasColumn(tableName, columnName)) db.exec(`ALTER TABLE ${tableName} ADD COLUMN ${columnName} ${definition}`);
+  };
+  migratePowerStatsSchema(db);
+  addColumnIfNotExists('latest_metrics', 'unit', 'TEXT');
+  addColumnIfNotExists('latest_metrics', 'value_text', 'TEXT');   // text readings ("Battery mode": "Charging")
+  addColumnIfNotExists('latest_metrics', 'value_type', "TEXT DEFAULT 'number'");
+  addColumnIfNotExists('metrics', 'value_text', 'TEXT');
+  addColumnIfNotExists('metrics', 'value_type', "TEXT DEFAULT 'number'");
+}
+
+/** Makes sure the settings the app reads exist (empty), and gives the ones with a default their default. */
+function seedDefaultSettings(db) {
   const essentialKeys = [
     'ha_devices', 'mqtt_devices', 'modbus_devices', 'dashboard_config',
     'solar_latitude', 'solar_longitude', 'solar_tilt', 'solar_azimuth',
@@ -358,17 +396,14 @@ function initializeDatabase({ filePath = DB_PATH } = {}) {
       solar_install_date: localDateString(),
       external_poll_interval: '60'
     };
+    // A default only fills a setting that is still empty: nothing someone set is ever overwritten.
     for (const [key, val] of Object.entries(defaults)) updateConfig.run(val, key, '');
   });
   seedTransaction();
+}
 
-  // Legacy migration
-  migrateLegacyConfig();
-
-  // Dashboard blob split migration (must run before default init)
-  migrateDashboardConfigBlob();
-
-  // Ensure dashboard_layouts exists with valid JSON (post-migration)
+/** Puts the starter dashboard in when there are no dashboards yet. */
+function ensureDefaultDashboards() {
   const dashLayouts = getConfig('dashboard_layouts');
   if (!dashLayouts || dashLayouts === '' || dashLayouts === 'null') {
     const defaultLayouts = JSON.parse(DEFAULT_DASHBOARD_LAYOUTS_JSON);
@@ -377,27 +412,18 @@ function initializeDatabase({ filePath = DB_PATH } = {}) {
     logger.info('Initialised default dashboard layouts');
   }
 
-  // Ensure dashboard_active exists
   const activeDash = getConfig('dashboard_active');
   if (!activeDash || activeDash === '') {
     setConfig('dashboard_active', 'main');
   }
 
-  // Also keep dashboard_config for backward compatibility with old code
-  // (seeded after migration so existing installs keep their old blob)
+  // The old single-setting form of the dashboards, still kept for code that reads it.
   const dashConfig = getConfig('dashboard_config');
   if (!dashConfig || dashConfig === '' || dashConfig === 'null') {
     const defaultConfig = { dashboards: JSON.parse(DEFAULT_DASHBOARD_LAYOUTS_JSON), activeDashboard: 'main' };
     setConfig('dashboard_config', JSON.stringify(defaultConfig));
     logger.info('Initialised default dashboard configuration (legacy blob)');
   }
-
-  // No metric names are bundled: metrics come from the sources you add.
-  // Installs from before this change had 35 names seeded; remove the ones
-  // nothing has written to or points at (once).
-  removeUnusedSeededMetrics();
-
-  logger.info('Database initialized');
 }
 
 // The metric names earlier versions seeded into every install.
@@ -435,6 +461,29 @@ function removeUnusedSeededMetrics() {
   setConfig('seeded_metrics_cleanup_v1', 'done');
 }
 
+// The readings the very first versions could map, each in its own setting.
+const LEGACY_MAPPED_READINGS = [
+  'consumption', 'solar', 'battery_charge', 'battery_discharge',
+  'grid_import', 'grid_export', 'battery_soc',
+  'daily_consumption', 'daily_solar', 'daily_battery_charge',
+  'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export',
+  'battery_voltage', 'inverter_temp', 'solar_voltage', 'load_power',
+];
+
+/** Collects the old one-setting-per-reading mappings (`<prefix><reading>`) into one object. */
+function legacyMappings(prefix) {
+  const found = {};
+  for (const reading of LEGACY_MAPPED_READINGS) {
+    const value = getConfig(`${prefix}${reading}`);
+    if (value) found[reading] = value;
+  }
+  return found;
+}
+
+/**
+ * The first versions had one Home Assistant and one MQTT connection, spread over many settings.
+ * They become one entry in the lists used now (ha_devices, mqtt_devices), and the old settings go.
+ */
 function migrateLegacyConfig() {
   const haDevicesStr = getConfig('ha_devices');
   const mqttDevicesStr = getConfig('mqtt_devices');
@@ -444,18 +493,7 @@ function migrateLegacyConfig() {
     const haToken = getConfig('ha_token');
     const haEnabled = getConfig('ha_enabled') === 'true';
     if (haUrl || haToken) {
-      const entities = {};
-      const entityMap = [
-        'consumption', 'solar', 'battery_charge', 'battery_discharge',
-        'grid_import', 'grid_export', 'battery_soc',
-        'daily_consumption', 'daily_solar', 'daily_battery_charge',
-        'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export',
-        'battery_voltage', 'inverter_temp', 'solar_voltage', 'load_power'
-      ];
-      entityMap.forEach(metric => {
-        const entity = getConfig(`ha_entity_${metric}`);
-        if (entity) entities[metric] = entity;
-      });
+      const entities = legacyMappings('ha_entity_');
       const device = {
         name: 'Home Assistant',
         url: haUrl,
@@ -476,18 +514,7 @@ function migrateLegacyConfig() {
     const password = getConfig('mqtt_password');
     const mqttEnabled = getConfig('mqtt_enabled') === 'true';
     if (brokerUrl) {
-      const topics = {};
-      const topicMap = [
-        'consumption', 'solar', 'battery_charge', 'battery_discharge',
-        'grid_import', 'grid_export', 'battery_soc',
-        'daily_consumption', 'daily_solar', 'daily_battery_charge',
-        'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export',
-        'battery_voltage', 'inverter_temp', 'solar_voltage', 'load_power'
-      ];
-      topicMap.forEach(metric => {
-        const topic = getConfig(`mqtt_topic_${metric}`);
-        if (topic) topics[metric] = topic;
-      });
+      const topics = legacyMappings('mqtt_topic_');
       const device = {
         name: 'MQTT Broker',
         broker: brokerUrl,
@@ -504,12 +531,9 @@ function migrateLegacyConfig() {
 }
 
 /**
- * Migrate dashboard_config blob to granular keys.
- * Extracts: dashboards→dashboard_layouts, activeDashboard→dashboard_active,
- * and individual flat keys: desktop_dashboard, mobile_dashboard,
- * transparent_blocks, dashboard_bg_color_light, dashboard_bg_color_dark,
- * dashboard_bg_image, grid_status_entity.
- * Old dashboard_config is kept as fallback (dual-read).
+ * Dashboards used to be one big setting (dashboard_config). Its parts move to their own settings
+ * (dashboard_layouts, dashboard_active, backgrounds, default dashboards...) the first time; the old
+ * setting is kept, since some code still reads it as a fallback.
  */
 function migrateDashboardConfigBlob() {
   const oldBlob = getConfig('dashboard_config');
@@ -557,14 +581,14 @@ function migrateDashboardConfigBlob() {
   }
 }
 
-// SQLite durability (EpilykosOS C-DATA-003 / D-SQLITE-001): set explicitly,
-// never left to the library's build default. WAL + NORMAL (the historical
-// effective value) cannot corrupt the database on power loss but may drop the
-// last few committed transactions; FULL/EXTRA fsync every commit. OFF is
-// refused — it trades integrity for speed.
+// How hard SQLite works to keep each write safe on disk, set from SQLITE_SYNCHRONOUS:
+//   NORMAL (default)  a power cut can't damage the database, but may lose the last few writes
+//   FULL / EXTRA      every write is flushed to disk before it counts (slower, more SD-card wear)
+// OFF isn't allowed: it risks a damaged database for a little speed.
 const SYNCHRONOUS_MODES = ['NORMAL', 'FULL', 'EXTRA'];
 const DEFAULT_SYNCHRONOUS = 'NORMAL';
 
+/** Applies SQLITE_SYNCHRONOUS (see above) to a connection; returns the mode used. */
 function applySynchronousMode(handle) {
   const wanted = String(process.env.SQLITE_SYNCHRONOUS || DEFAULT_SYNCHRONOUS).trim().toUpperCase();
   const mode = SYNCHRONOUS_MODES.includes(wanted) ? wanted : DEFAULT_SYNCHRONOUS;
@@ -585,41 +609,28 @@ function getDurabilitySettings() {
   };
 }
 
+/** A setting's value ('' when it isn't set). Saved secrets come back decrypted. */
 function getConfig(key) {
   const row = getDb().prepare('SELECT value FROM config WHERE key = ?').get(key);
   if (!row) return '';
   return decryptConfigValue(key, row.value);
 }
 
+/** Saves a setting. Secrets (passwords, tokens, API keys) are encrypted before they're written. */
 function setConfig(key, value) {
   getDb().prepare('INSERT OR REPLACE INTO config (key, value) VALUES (?, ?)').run(key, encryptConfigValue(key, String(value)));
 }
 
-// ── At-rest secret encryption (slice B) ────────────────────────────
-// WRITE PATH: setConfig() encrypts via encryptConfigValue() below, so every
-// caller that funnels through setConfig (migrations in this file, all
-// modules/*, server.js setConfig call sites) is covered automatically.
+// ── Saved secrets, encrypted on disk ───────────────────────────────
+// Writing: setConfig encrypts the secret fields of a setting (see encryption.js for which those are).
+// Every write goes through setConfig or encryptConfigValue, so nothing is saved in the clear; an
+// already-encrypted value ($enc1$...) passes through unchanged.
 //
-// Bulk config writers ENUMERATED (audit 2026-09-15) — all routed through the
-// encryption write path (setConfig / encryptConfigValue; $enc1$ envelopes
-// pass through idempotently):
-// - setConfig (central encrypting writer; migrations, modules/*, server.js
-//   call sites auto-covered). Seed INSERT OR IGNORE / UPDATE in
-//   initializeDatabase (non-secret '' + defaults only — passthrough).
-// - server.js bulk settings save (~L1204): setConfig per key.
-// - server.js saveConfigKeys (~L1277): setConfig per key.
-// - modules/pvoutput/pull.js pvoutput_config timezone auto-fill:
-//   encryptConfigValue on the injected-handle write (api_key envelope
-//   preserved verbatim via idempotent passthrough).
-//
-// READ PATH: getConfig() decrypts symmetric to the write path. One bad field
-// never kills a whole read — per-field try/catch. A field that cannot be
-// decrypted (a different encryption key, usually a backup restored onto a new
-// box) reads as EMPTY, never as its ciphertext: an integration then says "no
-// token" and code that makes a key on first use makes a fresh one, instead of
-// sending "$enc1$..." somewhere and failing in a confusing way. Each one is
-// logged once at error level and listed by unreadableSecrets() (shown as a
-// notice) until the value is saved again.
+// Reading: getConfig decrypts them, field by field, so one bad field doesn't spoil the rest. A field
+// that can't be decrypted (usually a backup restored on another box, with a different key) reads as
+// empty, never as its scrambled text: an integration then says "no token" instead of sending
+// "$enc1$..." somewhere and failing in a confusing way. Each one is logged once and listed by
+// unreadableSecrets() (shown as a notice) until it is saved again.
 
 const SECRET_LABELS = {
   solcast_api_key: 'Solcast API key',
@@ -718,6 +729,7 @@ function decryptConfigValue(key, strValue) {
   return JSON.stringify(parsed);
 }
 
+/** Decrypts, in place, every secret field (by name, at any depth) of a parsed setting. */
 function decryptLeaves(node, wanted, configKey, bad) {
   if (Array.isArray(node)) {
     // Bare array scalars are never secret leaves (encrypt side only touches
@@ -738,14 +750,10 @@ function decryptLeaves(node, wanted, configKey, bad) {
   }
 }
 
-// NOTE (deploy, 5.9GB prod DB): this migration rewrites config rows in place
-// inside ONE transaction — it never copies energy.db and never takes a file
-// backup itself. The user runbook file-backup of energy.db precedes deploy.
-
 /**
- * One-time plaintext→$enc1$ migration over SECRET_FIELDS keys present in
- * config. Idempotent (envelopes skipped) — safe to re-run; re-run migrates 0.
- * Runs inside a single transaction. Returns { migrated, skipped }.
+ * Encrypts any secret still saved in the clear (from versions before encryption), in one
+ * transaction over the config table only. Already-encrypted values are skipped, so running it
+ * again changes nothing. Returns { migrated, skipped }.
  */
 function migrateSecretsToEncrypted() {
   if (!getDb()) return { migrated: 0, skipped: 0 };
@@ -796,15 +804,11 @@ function secretLeafNeedsMigration(node, wanted) {
 }
 
 // ── Metric write queue ─────────────────────────────────────────────
-// Bursty poll writers (modbus / HA / Tuya / dongle) enqueue here instead of
-// hitting SQLite per-sample; flushMetrics() batch-writes in ONE transaction.
-// Flush triggers: 5s auto-flush (server), flush-on-read (modules/metrics.js),
-// flushSync() (SIGTERM/SIGINT, tests). Config/grid_status writes are NEVER
-// buffered — only metrics/latest_metrics rows go through this queue.
-const METRIC_BUFFER_CAP = 500;
-// Queued samples reach SQLite at most this long after they are read, so an
-// abrupt power cut loses at most this window of telemetry (config/settings
-// writes are never queued). EpilykosOS C-DATA-003 cites this value.
+// Sources don't write each reading straight to SQLite: they queue it here, and flushMetrics writes
+// the lot in one transaction. That happens every 5 seconds, before anything reads the latest values
+// (modules/metrics.js), and at shutdown. Only readings are queued; settings are written at once.
+const METRIC_BUFFER_CAP = 500;   // beyond this the oldest queued readings are dropped (and logged)
+// A power cut loses at most this much of the readings (EpilykosOS documents this figure).
 const METRIC_FLUSH_INTERVAL_MS = 5000;
 let metricBuffer = [];
 let metricFlushTimer = null;
@@ -820,8 +824,9 @@ function onMetricsFlushed(fn) {
   return () => flushListeners.delete(fn);
 }
 
+/** Queues one reading: { metric, value | value_text + value_type, unit, timestamp (s) }. */
 function queueMetricWrite(entry) {
-  if (!databaseWork.isCurrent()) return; // discard observations from retired producers
+  if (!databaseWork.isCurrent()) return;   // from before a restore: it belongs to the old database
   if (!entry || entry.metric === undefined || entry.metric === null) return;
   metricBuffer.push({
     metric: entry.metric,
@@ -867,8 +872,10 @@ function queueMetricValue(metric, rawValue, timestamp, unit) {
   });
 }
 
-// Single-transaction batch upsert. Statement shapes mirror the per-module
-// writers exactly (numeric 3-col, text 4-col, dongle unit variants).
+/**
+ * Writes every queued reading in one transaction: into the history (metrics) and as the latest
+ * value (latest_metrics). Returns how many were written. A failed write keeps the queue intact.
+ */
 function flushMetrics() {
   if (metricBuffer.length === 0) return 0;
   const batch = metricBuffer;
@@ -901,6 +908,7 @@ function flushMetrics() {
   return batch.length;
 }
 
+/** The same as flushMetrics (the name shutdown code and tests use). */
 function flushSync() {
   return flushMetrics();
 }
@@ -915,6 +923,7 @@ function getMetricBufferSize() {
   return metricBuffer.length;
 }
 
+/** Starts writing the queue every 5 seconds. */
 function startMetricAutoFlush(intervalMs = METRIC_FLUSH_INTERVAL_MS) {
   if (metricFlushTimer) return metricFlushTimer;
   metricFlushTimer = setInterval(() => {

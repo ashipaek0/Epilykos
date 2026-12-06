@@ -51,7 +51,7 @@ export function updateHalfGauge2Card(state) {
       else frac = min < 0 ? -Math.min(1, v / min) : 0;
       setArc(fill, 0.5, 0.5 + frac / 2, v >= 0 ? (cfg.color || 'var(--color-solar)') : negativeColor());
     } else {
-      // AC-2.6: a number→text flip must not leave the previous fill on screen.
+      // A value that turns from a number into text must not leave the previous fill on screen.
       setArc(fill, 0.5, 0.5, cfg.color || 'var(--color-solar)');
     }
     renderValue(container.querySelector('.stat-value'), formatEntry(entry, '', cfg.value));

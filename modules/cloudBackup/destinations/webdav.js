@@ -83,7 +83,12 @@ function createWebdavDestination(settings, { requestTimeout = TIMEOUT_MS, partBy
     u.pathname = '/' + [...baseParts, ...segments].map(encodeURIComponent).join('/');
     return u;
   };
-  const folderUrl = () => { const u = urlFor(folderParts); if (!u.pathname.endsWith('/')) u.pathname += '/'; return u; };
+  // The folder's address, ending in '/' as WebDAV expects for a collection.
+  const folderUrl = () => {
+    const u = urlFor(folderParts);
+    if (!u.pathname.endsWith('/')) u.pathname += '/';
+    return u;
+  };
   const fileUrl = name => urlFor([...folderParts, name]);
 
   /** One request. Resolves with { status, headers, body } where body is a Buffer, or { status, headers, stream } when `stream` is set. */
@@ -97,7 +102,12 @@ function createWebdavDestination(settings, { requestTimeout = TIMEOUT_MS, partBy
       });
       req.on('timeout', () => req.destroy(Object.assign(new Error('The server took too long to answer.'), { code: 'ETIMEDOUT' })));
       req.on('error', reject);
-      if (body) { req.setHeader('Content-Length', body.length); req.end(body); } else req.end();
+      if (body) {
+        req.setHeader('Content-Length', body.length);
+        req.end(body);
+      } else {
+        req.end();
+      }
     }).catch(error => { throw translate(error); });
   }
   function translate(error) {
@@ -199,14 +209,21 @@ function createWebdavDestination(settings, { requestTimeout = TIMEOUT_MS, partBy
         held = []; heldBytes = 0;
       };
       for await (const chunk of readable) {
-        hash.update(chunk); total += chunk.length;
+        hash.update(chunk);
+        total += chunk.length;
+        // Fill the current part; each time it is full, send it and start the next.
         let data = chunk;
         while (heldBytes + data.length >= partBytes) {
           const take = partBytes - heldBytes;
-          held.push(data.subarray(0, take)); heldBytes += take; data = data.subarray(take);
+          held.push(data.subarray(0, take));
+          heldBytes += take;
+          data = data.subarray(take);
           await sendPart();
         }
-        if (data.length) { held.push(data); heldBytes += data.length; }
+        if (data.length) {
+          held.push(data);
+          heldBytes += data.length;
+        }
       }
       if (heldBytes || index === 0) await sendPart();
       if (size !== undefined && size !== total) throw problem('The file changed while it was being sent. Try again.', 'CHANGED');
@@ -248,8 +265,15 @@ function createWebdavDestination(settings, { requestTimeout = TIMEOUT_MS, partBy
           let attempt = 0, res;
           for (;;) {
             attempt++;
-            try { res = await send('GET', fileUrl(partName(name, i)), { stream: true, timeout: requestTimeout }); if (res.stream) break; throw failed('downloading a part', res); }
-            catch (error) { if (attempt >= ATTEMPTS || (error.cloudBackup && !/^HTTP_5/.test(error.code || ''))) throw error; await sleep(retryDelay(attempt)); }
+            try {
+              res = await send('GET', fileUrl(partName(name, i)), { stream: true, timeout: requestTimeout });
+              if (res.stream) break;
+              throw failed('downloading a part', res);
+            } catch (error) {
+              // Retried: network trouble and server errors (5xx). Given up at once: anything the server refused.
+              if (attempt >= ATTEMPTS || (error.cloudBackup && !/^HTTP_5/.test(error.code || ''))) throw error;
+              await sleep(retryDelay(attempt));
+            }
           }
           yield* res.stream;
         }

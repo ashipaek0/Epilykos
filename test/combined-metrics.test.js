@@ -229,10 +229,10 @@ check('Sources links to Combined metrics; the wizard offers energy from power', 
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert.match(read('public/settings.html'), /id="st-combine-callout"[\s\S]*href="#metrics\/combined"/);
   const wz = read('public/js/setup.js');
-  assert.match(wz, /\{ power: 'solar', daily: 'daily_solar', name: 'solar_energy_today'/);
-  assert.match(wz, /fn: 'energy_today', inputs: \[map\[o\.power\]\]/);
-  assert.match(wz, /map\[o\.daily\] = o\.name/);
-  assert.match(wz, /saveCombineOffers\(map\)\.then\(function \(ok\) \{ return ok \? saveEnergyOffers\(map\) : false; \}\)/, 'inverter totals first, then energy from them');
+  assert.match(wz, /\{\s*power:\s*'solar',\s*daily:\s*'daily_solar',\s*name:\s*'solar_energy_today'/);
+  assert.match(wz, /fn:\s*'energy_today',\s*inputs:\s*\[map\[o\.power\]\]/);
+  assert.match(wz, /map\[o\.daily\]\s*=\s*o\.name/);
+  assert.match(wz, /saveCombineOffers\(map\)\s*\.then\(function\s*\(ok\)\s*\{\s*return\s*ok\s*\?\s*saveEnergyOffers\(map\)\s*:\s*false;\s*\}\)/, 'inverter totals first, then energy from them');
 });
 check('any number of inverters: 64 inputs allowed, 65 refused plainly, duplicates refused', () => {
   const many = n => Array.from({ length: n }, (_, i) => `inv${i + 1}_pv_power`);
@@ -251,14 +251,14 @@ check('editor: add all metrics that match a name or pattern', () => {
 });
 check('wizard: any number of inverters like the first, kept sources, totals across inverters', () => {
   const wz = fs.readFileSync(path.join(__dirname, '..', 'public/js/setup.js'), 'utf8');
-  assert.match(wz, /function moreInvertersHtml\(kind\)/); assert.match(wz, /action === 'add-inverter'/);
-  assert.match(wz, /var MORE_KINDS = \['dongle', 'modbusTcp', 'modbusSerial', 'rs232'\]/, 'not just the dongle / Bluetooth card');
+  assert.match(wz, /function\s*moreInvertersHtml\(kind\)/); assert.match(wz, /action\s*===\s*'add-inverter'/);
+  assert.match(wz, /var\s*MORE_KINDS\s*=\s*\['dongle',\s*'modbusTcp',\s*'modbusSerial',\s*'rs232'\]/, 'not just the dongle / Bluetooth card');
   for (const k of ['dongle', 'rs232', 'modbusSerial', 'modbusTcp']) assert.match(wz, new RegExp(`moreInvertersHtml\\('${k}'\\)`), `${k} card offers more inverters`);
-  assert.match(wz, /return withExtras\('rs232', buildRS232Device\(\)\)/); assert.match(wz, /withExtras\('modbusSerial', \{/); assert.match(wz, /withExtras\('modbusTcp', \{/);
-  assert.match(wz, /function withPrefix\(mappings, from, to\)/);
-  assert.match(wz, /return out\.concat\(state\.keep\.dongle_config \|\| \[\]\)/, 'inverters on other profiles kept');
-  assert.match(wz, /would read the same inverter twice/, 'two rows pointing at one inverter refused');
-  assert.match(wz, /Object\.keys\(bySrc\)\.forEach\(function \(k\) \{ bySrc\[k\] = asArray\(bySrc\[k\]\); \}\)/, 'saved lists parsed once, so the first Modbus unit is recognised');
+  assert.match(wz, /return\s*withExtras\('rs232',\s*buildRS232Device\(\)\)/); assert.match(wz, /withExtras\('modbusSerial',\s*\{/); assert.match(wz, /withExtras\('modbusTcp',\s*\{/);
+  assert.match(wz, /function\s*withPrefix\(mappings,\s*from,\s*to\)/);
+  assert.match(wz, /return\s*out\.concat\(state\.keep\.dongle_config\s*\|\|\s*\[\]\)/, 'inverters on other profiles kept');
+  assert.match(wz, /would\s*read\s*the\s*same\s*inverter\s*twice/, 'two rows pointing at one inverter refused');
+  assert.match(wz, /Object\.keys\(bySrc\)\.forEach\(function\s*\(k\)\s*\{\s*bySrc\[k\]\s*=\s*asArray\(bySrc\[k\]\);\s*\}\)/, 'saved lists parsed once, so the first Modbus unit is recognised');
   const all = /'rs232_devices', 'modbus_devices', 'bms_devices', 'external_sources'\]/;
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'routes/auth.js'), 'utf8'), all, 'Modbus, BMS and REST count as a data source');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8'), all, 'Start fresh clears every kind of source');

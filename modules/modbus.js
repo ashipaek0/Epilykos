@@ -1,16 +1,29 @@
+/**
+ * Modbus devices (Settings > Sources > Modbus): read over TCP, over a serial RS-485 port, or as RTU frames through
+ * an RS485-to-Ethernet gateway.
+ *
+ * Each device uses a profile from profiles/*.json, which lists its registers. When the user mapped registers to
+ * metrics, only those are read and saved under the chosen names; otherwise every register is read and saved as
+ * prefix + the register's metric name. Registers are read in blocks (modules/modbusDecode.js).
+ *
+ * A device that doesn't answer is tried less often (modules/pollBackoff.js), so it doesn't hold up the rest.
+ */
+const fs = require('fs');
+const path = require('path');
+const ModbusRTU = require('modbus-serial');
 const { logger } = require('./logger');
 const { defaultSerialPath } = require('./serialDefaults');
 const { createBackoff } = require('./pollBackoff');
-const backoff = createBackoff('Modbus');
-const ModbusRTU = require('modbus-serial');
-const fs = require('fs');
-const path = require('path');
 const { getConfig, queueMetricValue } = require('./database');
 const { PollResult } = require('./pollResult');
 const { readRegisters } = require('./modbusDecode');
 
+const backoff = createBackoff('Modbus');
+
+// Filled by loadProfiles(). It is exported, so it is emptied and refilled in place rather than replaced.
 let availableProfiles = [];
 
+/** Reads every profile in profiles/ (made on first start if missing). */
 function loadProfiles() {
   const profilesDir = path.join(__dirname, '../profiles');
   if (!fs.existsSync(profilesDir)) {
@@ -39,6 +52,7 @@ function loadProfiles() {
   console.log(`Loaded ${availableProfiles.length} Modbus profile(s).`);
 }
 
+/** Opens a connection to a device and sets its unit id and time-out. */
 async function connectModbus(device) {
   const client = new ModbusRTU();
   const transport = device.transport || 'tcp';
@@ -83,10 +97,14 @@ function closeClient(client) {
   });
 }
 
+/** A device's display name in the log. */
+const deviceLabel = device => device.name || device.host || device.serial_path;
+
 function getProfileById(id) {
   return availableProfiles.find(p => p.id === id);
 }
 
+/** One poll of every enabled Modbus device, one after another. */
 async function pollModbus() {
   const result = new PollResult();
   const modbusDevices = JSON.parse(getConfig('modbus_devices') || '[]');
@@ -94,12 +112,12 @@ async function pollModbus() {
 
   for (const device of modbusDevices) {
     if (!device.enabled) continue;
-    if (device.transport !== 'tcp' && device.transport !== 'serial') device.transport = 'tcp';
+    if (device.transport !== 'tcp' && device.transport !== 'serial') device.transport = 'tcp';   // older settings had none
     if (device.transport === 'tcp' && !device.host) continue;
     if (device.transport === 'serial' && !device.serial_path) continue;
     // Devices are read one after another (and serial ones share a port): one
     // that doesn't answer is tried less often so it doesn't hold up the rest.
-    const key = device.name || device.host || device.serial_path;
+    const key = deviceLabel(device);
     if (backoff.skip(key)) continue;
 
     const profile = getProfileById(device.profile);
@@ -109,22 +127,18 @@ async function pollModbus() {
       continue;
     }
 
-    // User-defined mappings: { metricName → address } — flip to reverse lookup
-    const userMappings = device.mappings || null;
+    // The user's mappings are { metric name: register address }; turned round, they say what to call each register.
+    // Without mappings every register in the profile is read.
     let addrToMetric = null;
-    if (userMappings) {
+    if (device.mappings) {
       addrToMetric = {};
-      for (const [metric, addrStr] of Object.entries(userMappings)) {
-        addrToMetric[addrStr] = metric;
-      }
+      for (const [metric, addrStr] of Object.entries(device.mappings)) addrToMetric[addrStr] = metric;
     }
-    // Filter registers to only those with a mapping (or all if no user mappings)
-    let registersToPoll = profile.registers;
-    if (addrToMetric) {
-      registersToPoll = profile.registers.filter(r => addrToMetric[String(r.address)] !== undefined);
-    }
+    const registersToPoll = addrToMetric
+      ? profile.registers.filter(r => addrToMetric[String(r.address)] !== undefined)
+      : profile.registers;
     if (!registersToPoll.length) {
-      console.log(`Modbus poll (${device.name || device.host || device.serial_path}): No mapped registers.`);
+      console.log(`Modbus poll (${deviceLabel(device)}): No mapped registers.`);
       continue;
     }
 
@@ -138,8 +152,12 @@ async function pollModbus() {
         wordOrder: profile.wordOrder,
         nameOf: reg => (addrToMetric ? addrToMetric[String(reg.address)] : (device.prefix || '') + reg.metric),
       });
+      // Each block counts on its own, so one bad block doesn't count as the whole device failing.
       for (let n = 0; n < read.blocks - read.failed.length; n++) result.success();
-      for (const f of read.failed) { result.fail(f.error); logger.error(`Modbus read error at ${f.start}:`, f.error.message); }
+      for (const f of read.failed) {
+        result.fail(f.error);
+        logger.error(`Modbus read error at ${f.start}:`, f.error.message);
+      }
       const results = read.values;
       await closeClient(client);
 
@@ -147,18 +165,19 @@ async function pollModbus() {
       for (const [metric, value] of Object.entries(results)) {
         queueMetricValue(metric, value, now);
       }
-      console.log(`Modbus poll (${device.name || device.host || device.serial_path}): ${Object.keys(results).length} metrics.`);
-      backoff.record(key, result.attempted - result.errors.length > okBefore);   // any register block read
+      console.log(`Modbus poll (${deviceLabel(device)}): ${Object.keys(results).length} metrics.`);
+      backoff.record(key, result.attempted - result.errors.length > okBefore);   // it answered if any block was read
     } catch (err) {
       result.fail(err);
       backoff.record(key, false);
-      logger.error(`Modbus poll error for ${device.name || device.host || device.serial_path}:`, err.message);
+      logger.error(`Modbus poll error for ${deviceLabel(device)}:`, err.message);
       await closeClient(client);
     }
   }
   return result;
 }
 
+/** Settings' Test button: connects and reads one register. */
 async function testModbusConnection(device) {
   let client;
   try {
@@ -170,6 +189,10 @@ async function testModbusConnection(device) {
   }
 }
 
+/**
+ * Writes one register or coil (Controls page and automations). Refused unless raw register writes are switched on
+ * (modules/deviceControls.js). A coil takes on/off; a register a whole number from 0 to 65535.
+ */
 async function executeModbusAction(deviceName, registerAddr, value, type) {
   const devices = JSON.parse(getConfig('modbus_devices') || '[]');
   const device = devices.find(d => d.name === deviceName);

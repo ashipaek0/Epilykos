@@ -28,14 +28,18 @@ export function decimalsOf(n) {
 
 /** min, max, step and decimals from a card's config, always usable: min < max and step > 0. */
 export function rangeOf(config = {}) {
-  let min = Number(config.min), max = Number(config.max), step = Number(config.step);
+  let min = Number(config.min),
+    max = Number(config.max),
+    step = Number(config.step);
   if (config.min === '' || config.min == null || !Number.isFinite(min)) min = 0;
   if (config.max === '' || config.max == null || !Number.isFinite(max) || max <= min) max = min + 100;
   if (config.step === '' || config.step == null || !Number.isFinite(step) || step <= 0) step = 1;
   if (step > max - min) step = max - min;
   const wanted = Number(config.decimals);
-  const decimals = config.decimals !== '' && config.decimals != null && Number.isInteger(wanted) && wanted >= 0
-    ? Math.min(wanted, 6) : Math.max(decimalsOf(step), decimalsOf(min));
+  const decimals =
+    config.decimals !== '' && config.decimals != null && Number.isInteger(wanted) && wanted >= 0
+      ? Math.min(wanted, 6)
+      : Math.max(decimalsOf(step), decimalsOf(min));
   return { min, max, step, decimals };
 }
 
@@ -67,10 +71,15 @@ export function formatValue(value, r, unit = '') {
  * An inverter or battery setting goes through /api/controls/change instead, with `expected`,
  * the value the card last showed; that resolves the device's read-back value.
  */
-export async function sendValue(config, value, doFetch = (typeof fetch === 'function' ? fetch : null), expected) {
+export async function sendValue(config, value, doFetch = typeof fetch === 'function' ? fetch : null, expected) {
   if (isDeviceSetting(config)) {
-    try { return (await changeDeviceSetting(config, value, expected, doFetch)).value; }
-    catch (e) { const err = new Error((e && e.message) || 'failed'); if (e && e.current !== undefined) err.current = e.current; throw err; }
+    try {
+      return (await changeDeviceSetting(config, value, expected, doFetch)).value;
+    } catch (e) {
+      const err = new Error((e && e.message) || 'failed');
+      if (e && e.current !== undefined) err.current = e.current;
+      throw err;
+    }
   }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
@@ -84,11 +93,15 @@ export async function sendValue(config, value, doFetch = (typeof fetch === 'func
         device: config.device,
         action: config.action,
         entity: config.entity,
-        params: { value }
-      })
+        params: { value },
+      }),
     });
     let data = {};
-    try { data = await res.json(); } catch (_) { /* a reply with no body */ }
+    try {
+      data = await res.json();
+    } catch (_) {
+      /* a reply with no body */
+    }
     if (!res.ok || data.error) throw new Error(data.error || `HTTP ${res.status}`);
   } catch (e) {
     throw new Error(e && e.name === 'AbortError' ? 'timeout' : (e && e.message) || 'failed');
@@ -106,25 +119,38 @@ export async function sendValue(config, value, doFetch = (typeof fetch === 'func
 export function createNumericController(container, config, view, { doFetch, now = () => Date.now() } = {}) {
   const r = rangeOf(config);
   const statusEl = container.querySelector('.numctl-status');
-  let settled = null;         // the value the device is known to have, or was last sent
-  let timer = null, sending = false, messageTimer = null, watcher = null;
+  let settled = null; // the value the device is known to have, or was last sent
+  let timer = null,
+    sending = false,
+    messageTimer = null,
+    watcher = null;
 
   // Why the control can't be used (it can't be read, or can't be changed) stays on the card
   // until that changes; a message about a change fades after a few seconds back to it.
   let note = '';
-  const show = text => { if (statusEl) statusEl.textContent = text; };
+  const show = text => {
+    if (statusEl) statusEl.textContent = text;
+  };
   const say = text => {
     clearTimeout(messageTimer);
     show(text || note);
     if (text) messageTimer = setTimeout(() => show(note), 4000);
   };
-  const setNote = text => { note = text || ''; if (!messageTimer) show(note); };
+  const setNote = text => {
+    note = text || '';
+    if (!messageTimer) show(note);
+  };
 
   async function commit(value) {
-    clearTimeout(timer); timer = null;
+    clearTimeout(timer);
+    timer = null;
     delete container.dataset.dragging;
     if (value == null || value === settled) return;
-    sending = true; container.dataset.busy = '1'; container.classList.add('is-busy'); view.busy(true); say('');
+    sending = true;
+    container.dataset.busy = '1';
+    container.classList.add('is-busy');
+    view.busy(true);
+    say('');
     try {
       const back = await sendValue(config, value, doFetch, settled);
       // A device setting reports the value it read back: that is what it now is.
@@ -136,10 +162,14 @@ export function createNumericController(container, config, view, { doFetch, now 
       if (e && e.current !== undefined && Number.isFinite(Number(e.current))) settled = Number(e.current);
       if (settled != null) view.show(settled);
       say(`Error: ${e.message}`);
-      if (isDeviceSetting(config) && watcher) watcher.refresh();   // show what it is now
-      container.classList.add('is-error'); setTimeout(() => container.classList.remove('is-error'), 800);
+      if (isDeviceSetting(config) && watcher) watcher.refresh(); // show what it is now
+      container.classList.add('is-error');
+      setTimeout(() => container.classList.remove('is-error'), 800);
     } finally {
-      sending = false; delete container.dataset.busy; container.classList.remove('is-busy'); view.busy(false);
+      sending = false;
+      delete container.dataset.busy;
+      container.classList.remove('is-busy');
+      view.busy(false);
     }
   }
 
@@ -154,7 +184,10 @@ export function createNumericController(container, config, view, { doFetch, now 
       return v;
     },
     /** The control was let go: send the value now. */
-    commitNow(raw) { const v = snap(raw, r); return commit(v); },
+    commitNow(raw) {
+      const v = snap(raw, r);
+      return commit(v);
+    },
     /** The control moved by key or in small steps: send once it settles. */
     commitSoon(raw) {
       const v = snap(raw, r);
@@ -174,8 +207,9 @@ export function createNumericController(container, config, view, { doFetch, now 
       if (v == null || stale) return;
       if (container.dataset.pending) {
         const held = now() < Number(container.dataset.pendingUntil || 0);
-        if (held && Number(container.dataset.pending) !== v) return;   // an older reading than the change
-        delete container.dataset.pending; delete container.dataset.pendingUntil;
+        if (held && Number(container.dataset.pending) !== v) return; // an older reading than the change
+        delete container.dataset.pending;
+        delete container.dataset.pendingUntil;
       }
       if (sending || container.dataset.dragging) return;
       // What the device has, as it is. The card's own step or range may not fit it (45 A on a
@@ -185,26 +219,34 @@ export function createNumericController(container, config, view, { doFetch, now 
       settled = exact;
       view.show(exact);
     },
-    get settled() { return settled; }
+    get settled() {
+      return settled;
+    },
   };
   container._numeric = api;
   // An inverter or battery setting has no polled metric: read it live now and every minute.
   if (isDeviceSetting(config)) {
-    watcher = watchDeviceSetting(container, config, result => {
-      if (sending) return;   // a change is on its way
-      if (result.error) {
-        container.classList.add('is-unavailable'); container.title = result.error;
-        setNote(`Can't read this setting: ${result.error}`);
-        return;
-      }
-      container.classList.remove('is-unavailable');
-      container.removeAttribute('title');
-      api.reading(result.value, 'device', {});
-      const locked = result.writable === false;
-      view.busy(locked);
-      if (locked && result.blockedReason) container.title = result.blockedReason;
-      setNote(locked ? `Can't be changed: ${result.blockedReason || 'the device does not allow it now'}` : '');
-    }, { doFetch });
+    watcher = watchDeviceSetting(
+      container,
+      config,
+      result => {
+        if (sending) return; // a change is on its way
+        if (result.error) {
+          container.classList.add('is-unavailable');
+          container.title = result.error;
+          setNote(`Can't read this setting: ${result.error}`);
+          return;
+        }
+        container.classList.remove('is-unavailable');
+        container.removeAttribute('title');
+        api.reading(result.value, 'device', {});
+        const locked = result.writable === false;
+        view.busy(locked);
+        if (locked && result.blockedReason) container.title = result.blockedReason;
+        setNote(locked ? `Can't be changed: ${result.blockedReason || 'the device does not allow it now'}` : '');
+      },
+      { doFetch }
+    );
   }
   return api;
 }

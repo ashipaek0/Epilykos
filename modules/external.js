@@ -1,10 +1,17 @@
+/**
+ * REST sources (Settings > Sources > REST): any web address that answers with JSON. Each mapping picks a value out of
+ * the answer by its dotted path ('data.power') and saves it under a metric name.
+ *
+ * They are polled on their own timer (every minute by default, Settings > Sources), one after another. A source that
+ * fails is asked less often, and logged once rather than at every poll.
+ */
 const { logger } = require('./logger');
 const { getConfig, queueMetricValue } = require('./database');
 const { assertSafeFetchUrl, safeFetch } = require('./utils');
 
 let externalPollInterval = null;
-let activePoll = null;
-let pollGeneration = 0;
+let activePoll = null;      // { controller, promise } of the poll under way
+let pollGeneration = 0;     // bumped when polling stops, so a timer from before does nothing
 
 // A source that fails (a rate limit, a device that is off) is not asked again every poll, and is
 // not logged every poll: the retries slow down, and the log says so once an hour. Open-Meteo, for
@@ -18,6 +25,7 @@ const RETRY_AFTER_MAX_MS = 6 * 60 * 60 * 1000;  // a Retry-After is believed up 
 const REMIND_MS = 60 * 60 * 1000;
 const sourceKey = source => `${source.name}\n${source.url}`;
 
+/** How often to poll, from Settings (60 s when not set). */
 function pollIntervalMs() {
   const configured = parseInt(getConfig('external_poll_interval'));
   return (configured > 0 ? configured : 60) * 1000;
@@ -33,8 +41,14 @@ function retryDelayMs(err, fails, intervalMs) {
   return Math.min(MAX_BACKOFF_MS, intervalMs * 2 ** (fails - 1));
 }
 
-const duration = ms => (ms >= 3600000 ? `${Math.round(ms / 360000) / 10} h` : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${Math.round(ms / 1000)} s`);
+/** A wait in words for the log: '1.5 h', '15 min' or '30 s'. */
+function duration(ms) {
+  if (ms >= 3600000) return `${Math.round(ms / 360000) / 10} h`;
+  if (ms >= 60000) return `${Math.round(ms / 60000)} min`;
+  return `${Math.round(ms / 1000)} s`;
+}
 
+/** Counts a failure and sets when to try again. Logged the first time, then once an hour while it keeps failing. */
 function noteFailure(source, err) {
   const key = sourceKey(source), now = Date.now(), intervalMs = pollIntervalMs();
   const st = sourceState.get(key) || { fails: 0, nextAt: 0, lastLog: 0 };
@@ -44,14 +58,21 @@ function noteFailure(source, err) {
   const first = st.fails === 1;
   const text = `External source ${source.name} error: ${err.message}` + (first ? '' : ` (${st.fails} polls failed in a row)`)
     + (delay > intervalMs ? `; trying again in ${duration(delay)}` : '');
-  if (first || now - st.lastLog >= REMIND_MS) { st.lastLog = now; logger.error(text); }
-  else logger.debug(text);
+  if (first || now - st.lastLog >= REMIND_MS) {
+    st.lastLog = now;
+    logger.error(text);
+  } else {
+    logger.debug(text);
+  }
   sourceState.set(key, st);
 }
 
+/** Forgets a source's failures (and says it is back, if it had any). */
 function noteSuccess(source) {
   const key = sourceKey(source), st = sourceState.get(key);
-  if (st && st.fails) logger.info(`External source ${source.name} is answering again after ${st.fails} failed poll${st.fails === 1 ? '' : 's'}`);
+  if (st && st.fails) {
+    logger.info(`External source ${source.name} is answering again after ${st.fails} failed poll${st.fails === 1 ? '' : 's'}`);
+  }
   sourceState.delete(key);
 }
 
@@ -60,7 +81,10 @@ async function httpError(res) {
   let reason = '';
   try {
     const body = typeof res.text === 'function' ? String(await res.text()).slice(0, 2000) : '';
-    try { const j = JSON.parse(body); reason = typeof j.reason === 'string' ? j.reason : (typeof j.error === 'string' ? j.error : ''); } catch (_) { /* not JSON */ }
+    try {
+      const j = JSON.parse(body);
+      reason = typeof j.reason === 'string' ? j.reason : (typeof j.error === 'string' ? j.error : '');
+    } catch (_) { /* not JSON */ }
   } catch (_) { /* no body */ }
   const err = new Error(`HTTP ${res.status}${reason ? `: ${reason.slice(0, 200)}` : ''}`);
   err.status = res.status;
@@ -69,10 +93,12 @@ async function httpError(res) {
   return err;
 }
 
+/** A value by its dotted path ('data.power'); undefined when any step is missing. */
 function getValueByPath(obj, path) {
   return path.split('.').reduce((current, key) => current?.[key], obj);
 }
 
+/** One poll of every source. A poll already under way is joined rather than started twice. */
 function pollExternalSources() {
   if (activePoll) return activePoll.promise;
   const poll = { controller: new AbortController(), promise: null };
@@ -106,7 +132,7 @@ async function runExternalPoll(signal) {
       const data = await res.json();
       signal.throwIfAborted(); // a retired poll must not write into new settings/DB
       const now = Math.floor(Date.now() / 1000);
-      // Mappings: { metricName → jsonPath } — iterate by metric name
+      // Mappings are { metric name: path in the answer }.
       for (const [metric, jsonPath] of Object.entries(source.mappings || {})) {
         if (typeof jsonPath !== 'string' || !jsonPath) continue;
         queueMetricValue(metric, getValueByPath(data, jsonPath), now);
@@ -119,6 +145,7 @@ async function runExternalPoll(signal) {
   }
 }
 
+/** Starts (or restarts, after the settings are saved) the REST timer. */
 function startExternalPolling() {
   stopExternalPolling();
   sourceState.clear();   // saving the settings tries every source again at once

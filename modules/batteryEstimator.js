@@ -126,6 +126,14 @@ function socFromVoltage(volts, chemistry, cells) {
   return 100;
 }
 
+/** Sets the battery's charge to a known point (from its voltage, full or empty) and counts on from there. */
+function startCountAt(s, ah, origin, now) {
+  s.ah = ah;
+  s.origin = origin;
+  s.originAt = now;
+  s.uncounted = 0;
+}
+
 /**
  * One step: count the new samples and apply the full/empty checks.
  * @param {object} cfg     settings()
@@ -170,8 +178,8 @@ function advance(cfg, prev, data, now) {
 
   if (!counting) {
     if (v == null || mismatch) return { state: s, status: { waiting: mismatch ? 'a battery voltage that fits the pack' : 'battery voltage', mismatch, missing } };
-    s.ah = cap * socFromVoltage(v, cfg.chemistry, cfg.cells) / 100;
-    s.origin = 'voltage'; s.originAt = now; s.uncounted = 0;
+    // Not counting yet: start from the charge the voltage suggests.
+    startCountAt(s, cap * socFromVoltage(v, cfg.chemistry, cfg.cells) / 100, 'voltage', now);
   } else {
     s.ah = Math.min(cap, Math.max(0, s.ah + added));
     s.uncounted = (s.uncounted || 0) + gap;
@@ -181,7 +189,8 @@ function advance(cfg, prev, data, now) {
   if (settled && v >= cfg.full_voltage && Math.abs(current) <= cfg.tail_current_a) {
     s.fullSince = s.fullSince || now;
     if (now - s.fullSince >= cfg.full_minutes * 60) {
-      s.ah = cap; s.lastFull = now; s.origin = 'full'; s.originAt = now; s.uncounted = 0;
+      s.lastFull = now;
+      startCountAt(s, cap, 'full', now);
     }
   } else {
     s.fullSince = null;
@@ -190,7 +199,8 @@ function advance(cfg, prev, data, now) {
     s.emptySince = s.emptySince || now;
     const target = cap * cfg.empty_soc / 100;
     if (now - s.emptySince >= EMPTY_MINUTES * 60 && Math.abs(s.ah - target) > cap * 0.02) {
-      s.ah = target; s.lastEmpty = now; s.origin = 'empty'; s.originAt = now; s.uncounted = 0;
+      s.lastEmpty = now;
+      startCountAt(s, target, 'empty', now);
     }
   } else {
     s.emptySince = null;

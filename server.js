@@ -1,13 +1,15 @@
 /**
- * Epilykos Energy Dashboard — Express Server
+ * Epilykos: the server. Start it with `node server.js`.
  *
- * Core responsibilities:
- * - Serves static frontend files (HTML, CSS, JS modules)
- * - Provides REST API for dashboard state, metrics, config, and settings
- * - Manages WebSocket connections for real-time state push (30s interval)
- * - Orchestrates polling: HA, MQTT, Modbus, External REST, BMS bridge
- * - Session-based auth for settings/editor with CSRF protection
- * - Database backup/restore, layout import/export
+ * This file wires everything together; the work itself lives in modules/ and routes/.
+ * In order, it:
+ *   1. sets up Express: health check, rate limits, logging, sessions, CSRF protection;
+ *   2. opens the database and starts the background jobs (sources, snapshots, retention...);
+ *   3. serves the pages and their files;
+ *   4. runs the live connection (WebSocket) that pushes readings to open dashboards;
+ *   5. polls every source every 30 seconds;
+ *   6. mounts the API routes;
+ *   7. shuts down cleanly on SIGTERM / SIGINT.
  *
  * @module server
  */
@@ -30,16 +32,12 @@ const { timeZoneName } = require('./modules/localTime');
 const { initializeDatabase, getConfig, setConfig, getDb, startMetricAutoFlush, stopMetricAutoFlush, flushSync, flushMetrics, onMetricsFlushed, migrateSecretsToEncrypted } = require('./modules/database');
 
 /**
- * Compute delta between current and previous state objects.
- * Pure recursive function: compares objects/arrays by reference equality.
- * - Objects: only include keys with changed values (recursive).
- * - Arrays: compare by length first; if length differs, include entire array.
- *   If length same, compare items by index; changed item → include whole index.
- * - Primitives: strict equality (===).
- * Returns empty object {} if identical; otherwise minimal delta object.
- * @param {any} current - current state
- * @param {any} previous - previous state
- * @returns {object} delta object
+ * What changed between two dashboard states, so open pages are sent only the changes.
+ *   - objects: only the keys whose values changed (looked into, level by level);
+ *   - a key that was removed comes back as null;
+ *   - arrays: the whole array when anything in it changed;
+ *   - anything else: the new value when it isn't identical.
+ * Returns {} when nothing changed.
  */
 function computeDelta(current, previous) {
   if (current === previous) return {};
@@ -111,8 +109,7 @@ function computeDelta(current, previous) {
   return hasChanges ? delta : {};
 }
 
-// Export for tests
-module.exports.computeDelta = computeDelta;
+module.exports.computeDelta = computeDelta;   // for the tests
 const { isAuthenticated, csrfProtection } = require('./modules/sessionAuth');
 const { setupMqtt, mqttClients } = require('./modules/mqtt');
 const { loadProfiles } = require('./modules/modbus');
@@ -126,19 +123,18 @@ const { startDonglePolling, stopDonglePolling } = require('./modules/dongle');
 const pvoutput = require('./modules/pvoutput');
 const notifications = require('./modules/notifications');
 const { router: metricsRouter, buildDashboardState, sharedDashboardState } = require('./routes/metrics');
-// Issue #108 (AC-1..13): dongle projections live in the pure module; the
-// remaining per-family projections are route-level pure helpers below (server
-// wave touches server.js only). All catalog routes are thin wrappers.
 const entityCatalog = require('./modules/entityCatalog');
 const { bundledProfilePath } = require('./modules/bundledProfiles');
 const { updateInverterMetrics } = require('./modules/inverterSetup');
 const publicMetrics = require('./modules/publicMetrics');
 
+// ── 1. Express and its middleware ──────────────────────────────────────
+
 const app = express();
 app.disable('x-powered-by');   // do not announce the framework
 // What to believe about X-Forwarded-For (rate limits, Secure cookie): see modules/trustProxy.js.
 app.set('trust proxy', require('./modules/trustProxy').resolveTrustProxy(process.env.TRUST_PROXY));
-app.use((req, res, next) => databaseWork.run(next));
+app.use((req, res, next) => databaseWork.run(next));   // so a restore can tell old requests from new
 const PORT = process.env.PORT || 3000;
 
 // Health probe first: never rate-limited, never logged per request (it is
@@ -152,8 +148,8 @@ app.use(require('./routes/health').router);
 const globalLimiter = require('express-rate-limit')({ windowMs: 15 * 60 * 1000, limit: 2000, standardHeaders: 'draft-6', legacyHeaders: false, skip: req => (req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api/') });
 app.use(globalLimiter);
 
-// Morgan HTTP request logging (stream to winston)
-// Settings → Logs polls every few seconds; logging those requests would fill the log with itself.
+// One log line per request. Settings → Logs polls every few seconds, so its own requests aren't
+// logged (they would fill the log with themselves).
 // The address is logged without the value of a secret in it (a token in a query, the PVOutput webhook address).
 morgan.token('url', req => require('./modules/logRedact').redactUrl(req.originalUrl || req.url));
 app.use(morgan('combined', { stream: logger.stream, skip: req => req.originalUrl.startsWith('/api/logs') }));
@@ -161,28 +157,33 @@ app.use(morgan('combined', { stream: logger.stream, skip: req => req.originalUrl
 // Compression (gzip + brotli)
 app.use(compression());
 
-// Session secret — persist across restarts so sessions survive
+// The secret that signs session cookies: SESSION_SECRET, or one made once and kept in
+// data/session-secret, so people stay signed in across restarts.
 const SESSION_SECRET_FILE = path.join(__dirname, 'data', 'session-secret');
-let sessionSecret = process.env.SESSION_SECRET;
-if (sessionSecret) {
-  logger.info('Using SESSION_SECRET from environment variable');
-} else {
+function loadSessionSecret() {
+  if (process.env.SESSION_SECRET) {
+    logger.info('Using SESSION_SECRET from environment variable');
+    return process.env.SESSION_SECRET;
+  }
   logger.warn('⚠️  SESSION_SECRET env var not set — using persistent file-based secret');
   try {
     if (fs.existsSync(SESSION_SECRET_FILE)) {
-      sessionSecret = fs.readFileSync(SESSION_SECRET_FILE, 'utf8').trim();
-      if (!sessionSecret) throw new Error('Empty secret file');
-    } else {
-      sessionSecret = crypto.randomBytes(32).toString('hex');
-      fs.mkdirSync(path.dirname(SESSION_SECRET_FILE), { recursive: true });
-      fs.writeFileSync(SESSION_SECRET_FILE, sessionSecret, { mode: 0o600 });
-      logger.info('Generated new session secret and saved to data/session-secret');
+      const saved = fs.readFileSync(SESSION_SECRET_FILE, 'utf8').trim();
+      if (!saved) throw new Error('Empty secret file');
+      return saved;
     }
+    const made = crypto.randomBytes(32).toString('hex');
+    fs.mkdirSync(path.dirname(SESSION_SECRET_FILE), { recursive: true });
+    fs.writeFileSync(SESSION_SECRET_FILE, made, { mode: 0o600 });
+    logger.info('Generated new session secret and saved to data/session-secret');
+    return made;
   } catch (err) {
+    // Can't keep one: use a fresh secret for this run (everyone signs in again after a restart).
     logger.error('Failed to read/write session secret file, falling back to ephemeral:', err.message);
-    sessionSecret = crypto.randomBytes(32).toString('hex');
+    return crypto.randomBytes(32).toString('hex');
   }
 }
+const sessionSecret = loadSessionSecret();
 
 // Session middleware. Sessions are stored in SQLite (modules/sessionStore.js)
 // so they survive a restart, matching the persistent secret above.
@@ -204,7 +205,8 @@ app.use(sessionMiddleware);
 // Guard every unsafe request after sessions and before any route.
 app.use(csrfProtection);
 
-// Initialize database, load profiles, start MQTT and external polling
+// ── 2. Database and background jobs ────────────────────────────────────
+
 initializeDatabase();
 // Whether visitors may read every reading (Settings → Appearance): on for an install that already exists, off for a new one.
 try { require('./modules/publicMetrics').ensureDefault(); } catch (e) { logger.warn('Could not set the default for sharing readings: ' + e.message); }
@@ -213,8 +215,8 @@ require('./modules/dbCheck').start();
 loadProfiles(); loadRs232Profiles();
 try { migrateSecretsToEncrypted(); } catch (e) { logger.warn('Secret migration failed:', e.message); }
 
-// The same synchronous handover is used for startup, candidate health and
-// rollback. Local initialization must succeed before old files are discarded.
+// Stopping and starting everything that uses the database. A restore pauses it all before swapping
+// the database and resumes it after; start-up uses resume() too. Both must be synchronous.
 const restoreLifecycle = {
   pause() {
     stopExternalPolling(); stopBmsPolling(); stopBmsWiredPolling(); stopDonglePolling();
@@ -257,8 +259,7 @@ const retention = new (require('./modules/retentionJob').RetentionManager)().sta
 // A metric deleted just before a restart: finish removing its stored readings.
 setTimeout(() => require('./modules/metricHistoryPurge').resume(), 30 * 1000).unref();
 
-// Periodic WAL checkpoint — prevents unbounded WAL file growth
-// Runs every hour via setInterval (TRUNCATE resets WAL to 0 bytes after full checkpoint)
+// Once an hour, fold SQLite's write-ahead log back into the database so it doesn't keep growing.
 const walCheckpointInterval = setInterval(() => {
   try { checkpointWal(); } catch (e) { logger.warn('Periodic WAL checkpoint failed:', e.message); }
 }, 60 * 60 * 1000);
@@ -267,10 +268,11 @@ const walCheckpointInterval = setInterval(() => {
 const uploads = require('./modules/uploads').createUploads();
 const { upload, uploadedFilePath } = uploads;
 
-// Middleware
-// Security headers (incl. CSP) on every response — before any page/static route.
+// ── 3. Pages and their files ───────────────────────────────────────────
+
+// Security headers (including the Content-Security-Policy) on every response.
 app.use(require('./modules/securityHeaders').middleware());
-// Redirect raw editor.html / settings.html to their protected routes (auth gate — issue #87)
+// The editor and Settings pages are only served through their signed-in routes.
 app.get('/editor.html', (req, res) => res.redirect('/editor'));
 app.get('/settings.html', (req, res) => res.redirect('/settings'));
 // Signed-in pages (card showcase, device controls) and their files — every
@@ -288,9 +290,8 @@ app.get(/^\/recap\/(\d{4})\/?$/, (req, res) => res.redirect(302, `/?recap=${req.
 const pageBundles = require('./modules/pageBundles');
 app.get('/bundles/:file', (req, res, next) => { if (!pageBundles.serveBundle(req, res, req.path)) next(); });
 pageBundles.prebuild(['/js/main.js', '/js/editor.js', '/private/js/controls.js', '/private/js/showcase.js']);
-// Serve static files with 1h browser cache
-// Pages, scripts and styles revalidate on every load (ETag → 304 when unchanged)
-// so an image update is visible at once; icons/fonts keep the 1 h cache.
+// Everything in public/. Pages, scripts and styles are checked for changes on every load (a cheap
+// "not modified" when nothing changed), so an update shows at once; icons and fonts are cached an hour.
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1h',
   setHeaders(res, filePath) {
@@ -310,14 +311,14 @@ app.use('/vendor/chartjs-adapter-date-fns', express.static(path.join(__dirname, 
 app.use(express.json());
 app.get('/api/csrf-token', require('./modules/csrfProtection').csrfToken);
 
-// Normalize req.body: Express 5 leaves req.body undefined when no parser matched
-// (Express 4 defaulted to {}). Restores the v4 default globally.
+// Express 5 leaves req.body undefined when a request has no JSON body; routes expect {}.
 app.use((req, res, next) => {
   if (req.body === undefined) req.body = {};
   next();
 });
 
-// Create HTTP server and attach WebSocket server
+// ── 4. The live connection (WebSocket) ────────────────────────────────
+
 const server = http.createServer(app);
 
 // WebSocket limits. The live state is public, but anyone on the network (or any web page
@@ -426,7 +427,7 @@ function broadcastDashboardState(state, { live = false } = {}) {
   else broadcastChannels.visitors.last = null;
 }
 
-// WebSocket connection handler
+// A page connects: count it, and send it the whole state straight away.
 wss.on('connection', (ws, req) => {
   ws._address = wsClientAddress(req);
   wsPerAddress.set(ws._address, (wsPerAddress.get(ws._address) || 0) + 1);
@@ -460,11 +461,11 @@ wss.on('connection', (ws, req) => {
   });
 });
 
-/**
- * Main 30-second polling cycle. Fetches data from all configured sources,
- * builds dashboard state, and broadcasts to WebSocket clients.
- * Runs once immediately on startup, then every 30s via setInterval.
- */
+// ── 5. Polling the sources ────────────────────────────────────────────
+// Every 30 seconds (and once at start-up): poll every source, store the readings, check the
+// notification rules, and send the open pages what changed. MQTT, external REST, BMS and the
+// dongles have their own timers or subscriptions; services/PollingManager.js runs the rest.
+
 const pollingManager = new PollingManager();
 pollingManager.on('metrics-ready', ({ sourceId }) => {
   if (!databaseWork.isCurrent()) return;
@@ -498,7 +499,6 @@ function pollAllSources() { return databaseWork.run(async () => {
   pollCycleRunning = true;
   const start = Date.now();
   logger.debug('Polling cycle started');
-  // MQTT, external REST, BMS and dongles run on their own timers/subscriptions
   try {
     await pollingManager.runCycle();
     if (!databaseWork.isCurrent()) return;
@@ -532,7 +532,10 @@ if (wsPingTimer.unref) wsPingTimer.unref();
 // Read the all-time daily totals once now, so the first page load doesn't pay for it.
 setTimeout(() => { buildDashboardState().catch(() => {}); }, 2000).unref();
 
-// ---------- Public API (no auth) ----------
+// ── 6. The API ─────────────────────────────────────────────────────────
+// Routes mounted with isAuthenticated need a signed-in session; the others decide for themselves
+// (several are public but show visitors less).
+
 app.get('/favicon.ico', (req, res) => res.status(204).end());
 app.use('/api', metricsRouter);
 
@@ -547,7 +550,6 @@ app.get('/setup', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'setup.html'));
 });
 
-// "Start fresh" reset — empties ONLY device arrays + role_metrics + flag; never history/metrics/snapshots
 // EpilykosOS system actions (Settings → System): restart, shut down, Wi-Fi, SSH.
 app.use('/api/system', isAuthenticated, require('./routes/system'));
 app.use('/api/notices', isAuthenticated, require('./routes/notices'));
@@ -558,6 +560,8 @@ app.use('/api/influx', isAuthenticated, require('./routes/influx'));            
 app.use('/api/prepaid', require('./routes/prepaid'));   // the balance: public unless private; changes and settings: signed in
 app.use('/api/recap', require('./routes/recap'));       // the annual recap: signed in, or visitors when shared; settings: signed in
 
+// The setup wizard's "Start fresh": empties the source lists, the metric roles and the wizard's done
+// flag. Readings, history and snapshots are never touched.
 app.post('/api/wizard/reset', isAuthenticated, (req, res) => {
   for (const k of ['ha_devices', 'mqtt_devices', 'dongle_config', 'rs232_devices', 'modbus_devices', 'bms_devices', 'external_sources']) {
     setConfig(k, '[]');
@@ -567,10 +571,8 @@ app.post('/api/wizard/reset', isAuthenticated, (req, res) => {
   res.json({ success: true });
 });
 
-// ---------- Protected API (session + CSRF) – no rate limit ----------
-// Test/discovery routes that carry credentials (passwords, tokens, API keys)
-// are POST with a JSON body, so secrets never land in URLs, access logs or
-// browser history.
+// Routes that test a connection with a password, token or API key take it in a POST body, so a
+// secret never ends up in an address, a log line or the browser's history.
 // Role metrics, Virtual Battery and combined metrics: routes/metricConfig.js
 app.use('/api', require('./routes/metricConfig'));
 
@@ -590,7 +592,7 @@ app.use('/api/backup', require('./routes/backup')(backupDatabase));
 const restoreRoutes = require('./routes/restore')({ restoreDatabase, restoreFromSnapshot, listSnapshots, restoreLifecycle, sessionStore, upload, uploadedFilePath });
 const { restoreSessionOptions, restoreFailure } = restoreRoutes;
 
-// Remote backup: an encrypted copy of the newest snapshot, sent to a folder (Google Drive and WebDAV later).
+// Remote backup: an encrypted copy of the newest snapshot, sent to a folder, WebDAV or Google Drive.
 const cloudBackup = require('./modules/cloudBackup').createCloudBackup({
   getConfig, setConfig, dataDir: path.dirname(require('./modules/database').DB_PATH),
   latestSnapshot: require('./modules/backup').latestManagedSnapshot,
@@ -697,10 +699,9 @@ app.use((err, req, res, next) => {
   res.status(status).json({ error: message });
 });
 
-// Start HTTP server with WebSocket support
 server.listen(PORT, () => logger.info(`Energy dashboard running on port ${PORT} (session-based auth, log level: ${process.env.LOG_LEVEL || 'info'}, time zone: ${timeZoneName()})`));
 
-// ── Graceful Shutdown ──────────────────────────────────────────────────
+// ── 7. Shutting down ───────────────────────────────────────────────────
 // Something threw where nothing could catch it. State may be half done, so stop cleanly and
 // let the supervisor (Docker's restart policy, systemd) start a fresh process; exit code 1 so
 // `restart: on-failure` counts it. The timer covers a shutdown that itself hangs.
@@ -713,6 +714,10 @@ process.on('unhandledRejection', (reason, promise) => {
   logger.error(`Unhandled promise rejection: ${reason?.stack || reason}`);
 });
 let shuttingDown = false;
+/**
+ * Stops cleanly: the timers, every source, the background jobs, the open pages, then writes the
+ * last queued readings and closes the database (and marks the stop as clean for dbCheck.js).
+ */
 async function shutdown(signal, exitCode = 0) {
   if (shuttingDown) return;
   shuttingDown = true;

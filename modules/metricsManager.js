@@ -1,3 +1,7 @@
+/**
+ * The metric list in Settings > Metrics: every metric with a reading, plus the ones made by hand (user_metrics) that
+ * may not have one yet; and making and deleting metrics.
+ */
 const { getConfig, setConfig, getDb, flushMetrics } = require('./database');
 const { logger } = require('./logger');
 

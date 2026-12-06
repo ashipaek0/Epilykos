@@ -89,7 +89,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
     assert.ok(parts.daily_solar.days[day].inv1_pv1_power > 0 && parts.daily_solar.days[day].inv1_pv > 0, 'nested parts kept too');
     assert.deepStrictEqual(parts.daily_solar.tree.map(p => p.label), ['Phocos 1', 'Phocos 2']);
     const route = read('routes/metrics.js');
-    assert.match(route, /attachParts\(result, dateArray\[0\], dateArray\[dateArray\.length - 1\], row => \[row\.day\]\);/);
+    assert.match(route, /attachParts\(result, dates\[0\], dates\[dates\.length - 1\], row => \[row\.day\]\);/);
     assert.match(route, /attachParts\(result, `\$\{months\[0\]\.key\}-01`/, 'months add up their days');
     assert.match(read('modules/database.js'), /CREATE TABLE IF NOT EXISTS combined_part_daily/);
   });
@@ -104,7 +104,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
 
   await check('labels: saved only for inputs in use; automatic ones sent for the editor', () => {
     const srv = read('routes/metricConfig.js');
-    assert.match(srv, /for \(const input of def\.inputs\) \{ const l = typeof raw\.labels\[input\] === 'string' \? raw\.labels\[input\]\.trim\(\)\.slice\(0, 40\)/);
+    assert.match(srv, /const label = typeof raw\.labels\[input\] === 'string' \? raw\.labels\[input\]\.trim\(\)\.slice\(0, 40\)/);
     assert.match(srv, /auto_labels: cm\.autoLabels\(\)/);
     assert.deepStrictEqual(Object.keys(cm.autoLabels().c), ['inv1_pv', 'inv2_pv_power']);
     assert.strictEqual(cm.autoLabels().c.inv1_pv, 'Phocos 1', 'from the source name, ignoring custom labels');
@@ -181,7 +181,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
   await check('cards: off by default, so a combined total shows no sign of its parts', () => {
     assert.strictEqual(bd.breakdownMode({}), 'off'); assert.strictEqual(bd.breakdownMode({ breakdown: 'bogus' }), 'off');
     assert.strictEqual(bd.breakdownMode({ breakdown: 'hover' }), 'hover'); assert.strictEqual(bd.breakdownDepth({}), 'one');
-    assert.match(read('public/js/components/breakdown.js'), /mode === 'off' \? \[\] : nodeRows/);
+    assert.match(read('public/js/components/breakdown.js'), /mode === 'off'\s*\?\s*\[\]\s*:\s*nodeRows/);
   });
 
   await check('cards: energy parts use the kWh sent with them', () => {
@@ -212,7 +212,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
     for (const [f, el] of Object.entries(cards)) {
       const src = read(`public/js/components/${f}.js`);
       assert.match(src, new RegExp(`markBreakdown\\(${el}, ?(block\\.)?config\\)`), `${f} keeps the setting`);
-      assert.match(src, new RegExp(`applyBreakdowns\\(${el}, ?state, ?`), `${f} draws the parts`);
+      assert.match(src, new RegExp(`applyBreakdowns\\(\\s*${el},\\s*state,\\s*`), `${f} draws the parts`);
     }
     const ed = read('public/js/editor.js');
     assert.match(ed, /var BREAKDOWN_VALUE_TYPES = \['gauge-card', 'configurable-gauge', 'half-gauge', 'half-gauge-2', 'bar-gauge', 'bar-gauge-retro', 'metric-cards', 'multi-value', 'metric-trend', 'dual-metric', 'data-table-daily', 'data-table-monthly'\];/);

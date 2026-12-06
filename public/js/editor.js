@@ -1,3 +1,19 @@
+/**
+ * The layout editor (/editor): arrange each dashboard's cards on a grid, change their settings, and save.
+ *
+ * Changes are kept in memory with undo and redo, and saved together when you press Save (leaving with unsaved
+ * changes asks first). Every card's settings form is built here from its type; the cards themselves come from
+ * components/, so the editor shows each one live as it will look.
+ *
+ * Sections, in order:
+ *   Saving · Undo / redo
+ *   Settings forms           each card type's form, and reading it back into the block's config (the bulk of the file)
+ *   Block content on the grid · Preview scale · Live previews
+ *   Selection and the block toolbar · Block actions · Copy and paste · Inspector
+ *   Dashboard style · Layout grid · Block library · Canvas
+ *   Dashboards               add, rename, reorder, import and export dashboards
+ *   Preset gallery · Leaving the editor · Sheets (narrow screens) · Setup (start-up)
+ */
 import { fetchDashboardConfig, saveDashboardConfig, fetchDashboardState, fetchPublicConfig } from './api.js';
 import { globalAppearance, effectiveAppearance, cleanOverrides, applyAppearance, clearAppearance } from './appearance.js';
 import { STANDARD_GRID, PRECISIONS, MAX_GAP, SCALE_REFERENCE_WIDTH, gridOf, cleanGrid, precisionOf, rescaleLayout, sizeOnGrid, looseBlocks } from './layoutGrid.js';
@@ -1592,12 +1608,12 @@ function renderChartRows(container, showUnit, extraOptions) {
 
 /** Forecast blocks / weather / savings: simple title + metric if applicable */
 
-// Card types with a per-card weather/forecast source selector (S3, AC1).
+// Card types with a per-card weather/forecast source selector.
 var WX_SOURCE_TYPES = ['weather-block', 'forecast-banner', 'forecast-info', 'forecast-sparkline', 'forecast-pvtoday'];
-// Alert rule vocab (S3, AC15): metric in {temp,wind,precip,cloud}, op in {>,<}, max 4 rules.
+// Alert rule vocab: metric in {temp,wind,precip,cloud}, op in {>,<}, max 4 rules.
 var WX_ALERT_METRICS = ['temp', 'wind', 'precip', 'cloud'];
 var WX_ALERT_OPS = ['>', '<'];
-// REST field vocab for per-card rest_map (S5-editor): keys mirror the resolver
+// REST field vocab for per-card rest_map: keys mirror the resolver
 // rest_map (temp,humidity,wind,precip,cloud,ghi,description,pv_estimate); values are strings.
 var REST_MAP_KEYS = ['temp', 'humidity', 'wind', 'precip', 'cloud', 'ghi', 'description', 'pv_estimate'];
 
@@ -1615,7 +1631,7 @@ function validateRestMap(text) {
   return { ok: true, value: obj };
 }
 
-/** Per-card REST field-map textarea (S5-editor). Shown only when source starts with rest:. */
+/** Per-card REST field-map textarea. Shown only when source starts with rest:. */
 function buildRestMapForm(cfg) {
   var rm = cfg.rest_map;
   var txt = '';
@@ -1656,7 +1672,7 @@ function weatherSourceSelect(cfg) {
 // Weather card display toggles (all default ON: show everything the source provides).
 var WX_DISPLAY_FIELDS = [['temp', 'Temperature'], ['feels_like', 'Feels Like'], ['humidity', 'Humidity'], ['wind', 'Wind'], ['desc', 'Description'], ['details', 'Rain / UV / Pressure / Cloud'], ['hourly', 'Hourly Strip'], ['sun', 'Sunrise / Sunset']];
 
-/** Weather card display toggles + day count + mini-chart toggles (S3, AC7 AC12). */
+/** Weather card display toggles + day count + mini-chart toggles. */
 function buildWeatherDisplayForm(cfg) {
   var disp = cfg.display || {};
   var charts = cfg.charts || {};
@@ -1683,7 +1699,7 @@ function buildWeatherDisplayForm(cfg) {
   return html;
 }
 
-/** Weather card alert-rules editor shell (S3, AC15). Rows rendered by renderWeatherAlertRows. */
+/** Weather card alert-rules editor shell. Rows rendered by renderWeatherAlertRows. */
 function buildWeatherAlertsForm(cfg) {
   var alerts = Array.isArray(cfg.alerts) ? cfg.alerts : [];
   var html = '<fieldset data-ui="section">';
@@ -3501,7 +3517,7 @@ function readSettingsForm(block) {
           config.metrics.generated = metEl.value;
         }
       }
-      // S3: per-card weather/forecast source. auto = unset (delete key);
+      // Per-card weather/forecast source. auto = unset (delete key);
       // explicit valid pick persisted; deleted rest: source preserved (T7).
       var srcEl = document.getElementById('modal-simple-source');
       if (srcEl && WX_SOURCE_TYPES.indexOf(type) !== -1) {
@@ -3515,7 +3531,7 @@ function readSettingsForm(block) {
           config.source = sv;
         }
       }
-      // S5-editor: per-card rest_map for rest: sources. Stored as an object on
+      // Per-card rest_map for rest: sources. Stored as an object on
       // config.rest_map (same shape as S3 alerts/charts); empty textarea or
       // non-rest source deletes the key. Invalid blocks save with inline error.
       if (WX_SOURCE_TYPES.indexOf(type) !== -1) {
@@ -3539,7 +3555,7 @@ function readSettingsForm(block) {
         var fd = parseInt(fcDaysEl.value, 10);
         config.days = isFinite(fd) ? Math.max(1, Math.min(6, fd)) : 3;
       }
-      // S3: weather-block display/charts/alerts, validated.
+      // Weather-block display/charts/alerts, validated.
       if (type === 'weather-block') {
         var disp = {};
         for (var di = 0; di < WX_DISPLAY_FIELDS.length; di++) {
@@ -4574,7 +4590,7 @@ function wireSettingsForm(body, block) {
     if (el) el.addEventListener('input', function() { this.dataset.dirty = 'true'; }, { once: true });
   });
 
-  // S5-editor: toggle rest_map textarea with source pick (rest: -> show, else hide + clear error)
+  // Toggle rest_map textarea with source pick (rest: -> show, else hide + clear error)
   var srcSel = document.getElementById('modal-simple-source');
   var rmWrap = document.getElementById('modal-restmap-wrap');
   if (srcSel && rmWrap) srcSel.addEventListener('change', function() {

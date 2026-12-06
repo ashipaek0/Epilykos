@@ -153,7 +153,14 @@ function createImporter(deps) {
   function launch(imp) {
     stopMode = null;
     running = runImport(imp)
-      .catch(e => { imp.state = 'error'; imp.error = e.message; imp.finishedAt = now(); try { saveImport(imp); } catch (_) { /* the database is gone */ } log.warn(`[influx] import failed: ${e.message}`); return imp; })
+      .catch(e => {
+        imp.state = 'error';
+        imp.error = e.message;
+        imp.finishedAt = now();
+        try { saveImport(imp); } catch (_) { /* the database is gone */ }
+        log.warn(`[influx] import failed: ${e.message}`);
+        return imp;
+      })
       .finally(() => { running = null; });
     return running;
   }

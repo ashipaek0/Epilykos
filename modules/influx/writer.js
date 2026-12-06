@@ -133,13 +133,28 @@ function createWriter(deps) {
       timer = setInterval(() => { round().catch(() => {}); }, INTERVAL_MS);
       if (timer.unref) timer.unref();
     },
-    stop() { if (timer) clearInterval(timer); timer = null; },
+    stop() {
+      if (timer) clearInterval(timer);
+      timer = null;
+    },
     status() {
       const w = writeState();
-      return { state: status.state, lastError: status.lastError, written: w.written || 0, lastWriteAt: w.lastWriteAt || null, through: Number.isInteger(w.t) ? w.t : null, connectedAt: w.connectedAt };
+      return {
+        state: status.state,
+        lastError: status.lastError,
+        written: w.written || 0,
+        lastWriteAt: w.lastWriteAt || null,
+        through: Number.isInteger(w.t) ? w.t : null,
+        connectedAt: w.connectedAt,
+      };
     },
     /** Write from now on, forgetting the saved position (after the measurement changes, for one). */
-    restartFrom(seconds) { const s = deps.loadState() || {}; deps.saveState({ ...s, write: { t: seconds - 1, metric: '￿', written: (s.write || {}).written || 0, lastWriteAt: (s.write || {}).lastWriteAt || null } }); },
+    restartFrom(seconds) {
+      const s = deps.loadState() || {};
+      const previous = s.write || {};
+      // The position is (time, metric): just before `seconds`, after every metric name ('￿' sorts last).
+      deps.saveState({ ...s, write: { t: seconds - 1, metric: '￿', written: previous.written || 0, lastWriteAt: previous.lastWriteAt || null } });
+    },
   };
 }
 

@@ -63,7 +63,7 @@ export function updateBarGauge(state) {
       setBarFill(fill, pct, vertical);
 
       const val = document.getElementById(`bg-val-${id}-${i}`);
-      // D6 (non-numeric: explicit units only) is handled by formatEntry.
+      // A text value (shown with its own unit only, if it has one) is handled by formatEntry.
       renderValue(val, formatEntry(entry, cfg.unit, cfg.metric));
     });
   });

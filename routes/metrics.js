@@ -1,8 +1,22 @@
 /**
- * Energy Metrics & Telemetry Routes
+ * The dashboard's data (mounted at /api). Mostly public: visitors get what the dashboards shared with
+ * them show (modules/publicMetrics.js), signed-in users everything.
  *
- * Provides REST API endpoints for current power state, time-series history,
- * daily/monthly energy rollups, grid timeline, solar forecasts, and dashboard configurations.
+ *   GET /dashboard-state       everything a dashboard page shows (also pushed over the live connection)
+ *   GET /dashboard-config      the dashboards (a visitor gets the ones shared with them)
+ *   GET /public-config         title, logo, colours and the other look settings
+ *   GET /current               the latest role readings in kW / kWh
+ *   GET /metrics/current       every metric's latest value      GET /metrics/names   their names
+ *   GET /metrics/history       one metric over a time range
+ *   GET /history               role history over a range, for the power chart
+ *   GET /history/power-stats   mean, min, max and latest power over a range
+ *   GET /energy/hourly         a day's energy per hour (with the forecast)
+ *   GET /daily  /monthly       energy per day / per month
+ *   GET /peaks  /histogram     the daily peaks, and how the readings are spread
+ *   GET /grid/status  /grid/timeline     the grid now, and when it was on and off
+ *   GET /savings               what the solar saved
+ *   GET /solar-forecast  /solar/intraday the forecast, and today's forecast against what came in
+ *   GET /network-config        the local and remote addresses, for the app's connection switching
  *
  * @module routes/metrics
  */
@@ -28,8 +42,21 @@ const { getCurrentMetrics, getMetricHistory } = require('../modules/metrics');
 
 const router = express.Router();
 
+// The power chart: the last 24 hours of these fields, in 10-minute steps.
 const POWER_HISTORY_BUCKET_SECONDS = 600;
 const POWER_HISTORY_FIELDS = ['consumption', 'solar', 'battery_charge', 'battery_discharge', 'grid_import', 'grid_export', 'battery_soc', 'generator'];
+
+// Each daily counter and the column it fills in the energy tables (kWh).
+const ENERGY_COLUMNS = {
+  daily_consumption: 'consumption_kwh',
+  daily_solar: 'solar_kwh',
+  daily_battery_charge: 'battery_charge_kwh',
+  daily_battery_discharge: 'battery_discharge_kwh',
+  daily_grid_import: 'grid_import_kwh',
+  daily_grid_export: 'grid_export_kwh',
+  daily_generator: 'generator_kwh',
+};
+const ENERGY_FIELDS = Object.keys(ENERGY_COLUMNS);
 
 /**
  * Re-bucket readHistorySeries() instant rows (5-min aggregate avgs + raw
@@ -137,11 +164,32 @@ function computeGeneratorCost(db) {
   return out.available && !(out.price > 0) ? { available: false, needsPrice: true } : out;
 }
 
+const NO_TIMELINE = { configured: false, available: false, segments: [], windowStart: 0, windowEnd: 0 };
+
+/**
+ * Hours on per period, the 24-hour timeline and the last 30 days, for the grid or the generator.
+ * All zeros when no status metric is set up for it.
+ */
+async function onOffSummary(status, { hours, timeline, daily }) {
+  const [day, week, month, year, all, line] = status.configured
+    ? await Promise.all([hours('day'), hours('week'), hours('month'), hours('year'), hours('all'), timeline()])
+    : [0, 0, 0, 0, 0, NO_TIMELINE];
+  return {
+    hours: { day, week, month, year, all, configured: status.configured, available: status.available },
+    timeline: line,
+    daily: { configured: status.configured, days: status.configured ? daily(30) : [] },
+  };
+}
+
+/**
+ * Everything a dashboard page is sent: the latest values, every metric, savings, grid and generator
+ * status, the last 24 hours of power, the last 7 days of energy, and the parts behind combined totals.
+ * The polling cycle builds this every 30 seconds; pages get it over HTTP and the live connection.
+ */
 async function buildDashboardState() {
   const db = getDb();
   const start = Date.now();
-  // Savings once per build, shared by the current values and the savings block.
-  // Fresh each cycle: the same figure feeds savings and the forecast / PV Today cards.
+  // Today's solar once per build: the same figure feeds the savings and the forecast cards.
   const todaySolarKwh = computeTodaySolar({ fresh: true });
   const computedSavings = computeSavings({ todaySolarKwh, db });
   const currentData = buildCurrentData(db, computedSavings);
@@ -149,48 +197,14 @@ async function buildDashboardState() {
   const gridStatus = await getCurrentGridStatus();
   const generatorStatus = await getCurrentGeneratorStatus();
   const now = Math.floor(Date.now() / 1000);
-  const powerHistorySince = now - 86400;
-  const barSince = now - (7 * 86400);
 
-  const [metrics, savings, historyRows, barRows] = await Promise.all([
-    getCurrentMetrics(),
-    getSavings(computedSavings),
-    Promise.resolve(bucketPowerHistory(readHistorySeries(db, { from: powerHistorySince, to: now, toInclusive: true, fields: POWER_HISTORY_FIELDS }))),
-    Promise.resolve(readDailySnapshots(db, { from: barSince, to: now, toInclusive: true, fields: ['daily_solar', 'daily_consumption', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export', 'daily_generator'] }).map(r => ({ day: r.day, solar_kwh: r.daily_solar, consumption_kwh: r.daily_consumption, battery_charge_kwh: r.daily_battery_charge, battery_discharge_kwh: r.daily_battery_discharge, grid_import_kwh: r.daily_grid_import, grid_export_kwh: r.daily_grid_export, generator_kwh: r.daily_generator })))
-  ]);
+  const [metrics, savings] = await Promise.all([getCurrentMetrics(), getSavings(computedSavings)]);
 
-  const [gridHoursDay, gridHoursWeek, gridHoursMonth, gridHoursYear, gridHoursAll, gridTimeline] = gridStatus.configured
-    ? await Promise.all([
-        getGridHours('day'), getGridHours('week'), getGridHours('month'), getGridHours('year'), getGridHours('all'),
-        getGridTimeline('24h')
-      ])
-    : [0, 0, 0, 0, 0, { configured: false, available: false, segments: [], windowStart: 0, windowEnd: 0 }];
+  const grid = await onOffSummary(gridStatus, { hours: getGridHours, timeline: () => getGridTimeline('24h'), daily: getGridDailyHours });
+  const generator = await onOffSummary(generatorStatus, { hours: getGeneratorHours, timeline: getGeneratorTimeline, daily: getGeneratorDailyHours });
 
-  const gridHours = {
-    day: gridHoursDay,
-    week: gridHoursWeek,
-    month: gridHoursMonth,
-    year: gridHoursYear,
-    all: gridHoursAll,
-    configured: gridStatus.configured,
-    available: gridStatus.available
-  };
-  const gridDaily = { configured: gridStatus.configured, days: gridStatus.configured ? getGridDailyHours(30) : [] };
-  const gridCost = computeGridCost(db);
-
-  const [genDay, genWeek, genMonth, genYear, genAll, generatorTimeline] = generatorStatus.configured
-    ? await Promise.all([
-        getGeneratorHours('day'), getGeneratorHours('week'), getGeneratorHours('month'), getGeneratorHours('year'), getGeneratorHours('all'),
-        getGeneratorTimeline()
-      ])
-    : [0, 0, 0, 0, 0, { configured: false, available: false, segments: [], windowStart: 0, windowEnd: 0 }];
-  const generatorHours = {
-    day: genDay, week: genWeek, month: genMonth, year: genYear, all: genAll,
-    configured: generatorStatus.configured, available: generatorStatus.available
-  };
-  const generatorDaily = { configured: generatorStatus.configured, days: generatorStatus.configured ? getGeneratorDailyHours(30) : [] };
-  const generatorCost = computeGeneratorCost(db);
-
+  // The last 24 hours of power, in 10-minute steps, in kW.
+  const historyRows = bucketPowerHistory(readHistorySeries(db, { from: now - 86400, to: now, toInclusive: true, fields: POWER_HISTORY_FIELDS }));
   const powerHistory = historyRows.map(r => ({
     timestamp: r.timestamp * 1000,
     consumption_kw: r.consumption / 1000,
@@ -201,43 +215,43 @@ async function buildDashboardState() {
     grid_import_kw: r.grid_import / 1000,
     grid_export_kw: r.grid_export / 1000,
     generator_kw: (r.generator || 0) / 1000,
-    battery_soc: r.battery_soc ?? null
+    battery_soc: r.battery_soc ?? null,
   }));
 
-  const dailyEnergyBar = barRows.map(r => ({
+  // The last 7 days' energy, for the daily bars.
+  const dailyEnergyBar = readDailySnapshots(db, { from: now - 7 * 86400, to: now, toInclusive: true, fields: ENERGY_FIELDS }).map(r => ({
     day: r.day,
-    solar_kwh: r.solar_kwh,
-    consumption_kwh: r.consumption_kwh,
-    battery_charge_kwh: r.battery_charge_kwh,
-    battery_discharge_kwh: r.battery_discharge_kwh,
-    grid_import_kwh: r.grid_import_kwh,
-    grid_export_kwh: r.grid_export_kwh,
-    generator_kwh: r.generator_kwh
+    solar_kwh: r.daily_solar,
+    consumption_kwh: r.daily_consumption,
+    battery_charge_kwh: r.daily_battery_charge,
+    battery_discharge_kwh: r.daily_battery_discharge,
+    grid_import_kwh: r.daily_grid_import,
+    grid_export_kwh: r.daily_grid_export,
+    generator_kwh: r.daily_generator,
   }));
 
-  const elapsed = Date.now() - start;
-  logger.debug(`buildDashboardState took ${elapsed}ms`);
+  logger.debug(`buildDashboardState took ${Date.now() - start}ms`);
 
   return {
     current: currentData,
     metrics,
     savings,
     gridStatus,
-    gridHours,
-    gridTimeline,
-    gridDaily,
-    gridCost,
+    gridHours: grid.hours,
+    gridTimeline: grid.timeline,
+    gridDaily: grid.daily,
+    gridCost: computeGridCost(db),
     generatorStatus,
-    generatorHours,
-    generatorTimeline,
-    generatorDaily,
-    generatorCost,
+    generatorHours: generator.hours,
+    generatorTimeline: generator.timeline,
+    generatorDaily: generator.daily,
+    generatorCost: computeGeneratorCost(db),
     powerHistory,
     dailyEnergyBar,
     breakdowns: safeBreakdowns(),
     // Energy produced today, pushed with the live readings so the forecast and PV Today
     // cards update with them. No timestamp: an unchanged value must stay an empty delta.
-    solarToday: { kwh: Math.round(todaySolarKwh * 1000) / 1000, date: localDateString() }
+    solarToday: { kwh: Math.round(todaySolarKwh * 1000) / 1000, date: localDateString() },
   };
 }
 
@@ -263,11 +277,19 @@ function safeBreakdowns() {
   catch (err) { logger.warn('[dashboard] breakdowns unavailable:', err.message); return { metrics: {}, roles: {} }; }
 }
 
+// The settings anyone may read: how the dashboard looks, which dashboard opens, and the currency.
+const PUBLIC_CONFIG_KEYS = [
+  'dashboard_title', 'dashboard_logo', 'dashboard_favicon',
+  'dashboard_bg_color', 'dashboard_bg_color_light', 'dashboard_bg_color_dark', 'dashboard_bg_image',
+  'transparent_blocks', 'square_corners', 'glass_cards', 'glass_blur', 'glass_frost',
+  'desktop_dashboard', 'mobile_dashboard', 'tabs_position',
+  'savings_currency', 'savings_rate', 'solar_capacity_kwp',
+];
+
 router.get('/public-config', async (req, res) => {
   try {
-    const keys = ['dashboard_title', 'dashboard_logo', 'dashboard_favicon', 'dashboard_bg_color', 'dashboard_bg_color_light', 'dashboard_bg_color_dark', 'dashboard_bg_image', 'transparent_blocks', 'square_corners', 'glass_cards', 'glass_blur', 'glass_frost', 'desktop_dashboard', 'mobile_dashboard', 'tabs_position', 'savings_currency', 'savings_rate', 'solar_capacity_kwp'];
     const config = {};
-    for (const key of keys) config[key] = getConfig(key);
+    for (const key of PUBLIC_CONFIG_KEYS) config[key] = getConfig(key);
     config.dashboard_title = config.dashboard_title || '⚡ Epilykos';
     config.savings_currency = config.savings_currency || '€';
     config.savings_rate = config.savings_rate || '0.30';
@@ -286,8 +308,10 @@ router.get('/current', async (req, res) => {
     const current = buildCurrentData(getDb());
     res.set('Cache-Control', 'public, max-age=10');
     if (current) {
+      // Warnings about readings that look wrong; a visitor only hears about the ones they can see.
       const sanity = metricSanity.getStatus();
-      res.json({ ...current, metric_sanity: publicMetrics.seesAll(req) ? sanity : publicMetrics.filterMap(sanity, publicMetrics.allowedNames()) });
+      const visibleSanity = publicMetrics.seesAll(req) ? sanity : publicMetrics.filterMap(sanity, publicMetrics.allowedNames());
+      res.json({ ...current, metric_sanity: visibleSanity });
     } else {
       res.json({ error: 'No data yet' });
     }
@@ -297,9 +321,21 @@ router.get('/current', async (req, res) => {
   }
 });
 
+/** A whole number from the query string, or null. Only plain digits count: '1e3', '0x10' and ' 5' don't. */
+function integerParam(value) {
+  if (typeof value !== 'string' || !/^-?(0|[1-9][0-9]*)$/.test(value)) return null;
+  return Number.isSafeInteger(Number(value)) ? Number(value) : null;
+}
+
+/** A price or amount from Settings: a number 0 or more, else 0. */
+function settingNumber(key) {
+  const n = parseFloat(getConfig(key));
+  return Number.isFinite(n) && n >= 0 ? n : 0;
+}
+
+// Mean, lowest, highest and latest power for up to 7 fields over up to 7 days (from and to in Unix seconds).
 router.get('/history/power-stats', (req, res) => {
   const invalid = message => res.status(400).json({ error: { code: 'invalid_request', message } });
-  const integerParam = value => typeof value === 'string' && /^-?(0|[1-9][0-9]*)$/.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
   const from = integerParam(req.query.from), to = integerParam(req.query.to);
   if (from === null || to === null) return invalid('from and to must be safe integer Unix epoch seconds');
   if (from >= to) return invalid('from must be less than to');
@@ -307,8 +343,12 @@ router.get('/history/power-stats', (req, res) => {
   if (typeof req.query.fields !== 'string' || !req.query.fields.trim()) return invalid('fields must be a comma-separated list');
   const fields = [...new Set(req.query.fields.split(',').map(value => value.trim()).filter(Boolean))];
   if (!fields.length || fields.length > 7) return invalid('fields must contain 1 to 7 unique field IDs');
-  try { res.json(readPowerStats(getDb(), { from, to, fields })); }
-  catch (err) { logger.error('Error in /api/history/power-stats:', err); res.status(500).json({ error: { code: 'internal_error', message: 'Internal server error' } }); }
+  try {
+    res.json(readPowerStats(getDb(), { from, to, fields }));
+  } catch (err) {
+    logger.error('Error in /api/history/power-stats:', err);
+    res.status(500).json({ error: { code: 'internal_error', message: 'Internal server error' } });
+  }
 });
 
 // Hourly kWh, energy flows, battery charge and costs for one local day.
@@ -317,16 +357,31 @@ router.get('/energy/hourly', async (req, res) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(new Date(date + 'T12:00:00').getTime())) {
     return res.status(400).json({ error: { code: 'invalid_request', message: 'date must be YYYY-MM-DD' } });
   }
-  const price = key => { const n = parseFloat(getConfig(key)); return Number.isFinite(n) && n >= 0 ? n : 0; };
   try {
-    const out = readHourlyEnergy(getDb(), { date, prices: { buy: price('savings_rate'), sell: price('energy_sell_price'), batteryWear: price('battery_wear_cost'), generator: price('generator_price') } });
+    const prices = {
+      buy: settingNumber('savings_rate'),
+      sell: settingNumber('energy_sell_price'),
+      batteryWear: settingNumber('battery_wear_cost'),
+      generator: settingNumber('generator_price'),
+    };
+    const out = readHourlyEnergy(getDb(), { date, prices });
     out.currency = getConfig('savings_currency') || '';
-    // ?forecast=1 adds consumption, base load and solar forecasts per hour.
+    // ?forecast=1 adds consumption, base load and solar forecasts per hour (the solar one for today and later only).
     if (req.query.forecast === '1') {
+      const today = localDateString();
       let solar = null;
-      if (date >= localDateString()) { try { solar = await getSolarForecast(); } catch (err) { logger.warn('[energy/hourly] solar forecast unavailable:', err.message); } }
+      if (date >= today) {
+        try { solar = await getSolarForecast(); }
+        catch (err) { logger.warn('[energy/hourly] solar forecast unavailable:', err.message); }
+      }
       out.forecast = hourlyForecast(getDb(), { date, solarForecast: solar });
-      if (date === localDateString()) out.forecast.battery = projectBattery(out, out.forecast, { capacityKwh: price('battery_capacity_kwh'), minSoc: price('battery_min_soc') });
+      // Today also gets where the battery is heading.
+      if (date === today) {
+        out.forecast.battery = projectBattery(out, out.forecast, {
+          capacityKwh: settingNumber('battery_capacity_kwh'),
+          minSoc: settingNumber('battery_min_soc'),
+        });
+      }
     }
     res.json(out);
   } catch (err) {
@@ -334,6 +389,12 @@ router.get('/energy/hourly', async (req, res) => {
     res.status(500).json({ error: { code: 'internal_error', message: 'Internal server error' } });
   }
 });
+
+// The role readings over the last 1-7 days, as stored (W and kWh) and in kW.
+const HISTORY_FIELDS = [
+  'consumption', 'solar', 'battery_charge', 'battery_discharge', 'grid_import', 'grid_export', 'battery_soc',
+  'daily_consumption', 'daily_solar', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export',
+];
 
 router.get('/history', async (req, res) => {
   const requestedDays = parseInt(req.query.days);
@@ -343,7 +404,7 @@ router.get('/history', async (req, res) => {
   const since = now - (days * 24 * 3600);
   try {
     const db = getDb();
-    const rows = readHistorySeries(db, { from: since, to: now, toInclusive: true, fields: ['consumption', 'solar', 'battery_charge', 'battery_discharge', 'grid_import', 'grid_export', 'battery_soc', 'daily_consumption', 'daily_solar', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export'] });
+    const rows = readHistorySeries(db, { from: since, to: now, toInclusive: true, fields: HISTORY_FIELDS });
     res.json(rows.map(r => ({
       consumption: r.consumption, solar: r.solar, battery_charge: r.battery_charge,
       battery_discharge: r.battery_discharge, grid_import: r.grid_import, grid_export: r.grid_export,
@@ -365,8 +426,25 @@ router.get('/history', async (req, res) => {
   }
 });
 
-// Daily role -> table column.
-const PART_FIELDS = { daily_consumption: 'consumption_kwh', daily_solar: 'solar_kwh', daily_battery_charge: 'battery_charge_kwh', daily_battery_discharge: 'battery_discharge_kwh', daily_grid_import: 'grid_import_kwh', daily_grid_export: 'grid_export_kwh' };
+// ── Energy tables: per day and per month ──
+
+// The columns that can be split into their parts (combined totals); the generator has none.
+const PART_FIELDS = Object.fromEntries(Object.entries(ENERGY_COLUMNS).filter(([field]) => field !== 'daily_generator'));
+
+/** A table row: `start` (the day or month) and every column, 0 where `totals` has no reading. */
+function energyRow(start, totals) {
+  const row = { ...start };
+  for (const [field, column] of Object.entries(ENERGY_COLUMNS)) row[column] = totals?.[field] || 0;
+  return row;
+}
+
+/** Every day of a month ('2026-02' → '2026-02-01' … '2026-02-28'). */
+function daysOfMonth(month) {
+  const [year, monthNumber] = month.split('-').map(Number);
+  const count = new Date(year, monthNumber, 0).getDate();
+  return Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+}
+
 /**
  * Add `parts` to table rows: for each column whose daily role is a combined
  * total with recorded parts, { [field]: [{ label, value, parts? }] } with the
@@ -374,16 +452,20 @@ const PART_FIELDS = { daily_consumption: 'consumption_kwh', daily_solar: 'solar_
  */
 function attachParts(rows, fromDay, toDay, daysOf) {
   let byRole;
-  try { byRole = require('../modules/combinedMetrics').partDays(fromDay, toDay); } catch (err) { logger.warn('[tables] parts unavailable:', err.message); return; }
+  try { byRole = require('../modules/combinedMetrics').partDays(fromDay, toDay); }
+  catch (err) { logger.warn('[tables] parts unavailable:', err.message); return; }
   for (const [role, info] of Object.entries(byRole)) {
-    const field = PART_FIELDS[role]; if (!field) continue;
+    const field = PART_FIELDS[role];
+    if (!field) continue;
     for (const row of rows) {
       const days = daysOf(row).filter(d => info.days[d]);
       if (!days.length) continue;
-      const fill = tree => tree.map(p => {
-        const o = { label: p.label, value: Math.round(days.reduce((s, d) => s + (info.days[d][p.metric] || 0), 0) * 1000) / 1000 };
-        if (p.parts) o.parts = fill(p.parts);
-        return o;
+      // The parts are a tree (a part can have parts of its own): add up each one over the row's days.
+      const fill = tree => tree.map(part => {
+        const kwh = days.reduce((sum, d) => sum + (info.days[d][part.metric] || 0), 0);
+        const out = { label: part.label, value: Math.round(kwh * 1000) / 1000 };
+        if (part.parts) out.parts = fill(part.parts);
+        return out;
       });
       (row.parts = row.parts || {})[field] = fill(info.tree);
       // A month whose parts start part-way (recording began then, or gaps):
@@ -394,39 +476,26 @@ function attachParts(rows, fromDay, toDay, daysOf) {
   }
 }
 
+// Energy per day for the last `days` days (up to 366), oldest first, with a row for every day.
 router.get('/daily', async (req, res) => {
   const requestedDays = parseInt(req.query.days);
   // 366: the energy chart's year view starts on the 1st of the month 11 months back.
   if (isNaN(requestedDays) || requestedDays < 1) return res.status(400).json({ error: 'days must be a positive integer (1-366)' });
   const days = Math.min(requestedDays, 366);
   const now = new Date();
-  const dateArray = [];
+  const dates = [];
   for (let i = days - 1; i >= 0; i--) {
     const d = new Date(now);
     d.setDate(now.getDate() - i);
-    dateArray.push(localDateString(d));
+    dates.push(localDateString(d));
   }
-  const startUnix = Math.floor(new Date(dateArray[0] + 'T00:00:00').getTime() / 1000);
+  const startUnix = Math.floor(new Date(dates[0] + 'T00:00:00').getTime() / 1000);
   const endUnix = Math.floor(now.getTime() / 1000);
   try {
-    const db = getDb();
-    const rows = readDailySnapshots(db, { from: startUnix, to: endUnix, toInclusive: true, fields: ['daily_consumption', 'daily_solar', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export', 'daily_generator'] }).map(r => ({ day: r.day, consumption_kwh: r.daily_consumption, solar_kwh: r.daily_solar, battery_charge_kwh: r.daily_battery_charge, battery_discharge_kwh: r.daily_battery_discharge, grid_import_kwh: r.daily_grid_import, grid_export_kwh: r.daily_grid_export, generator_kwh: r.daily_generator }));
-    const dataMap = {};
-    rows.forEach(r => { dataMap[r.day] = r; });
-    const result = dateArray.map(date => {
-      const d = dataMap[date];
-      return {
-        day: date,
-        consumption_kwh: d?.consumption_kwh || 0,
-        solar_kwh: d?.solar_kwh || 0,
-        battery_charge_kwh: d?.battery_charge_kwh || 0,
-        battery_discharge_kwh: d?.battery_discharge_kwh || 0,
-        grid_import_kwh: d?.grid_import_kwh || 0,
-        grid_export_kwh: d?.grid_export_kwh || 0,
-        generator_kwh: d?.generator_kwh || 0
-      };
-    });
-    attachParts(result, dateArray[0], dateArray[dateArray.length - 1], row => [row.day]);
+    const snapshots = readDailySnapshots(getDb(), { from: startUnix, to: endUnix, toInclusive: true, fields: ENERGY_FIELDS });
+    const byDay = new Map(snapshots.map(r => [r.day, r]));
+    const result = dates.map(day => energyRow({ day }, byDay.get(day)));
+    attachParts(result, dates[0], dates[dates.length - 1], row => [row.day]);
     res.json(result);
   } catch (err) {
     logger.error('Error in /api/daily:', err);
@@ -436,6 +505,8 @@ router.get('/daily', async (req, res) => {
 
 // ── Peaks and histograms (Daily peak and Histogram cards; modules/peaks.js) ──
 const MAX_PEAK_DAYS = 3660;
+
+/** The query both cards send: how many days, and solar power or one metric. `{ error }` when it doesn't make sense. */
 function peakParams(req) {
   const days = parseInt(req.query.days, 10);
   const source = req.query.source === 'metric' ? 'metric' : 'solar';
@@ -445,8 +516,14 @@ function peakParams(req) {
   const now = new Date(), { from, fromDay } = peaks.windowOf(days, now);
   return { days, source, metric, now, from, fromDay, to: Math.floor(now.getTime() / 1000) + 1 };
 }
+/** Each day's highest value (a Map of day → value). */
 function peakMap(db, p) {
   return p.source === 'metric' ? peaks.dailyMetricPeaks(db, p.metric, p.from, p.to, p.fromDay) : peaks.dailySolarPeaks(db, p.from, p.to, p.fromDay);
+}
+
+/** What a peaks answer is about: solar power (in W), or a named metric. */
+function peakSource(p) {
+  return { source: p.source, metric: p.source === 'metric' ? p.metric : undefined, unit: p.source === 'solar' ? 'W' : undefined };
 }
 
 /** The highest value of each of the last `days` days: stored solar power (W) or one metric's daily highest. */
@@ -457,7 +534,13 @@ router.get('/peaks', (req, res) => {
     const series = peaks.peaksSeries(peakMap(getDb(), p), p.days, p.now);
     const values = series.map(d => d.value).filter(v => v !== null);
     const best = series.reduce((b, d) => (d.value !== null && (!b || d.value > b.value) ? d : b), null);
-    res.json({ source: p.source, metric: p.source === 'metric' ? p.metric : undefined, unit: p.source === 'solar' ? 'W' : undefined, days: series, highest: best, median: peaks.median(values), daysWithData: values.length });
+    res.json({
+      ...peakSource(p),
+      days: series,
+      highest: best,
+      median: peaks.median(values),
+      daysWithData: values.length,
+    });
   } catch (err) {
     logger.error('Error in /api/peaks:', err);
     res.status(500).json({ error: 'Internal server error' });
@@ -482,66 +565,51 @@ router.get('/histogram', (req, res) => {
       return res.json({ mode, source: 'solar', unit: 'W', includeNight, nightBelowWatts: includeNight ? 0 : peaks.NIGHT_WATTS, ...h });
     }
     const values = [...peakMap(db, p).values()];
-    res.json({ mode, source: p.source, metric: p.source === 'metric' ? p.metric : undefined, unit: p.source === 'solar' ? 'W' : undefined, ...peaks.histogram(values, { bins }) });
+    res.json({ mode, ...peakSource(p), ...peaks.histogram(values, { bins }) });
   } catch (err) {
     logger.error('Error in /api/histogram:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
 
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Energy per month: the last 12 months with a row for each ('Mar 26'), or with ?all=1 every month that has readings.
 router.get('/monthly', async (req, res) => {
   try {
     const now = new Date();
     const allMonths = req.query.all === '1' || req.query.all === 'true';
     const months = [];
-    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     for (let i = 11; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       months.push({
         key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
-        display: `${monthNames[d.getMonth()]} ${d.getFullYear().toString().slice(2)}`
+        display: `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear().toString().slice(2)}`
       });
     }
-    const db = getDb();
-    const dailyRows = readDailySnapshots(db, { fields: ['daily_consumption', 'daily_solar', 'daily_battery_charge', 'daily_battery_discharge', 'daily_grid_import', 'daily_grid_export', 'daily_generator'], cached: true });
-    const monthTotals = new Map();
-    for (const r of dailyRows) {
+
+    // Add each day's counters to its month.
+    const totals = new Map();   // 'YYYY-MM' → { month, daily_solar, ... }
+    for (const r of readDailySnapshots(getDb(), { fields: ENERGY_FIELDS, cached: true })) {
       const month = r.day.slice(0, 7);
-      const total = monthTotals.get(month) || { month, consumption_kwh: 0, solar_kwh: 0, battery_charge_kwh: 0, battery_discharge_kwh: 0, grid_import_kwh: 0, grid_export_kwh: 0, generator_kwh: 0 };
-      total.generator_kwh += r.daily_generator || 0;
-      total.consumption_kwh += r.daily_consumption || 0; total.solar_kwh += r.daily_solar || 0; total.battery_charge_kwh += r.daily_battery_charge || 0; total.battery_discharge_kwh += r.daily_battery_discharge || 0; total.grid_import_kwh += r.daily_grid_import || 0; total.grid_export_kwh += r.daily_grid_export || 0;
-      monthTotals.set(month, total);
+      const total = totals.get(month) || { month };
+      for (const field of ENERGY_FIELDS) total[field] = (total[field] || 0) + (r[field] || 0);
+      totals.set(month, total);
     }
-    // ?all=1 — every month with recorded days, oldest first (the energy chart's year-on-year view).
+
+    // ?all=1: every month with recorded days, oldest first (the energy chart's year-on-year view).
     if (allMonths) {
       const round = v => Math.round(v * 1000) / 1000;
-      return res.json([...monthTotals.values()].sort((a, b) => a.month.localeCompare(b.month)).map(t => ({
-        month: t.month,
-        consumption_kwh: round(t.consumption_kwh), solar_kwh: round(t.solar_kwh),
-        battery_charge_kwh: round(t.battery_charge_kwh), battery_discharge_kwh: round(t.battery_discharge_kwh),
-        grid_import_kwh: round(t.grid_import_kwh), grid_export_kwh: round(t.grid_export_kwh), generator_kwh: round(t.generator_kwh)
-      })));
+      return res.json([...totals.values()].sort((a, b) => a.month.localeCompare(b.month)).map(t => {
+        const row = energyRow({ month: t.month }, t);
+        for (const column of Object.values(ENERGY_COLUMNS)) row[column] = round(row[column]);
+        return row;
+      }));
     }
-    const rows = [...monthTotals.values()].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12);
-    const dataMap = {};
-    rows.forEach(r => { dataMap[r.month] = r; });
-    const result = months.map(m => {
-      const d = dataMap[m.key];
-      return {
-        month: m.key,
-        display: m.display,
-        consumption_kwh: d?.consumption_kwh || 0,
-        solar_kwh: d?.solar_kwh || 0,
-        battery_charge_kwh: d?.battery_charge_kwh || 0,
-        battery_discharge_kwh: d?.battery_discharge_kwh || 0,
-        grid_import_kwh: d?.grid_import_kwh || 0,
-        grid_export_kwh: d?.grid_export_kwh || 0,
-        generator_kwh: d?.generator_kwh || 0
-      };
-    });
+    const recent = new Map([...totals.values()].sort((a, b) => b.month.localeCompare(a.month)).slice(0, 12).map(t => [t.month, t]));
+    const result = months.map(m => energyRow({ month: m.key, display: m.display }, recent.get(m.key)));
     // Each month's parts are the sum of its days.
-    const monthDays = key => { const [y, mo] = key.split('-').map(Number); const n = new Date(y, mo, 0).getDate(); return Array.from({ length: n }, (_, i) => `${key}-${String(i + 1).padStart(2, '0')}`); };
-    attachParts(result, `${months[0].key}-01`, `${months[months.length - 1].key}-31`, row => monthDays(row.month));
+    attachParts(result, `${months[0].key}-01`, `${months[months.length - 1].key}-31`, row => daysOfMonth(row.month));
     res.json(result);
   } catch (err) {
     logger.error('Error in /api/monthly:', err);
@@ -579,8 +647,8 @@ router.get('/savings', async (req, res) => {
 
 router.get('/solar-forecast', async (req, res) => {
   try {
-    // S5-front-A: per-card rest_map from dashboard config (JSON string).
-    // Missing/malformed/non-object -> {} (backend identity aliases apply).
+    // A card can say which fields of a REST forecast to use (rest_map, a JSON object). Anything else counts as none,
+    // and the usual field names apply.
     let restMap = {};
     const rawMap = req.query.rest_map;
     if (rawMap != null && rawMap !== '') {
@@ -596,11 +664,14 @@ router.get('/solar-forecast', async (req, res) => {
   }
 });
 
+// Today's readings of one power field since midnight, with the solar counter alongside.
+const INTRADAY_FIELDS = ['solar', 'consumption', 'battery_charge', 'battery_discharge', 'grid_import', 'grid_export'];
+
 router.get('/solar/intraday', async (req, res) => {
   try {
     const field = req.query.field || 'solar';
-    const allowed = ['solar', 'consumption', 'battery_charge', 'battery_discharge', 'grid_import', 'grid_export'];
-    if (!allowed.includes(field)) return res.status(400).json({ error: `Invalid field. Allowed: ${allowed.join(', ')}` });
+    // Only these names reach the SQL below.
+    if (!INTRADAY_FIELDS.includes(field)) return res.status(400).json({ error: `Invalid field. Allowed: ${INTRADAY_FIELDS.join(', ')}` });
     const now = new Date();
     const todayStart = Math.floor(new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000);
     const db = getDb();
@@ -642,7 +713,6 @@ router.get('/dashboard-config', async (req, res) => {
   }
 });
 
-
 // ── Readings: every metric, one metric's history, the names ──
 // A visitor reads what the dashboards shown to them use (modules/publicMetrics.js) and a thinned history; signed in, everything.
 router.get('/metrics/current', async (req, res) => {
@@ -665,10 +735,15 @@ router.get('/metrics/history', async (req, res) => {
   // up to a year.
   const signedIn = !!(req.session && req.session.authenticated);
   // A visitor reads the readings the dashboards visible to them show; the rest need a sign-in (or sharing on).
-  if (!publicMetrics.seesAll(req) && !publicMetrics.allowedNames().has(metric)) return res.status(403).json({ error: 'This reading is not shown on a public dashboard. Sign in to see it.' });
+  if (!publicMetrics.seesAll(req) && !publicMetrics.allowedNames().has(metric)) {
+    return res.status(403).json({ error: 'This reading is not shown on a public dashboard. Sign in to see it.' });
+  }
   const maxHours = signedIn ? 8760 : 168;
   if (isNaN(hours) || hours < 1) return res.status(400).json({ error: `hours must be 1-${maxHours}` });
-  if (hours > maxHours) return res.status(signedIn ? 400 : 403).json({ error: signedIn ? 'hours must be 1-8760' : 'Without signing in, history covers up to 7 days (168 hours).' });
+  if (hours > maxHours) {
+    if (signedIn) return res.status(400).json({ error: 'hours must be 1-8760' });
+    return res.status(403).json({ error: 'Without signing in, history covers up to 7 days (168 hours).' });
+  }
   try {
     // Without signing in, a long series is thinned to the stored 5-minute resolution (2,016 points for a week): the
     // cards need no more, and an anonymous request should not cost a raw week of a fast metric.

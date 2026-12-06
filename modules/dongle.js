@@ -1,17 +1,25 @@
 /**
- * Inverter Dongle Module — polls inverter dongles via Solarman V5, Modbus TCP, Growatt, or Modbus over Bluetooth LE.
+ * Inverter dongles (Settings > Sources > Dongles): the Wi-Fi and Bluetooth sticks that plug into an inverter.
  *
- * Each enabled dongle instance is polled on its own interval. Solarman V5 and Modbus TCP
- * use outgoing TCP connections (poll-based). Growatt uses an inbound TCP server (push-based).
+ * Each enabled dongle is polled on its own interval, through the transport its profile names (modules/dongle/):
  *
- * Metrics are written to the central metrics/latest_metrics store, same as HA, MQTT, and Modbus.
+ *   solarman-v5, modbus-tcp   Modbus registers over the network
+ *   luxpower-tcp              LuxPower's own frames, over the network or the dongle's Bluetooth (ble-luxpower);
+ *                             the dongle also pushes frames on its own, which are decoded as they arrive
+ *   felicity-tcp              Felicity's JSON over the network
+ *   ble-modbus                Modbus over Bluetooth
+ *   ble-gatt                  values read straight from Bluetooth characteristics (Phocos Any-Grid)
+ *   growatt                   the dongle connects to us: an inbound server, push-based
+ *
+ * Readings are saved like every other source's. Bluetooth units share one adapter, so they start polling 5 s apart,
+ * and one that doesn't answer is polled less often. This file also changes settings: LuxPower registers and named
+ * controls, and Phocos settings, each only when changes are switched on (modules/deviceControls.js).
  *
  * @module dongle
  */
 const fs = require('fs');
 const path = require('path');
-const { getConfig, setConfig } = require('./database');
-const { queueMetricValue } = require('./database');
+const { getConfig, setConfig, queueMetricValue } = require('./database');
 const { logger } = require('./logger');
 const { decodeInverterClock } = require('./luxpowerClock');
 const { createBackoff } = require('./pollBackoff');
@@ -25,12 +33,11 @@ const { BleModbusTransport } = require('./dongle/bleModbus');
 const { BleGattTransport } = require('./dongle/bleGatt');
 const { BleLuxpowerTransport } = require('./dongle/bleLuxpower');
 
-let pollIntervals = [];
+let pollIntervals = [];            // every timer started, so stopping clears them all
 let growattServer = null;
 let luxpowerPollers = [];
 const profileCache = new Map();
-const phocosInstances = new Map();
-
+const phocosInstances = new Map();  // Phocos name → { instance, profile, transport }, kept for its settings
 
 /**
  * One poll per device at a time. A poll that runs past its interval (a slow
@@ -41,8 +48,18 @@ const phocosInstances = new Map();
 function singleFlight(inst, poll) {
   let running = null;
   return () => {
-    if (running) { inst._skippedPolls = (inst._skippedPolls || 0) + 1; if (inst._skippedPolls % 10 === 1) logger.warn(`[dongle] ${inst.name}: poll still running, skipping (${inst._skippedPolls} so far); a longer interval may suit this device`); return running; }
-    running = Promise.resolve().then(poll).catch(err => logger.warn(`[dongle] ${inst.name}: poll failed — ${err.message}`)).finally(() => { running = null; });
+    if (running) {
+      inst._skippedPolls = (inst._skippedPolls || 0) + 1;
+      // Warn on the 1st, 11th, 21st... skip, not every one.
+      if (inst._skippedPolls % 10 === 1) {
+        logger.warn(`[dongle] ${inst.name}: poll still running, skipping (${inst._skippedPolls} so far); a longer interval may suit this device`);
+      }
+      return running;
+    }
+    running = Promise.resolve()
+      .then(poll)
+      .catch(err => logger.warn(`[dongle] ${inst.name}: poll failed — ${err.message}`))
+      .finally(() => { running = null; });
     return running;
   };
 }
@@ -76,11 +93,15 @@ const BLE_STAGGER_MS = 5000;
 
 /** Poll now and every intervalMs, after delayMs; stopDonglePolling clears both timers. */
 function startPolls(poll, intervalMs, delayMs = 0) {
-  const begin = () => { pollIntervals.push(setInterval(poll, intervalMs)); poll(); };
+  const begin = () => {
+    pollIntervals.push(setInterval(poll, intervalMs));
+    poll();
+  };
   if (delayMs > 0) pollIntervals.push(setTimeout(begin, delayMs));
   else begin();
 }
 
+/** Starts polling every enabled dongle (stopping any polling already running). */
 function startDonglePolling() {
   stopDonglePolling();
 
@@ -117,7 +138,10 @@ function startDonglePolling() {
         logger.warn(`[dongle] ${inst.name}: instance skipped — ${err.message}`);
         continue;
       }
-      if (profile.capabilities && profile.capabilities.write === true) phocosInstances.set(inst.name, { instance: inst, profile, transport });
+      // A device whose settings can be changed keeps its transport, so settings and polls take turns on it.
+      if (profile.capabilities && profile.capabilities.write === true) {
+        phocosInstances.set(inst.name, { instance: inst, profile, transport });
+      }
       const intervalMs = (inst.poll_interval || profile.default_poll_interval || 15) * 1000;
       const poll = singleFlight(inst, withBleBackoff(inst, () => pollJsonInstance(inst, transport, profile)));
       startPolls(poll, intervalMs, bleUnits++ * BLE_STAGGER_MS);
@@ -134,22 +158,18 @@ function startDonglePolling() {
     }
 
     if (profile.protocol === 'luxpower-tcp') {
-      // Phase-2 (issue #106): the expanded profile is mapping:'explicit' —
-      // auto-migrate legacy phase-1 luxpower-geta instances that have no saved
-      // mappings so their polling continues (idempotent, see helper).
+      // The current LuxPower profile reads only what is mapped. A device set up with the first profile, which read
+      // its 13 registers without mappings, gets those mappings once so it keeps reading (see the helper).
       if (inst.profile === 'luxpower-geta') {
         migrateLuxpowerExplicitMappings(inst, profile);
       }
-      // LuxPower local TCP (v5 TranslatedData on :8000). Config uses explicit
-      // dongle_serial (outer header) + inverter_serial (inner 10-char serial);
-      // tolerate devices that stored either serial under serial_number — both
-      // dedicated fields fall back to serial_number when left empty.
+      // LuxPower's own frames on port 8000 (or over its Bluetooth). It needs the dongle's serial (in the frame's
+      // header) and the inverter's (inside it); older settings kept one serial_number, used for both.
       let transport = null;
       try {
         transport = createLuxpowerTransport(inst, profile, parsed => handleLuxpowerFrame(inst, profile, parsed));
-        // D4 (revised): ~5s active input cadence for luxpower-tcp; honor an
-        // explicit poll_interval (seconds) when the instance sets one. Over
-        // Bluetooth a full cycle takes several seconds, so default to 15s.
+        // Every 5 s over the network unless the device sets its own interval. Over Bluetooth a full cycle takes
+        // several seconds, so 15 s.
         const intervalMs = (inst.poll_interval || (inst.transport === 'ble-luxpower' ? 15 : 5)) * 1000;
         // pollLuxpowerInstance has its own one-at-a-time guard (_luxPollBusy).
         const read = () => pollLuxpowerInstance(inst, transport, profile);
@@ -257,9 +277,8 @@ function buildPollRanges(metrics) {
 }
 
 /**
- * Phase-1 LuxPower starter registers (issue #102 profile) — the 13 input
- * registers 0x0000..0x000F that existed before the phase-2 profile expansion
- * (issue #106). Used to synthesize mappings for legacy instances.
+ * The 13 input registers (0x0000-0x000F) the first LuxPower profile read, before it grew and started reading only
+ * what is mapped. Used to give a device set up back then its mappings.
  */
 const LUXPOWER_PHASE1_METRIC_NAMES = [
   'operational_state', 'pv1_voltage', 'pv2_voltage', 'pv3_voltage',
@@ -274,46 +293,26 @@ function hasMappings(instance) {
 }
 
 /**
- * Auto-migration for issue #106 (AC18): the phase-1 LuxPower profile polled
- * implicitly (prefix+name defaults, no instance.mappings required). The phase-2
- * profile is mapping:'explicit' — zero instance.mappings means "map nothing,
- * write nothing" (the explicit no-entity-mappings state). A naive
- * "zero mappings ⇒ migrate" trigger is over-broad: it fires on EVERY boot for
- * brand-new phase-2 instances and for instances whose user deleted all
- * mappings, silently re-synthesizing the 13 starter mappings they never wanted.
+ * Gives a LuxPower device set up with the first profile its mappings, once.
  *
- * Migration therefore fires ONLY for a genuine LEGACY phase-1 instance, i.e.
- * ALL of the following hold:
- *   - explicit-mapping luxpower-geta profile with zero saved mappings;
- *   - NO phase-2 save marker (instance._luxpowerPhase2 !== true) — the phase-2
- *     settings UI stamps every luxpower-tcp device it saves, so brand-new and
- *     user-edited instances (incl. a user who deleted all mappings) are never
- *     auto-migrated;
- *   - NO prior-migration marker (instance._luxpowerMigrated !== true) — a
- *     migrated instance whose mappings were later deleted is never
- *     re-synthesized;
- *   - legacy metric-universe proof: all 13 phase-1 metric names exist in the
- *     metric universe under the instance prefix (metricsManager.getAllMetrics —
- *     phase-1 implicit polling auto-created exactly prefix+name rows). This is
- *     the only per-config-independent evidence that the instance actually ran
- *     under phase-1 semantics.
- *
- * When it fires it synthesizes the 13 phase-1 starter mappings and persists
- * BOTH the mappings and _luxpowerMigrated:true into the stored config (merge,
- * never clobber, so existing flags survive), making the trigger
- * self-terminating: later boots see mappings (or the marker) and skip, and a
- * later full wipe of the mappings still never re-migrates.
+ * The first profile read its 13 registers without mappings, saving each as prefix + name. The current profile reads
+ * only what is mapped, so no mappings means "read nothing". Giving every device without mappings the 13 would be
+ * wrong: a new device, or one whose user removed every mapping on purpose, would get them back at every start.
+ * So it happens only when all of these hold:
+ *   - the device has no mappings;
+ *   - it was never saved from the current settings page (which marks each device it saves, _luxpowerPhase2);
+ *   - it was never given them before (_luxpowerMigrated);
+ *   - all 13 of the first profile's metrics exist under its prefix: the proof it really ran with the first profile.
+ * The mappings and the _luxpowerMigrated mark are then saved into the device's settings (added to them, nothing else
+ * changed), so it never happens again, even if the mappings are later removed.
  */
 function migrateLuxpowerExplicitMappings(instance, profile) {
   if (profile.mapping !== 'explicit') return false;
   if (hasMappings(instance)) return false;
-  if (instance._luxpowerMigrated === true) return false; // migrated once already
-  if (instance._luxpowerPhase2 === true) return false;   // saved via phase-2 UI — user-managed
+  if (instance._luxpowerMigrated === true) return false;   // given them once already
+  if (instance._luxpowerPhase2 === true) return false;     // saved from the current settings page: the user's choice
 
-  // Legacy proof: phase-1 implicit polling wrote prefix+name rows for all 13.
-  // Require every one of them in the metric universe — anything less means the
-  // instance cannot be proven to have run phase-1 (fresh/unstamped configs stay
-  // in the explicit warn-once state).
+  // Every one of the 13 must exist; anything less can't prove the device ran with the first profile.
   const prefix = instance.prefix || '';
   let universe;
   try {
@@ -327,8 +326,8 @@ function migrateLuxpowerExplicitMappings(instance, profile) {
   const mappings = {};
   for (const name of LUXPOWER_PHASE1_METRIC_NAMES) {
     const m = byName.get(name);
-    if (!m) continue; // renamed/removed in the phase-2 profile — skip
-    if (!universe.has(prefix + name)) return false; // not proven legacy — leave untouched
+    if (!m) continue;   // no longer in the profile
+    if (!universe.has(prefix + name)) return false;   // not proven: leave it alone
     const key = luxMetricKey(m);
     mappings[prefix + name] = key;
   }
@@ -350,7 +349,7 @@ function migrateLuxpowerExplicitMappings(instance, profile) {
   } catch (e) {
     logger.warn(`[dongle] ${instance.name}: could not persist migrated mappings — ${e.message}`);
   }
-  logger.info(`[dongle] luxpower ${instance.name}: auto-migrated legacy phase-1 instance to explicit mappings (${Object.keys(mappings).length} registers, handles input:0xNNNN, _luxpowerMigrated persisted)`);
+  logger.info(`[dongle] luxpower ${instance.name}: gave the device set up with the first profile its ${Object.keys(mappings).length} mappings (input:0xNNNN)`);
   return true;
 }
 
@@ -546,18 +545,12 @@ function luxpowerWordsFromBuffer(profile, buffer, start, space) {
 }
 
 /**
- * Shared LuxPower metric decode (issue #106 phase 2) — the ONE decode path used
- * by both the active poll cycle (pollLuxpowerInstance) and unsolicited push
- * handling (handleLuxpowerFrame), so a holding push decodes into holding
- * metrics exactly like an active holding read. registerData keys are namespaced
- * 'space:<decimal addr>' (see luxpowerWordsFromBuffer); input and holding share
- * register address space and never collide because words are keyed per space.
- * count:2 uint32 entries combine two adjacent words (word_order lsb_first →
- * lower address holds the low word) BEFORE scale; explicit-mapping + prefix
- * semantics are identical to the poll path (emit ONLY instance.mappings
- * entries; zero mappings on an explicit profile → warn once per boot via the
- * instance flag and emit nothing). Pure — does NOT write metrics or touch the
- * DB; callers funnel the returned {metrics, units} into writeMetrics.
+ * LuxPower register words as metrics: { metrics, units }. Used both for the words a poll read and for frames the
+ * dongle pushes on its own, so both decode the same way. Nothing is saved here; the caller does that.
+ *
+ * Words are keyed 'input:<address>' or 'holding:<address>' (see luxpowerWordsFromBuffer): the two kinds of register
+ * use the same addresses, so they must be kept apart. A 32-bit value joins two words before its scale is applied. A
+ * profile that reads only what is mapped gives nothing for a device without mappings (and says so once).
  */
 function decodeLuxpowerMetrics(profile, instance, registerData) {
   // Cache model context only, never merge old measurements into a new push.
@@ -703,20 +696,13 @@ function blocksWithWords(blocks, wanted) {
 }
 
 /**
- * LuxPower local-TCP poll cycle (issue #106 phase 2): reads EVERY input range
- * from profile.read_ranges.input (devFn 0x04) and, when the profile models
- * holding metrics or advertises capabilities.write, every holding range from
- * profile.read_ranges.holding (devFn 0x03). Falls back to ranges derived from
- * the profile's input/holding metrics when read_ranges is absent. Input and
- * holding share register address space, so decoded words are keyed by namespace
- * (input:N / holding:N) and register keys stay namespaced input:0xNNNN /
- * holding:0xNNNN — the two spaces never collide. count:2 uint32 entries combine
- * two adjacent words (word_order lsb_first → lower address is the low word)
- * BEFORE scale; holding metrics decode through this same shared path as input.
- * mapping:'explicit' profiles emit ONLY instance.mappings entries (zero
- * mappings → warn once per boot, emit nothing). One range read failure logs and
- * continues the cycle instead of killing it. All reads are sequential awaits so
- * the transport's single-flight queue is respected.
+ * One LuxPower poll: reads the input register ranges (function 04) and the holding ranges (function 03), then
+ * decodes and saves the metrics.
+ *
+ * Which ranges: the profile's read_ranges (or ranges worked out from its metrics). When the device maps only some
+ * metrics, only the blocks those sit in (luxpowerPollPlan). Holding registers are read when the profile has holding
+ * metrics or can change settings. One range failing is logged and the rest are still read. Reads go one at a time,
+ * since the dongle answers one request at a time.
  */
 async function pollLuxpowerInstance(instance, transport, profile) {
   // A slow cycle (e.g. over Bluetooth) must not stack reads onto the next one.
@@ -768,8 +754,7 @@ async function pollLuxpowerInstance(instance, transport, profile) {
     await readRangesInto(inputRanges, 0x04, 'input');
     if (pollHolding) await readRangesInto(holdingRanges, 0x03, 'holding');
 
-    // Shared decode path — identical semantics for active reads and for
-    // unsolicited pushes (handleLuxpowerFrame) since issue #106 (AC7).
+    // The same decoding as for frames the dongle pushes (handleLuxpowerFrame).
     const { metrics, units } = decodeLuxpowerMetrics(profile, instance, registerData);
 
     writeMetrics(metrics, units);
@@ -786,15 +771,10 @@ async function pollLuxpowerInstance(instance, transport, profile) {
 }
 
 /**
- * Unsolicited LuxPower frames (e.g. the inverter's ~2s holding pushes: devFn
- * 0x03, start 0, byte_len 160). Since issue #106 phase 2 these decode into
- * holding metrics THROUGH THE SAME shared decode path as the active poll cycle
- * (decodeLuxpowerMetrics + writeMetrics, honoring explicit-mapping + prefix
- * semantics) — a push is free data freshness, not just liveness. Pushes still
- * NEVER satisfy a pending read (that is transport-level discrimination) and
- * always update lastSeen/consecutiveFails. Frames with no decodable profile
- * payload (devFn other than 0x03/0x04, or empty values) fall back to
- * liveness-only behaviour.
+ * A frame the dongle sent on its own (such as the inverter's holding registers every 2 s or so). It counts as the
+ * device answering, and its words are decoded and saved like a poll's: fresh readings for free. A pushed frame never
+ * stands in for the answer to a read (the transport tells them apart). A frame that isn't register words just
+ * counts as the device answering.
  */
 function handleLuxpowerFrame(instance, profile, parsed) {
   instance.lastSeen = Date.now();
@@ -816,6 +796,7 @@ function handleLuxpowerFrame(instance, profile, parsed) {
   logger.debug(`[dongle] ${instance.name}: unsolicited luxpower frame devFn=0x${parsed.devFn.toString(16)} start=0x${parsed.start.toString(16)} byteLen=${parsed.byteLen} → ${metricCount} holding/input metrics`);
 }
 
+/** A value in a JSON reply by its path, such as 'realtime.pv[0][1]' (Felicity and Bluetooth GATT profiles). */
 function getByPath(obj, path) {
   const parts = path.split('.');
   let cur = obj;
@@ -854,25 +835,37 @@ function getProfileById(id) {
   }
 }
 
-async function phocosSettings(deviceName) {
+/**
+ * An enabled Phocos's transport ({ entry }), made and kept on first use, or { error } when the device isn't there
+ * or its profile has no settings that can be changed.
+ */
+function phocosEntry(deviceName) {
   const dev = JSON.parse(getConfig('dongle_config') || '[]').find(d => d && d.name === deviceName && d.enabled);
   if (!dev) return { error: 'Dongle device not found or disabled' };
   const profile = getProfileById(dev.profile);
-  if (!profile || profile.protocol !== 'ble-gatt' || !profile.capabilities || profile.capabilities.write !== true) return { error: 'This device has no Phocos settings catalogue' };
+  const hasSettings = profile && profile.protocol === 'ble-gatt' && profile.capabilities && profile.capabilities.write === true;
+  if (!hasSettings) return { error: 'This device has no Phocos settings catalogue' };
   let entry = phocosInstances.get(deviceName);
-  if (!entry) { const transport = new BleGattTransport(dev, profile); entry = { instance: dev, profile, transport }; phocosInstances.set(deviceName, entry); }
+  if (!entry) {
+    entry = { instance: dev, profile, transport: new BleGattTransport(dev, profile) };
+    phocosInstances.set(deviceName, entry);
+  }
+  return { entry };
+}
+
+/** A Phocos's settings, read from the device (Controls page). */
+async function phocosSettings(deviceName) {
+  const { entry, error } = phocosEntry(deviceName);
+  if (error) return { error };
   try { return await entry.transport.settings(); } catch (e) { return { error: e.message }; }
 }
 
+/** Changes one Phocos setting from `expected` to `value` (see BleGattTransport.changeSetting). */
 async function changePhocosSetting(deviceName, id, expected, value) {
   const off = require('./deviceControls').writeRefusal();
   if (off) return { ok: false, status: 'refused', error: off };
-  const dev = JSON.parse(getConfig('dongle_config') || '[]').find(d => d && d.name === deviceName && d.enabled);
-  if (!dev) return { ok: false, status: 'refused', error: 'Dongle device not found or disabled' };
-  const profile = getProfileById(dev.profile);
-  if (!profile || profile.protocol !== 'ble-gatt' || !profile.capabilities || profile.capabilities.write !== true) return { ok: false, status: 'refused', error: 'This device has no Phocos settings catalogue' };
-  let entry = phocosInstances.get(deviceName);
-  if (!entry) { const transport = new BleGattTransport(dev, profile); entry = { instance: dev, profile, transport }; phocosInstances.set(deviceName, entry); }
+  const { entry, error } = phocosEntry(deviceName);
+  if (error) return { ok: false, status: 'refused', error };
   try { return await entry.transport.changeSetting({ id, expected, value }); }
   catch (e) { return { ok: false, status: 'sent_unverified', error: e.message }; }
 }
@@ -900,10 +893,8 @@ async function executeDongleAction(deviceName, registerAddr, value) {
     return { error: 'felicity-tcp dongles use a proprietary JSON API and do not support Modbus register writes' };
   }
 
-  // LuxPower local TCP: phase 1 shipped read-only; phase 2 (issue #106) writes
-  // holding registers via Modbus fn 0x06 (write-single) when the profile's
-  // capabilities.write is true. Profiles without write support keep the original
-  // phase-1 read-only error verbatim.
+  // LuxPower: holding registers can be written (function 06) when the profile allows writes. The refusal for a
+  // profile that doesn't is worded as it always was.
   if (transportType === 'luxpower-tcp' || profile?.protocol === 'luxpower-tcp') {
     if (!profile || !profile.capabilities || profile.capabilities.write !== true) {
       return { error: 'luxpower-tcp is read-only in phase 1 — register writes are not supported' };
@@ -983,7 +974,7 @@ function luxpowerTransportFor(name) {
  * Run fn(transport) on the LuxPower instance's polling connection. The dongle
  * (and its Bluetooth link even more so) serves one client at a time: a second
  * connection for a write gets closed, which is how writes used to fail with
- * "connection closed" (issue #107). Only without a running poller is a
+ * "connection closed". Only without a running poller is a
  * connection opened for the call and closed after it.
  */
 async function withLuxpowerTransport(device, profile, fn) {
@@ -1001,6 +992,7 @@ function wordFrom(buf, profile) {
   return v;
 }
 
+/** An enabled dongle and its profile, by name, or { error }. */
 function dongleDevice(name) {
   const devices = JSON.parse(getConfig('dongle_config') || '[]');
   const device = devices.find(d => d.name === name);
@@ -1036,10 +1028,16 @@ async function writeDongleSetting(deviceName, register, registerType, raw) {
   const found = dongleDevice(deviceName);
   if (found.error) return found;
   const { device, profile } = found;
-  if (profile.protocol !== 'luxpower-tcp' || !profile.capabilities || profile.capabilities.write !== true) return { error: 'This device has no settings that can be changed' };
+  if (profile.protocol !== 'luxpower-tcp' || !profile.capabilities || profile.capabilities.write !== true) {
+    return { error: 'This device has no settings that can be changed' };
+  }
   const addr = registerWord(register);
-  if ((profile.geta_controls || []).some(w => registerWord(w.register) === addr)) return { error: 'Use the named GETA control with expected value and readback' };
-  const listed = (profile.writable_registers || []).some(w => registerWord(w.register) === addr && (w.register_type || 'holding') === (registerType || 'holding'));
+  // A register behind a named control is changed through that control, which checks the value read back.
+  if ((profile.geta_controls || []).some(w => registerWord(w.register) === addr)) {
+    return { error: 'Use the named GETA control with expected value and readback' };
+  }
+  const sameType = w => (w.register_type || 'holding') === (registerType || 'holding');
+  const listed = (profile.writable_registers || []).some(w => registerWord(w.register) === addr && sameType(w));
   if (addr === null || !listed) return { error: 'That register is not in this device\'s list of settings' };
   const value = registerWord(raw, { decimalOnly: true });
   if (value === null) return { error: 'The value must be a whole number from 0 to 65535' };
@@ -1052,6 +1050,10 @@ async function writeDongleSetting(deviceName, register, registerType, raw) {
   }
 }
 
+// ── LuxPower named controls (modules/dongle/luxpowerSettings.js) ──
+// Each change states the value it expects to find, and is read back afterwards.
+
+/** The LuxPower device (and the named control, when one is asked for), or { error }. */
 function luxpowerControlDevice(name, settingName) {
   const found = dongleDevice(name);
   if (found.error) return found;
@@ -1062,19 +1064,25 @@ function luxpowerControlDevice(name, settingName) {
   }
   return found;
 }
+/** Runs `operation(transport, found, settings)` on a LuxPower device, one operation at a time per device. */
 async function luxpowerOperation(name, operation, settingName) {
   const found = luxpowerControlDevice(name, settingName);
   if (found.error) return found;
   const settings = require('./dongle/luxpowerSettings');
-  try { return await settings.serialized(name, () => withLuxpowerTransport(found.device, found.profile, t => operation(t, found, settings))); }
-  catch (e) { return { error: e.message, success: false }; }
+  try {
+    return await settings.serialized(name, () => withLuxpowerTransport(found.device, found.profile, t => operation(t, found, settings)));
+  } catch (e) {
+    return { error: e.message, success: false };
+  }
 }
+
 function readLuxpowerControl(name, settingName) {
   return luxpowerOperation(name, (t, f, s) => s.read(t, f.setting), settingName);
 }
 function changeLuxpowerControl(name, settingName, expected, value) {
   const controls = require('./deviceControls');
   return luxpowerOperation(name, (t, f, s) => {
+    // Changes must be switched on, and stay on until the write: the last argument is checked again just before it.
     const refusal = controls.writeRefusal() || (!f.profile.capabilities?.write ? 'This profile does not support writes' : null);
     return refusal ? { success: false, error: refusal } : s.change(t, f.setting, expected, value, () => !controls.writeRefusal());
   }, settingName);
@@ -1112,7 +1120,13 @@ function createLuxpowerTransport(inst, profile, onFrame) {
     inverter_serial: inst.inverter_serial || inst.serial_number
   };
   if (inst.transport === 'ble-luxpower') {
-    return new BleLuxpowerTransport({ ...inst, ...serials, ble_address: inst.ble_address, ble_write_uuid: inst.ble_write_uuid, ble_notify_uuid: inst.ble_notify_uuid });
+    return new BleLuxpowerTransport({
+      ...inst,
+      ...serials,
+      ble_address: inst.ble_address,
+      ble_write_uuid: inst.ble_write_uuid,
+      ble_notify_uuid: inst.ble_notify_uuid,
+    });
   }
   return new LuxpowerTcpTransport({
     ...inst,
@@ -1124,17 +1138,12 @@ function createLuxpowerTransport(inst, profile, onFrame) {
 }
 
 /**
- * LuxPower local-TCP register write (issue #106 phase 2): writes a single
- * holding register via Modbus fn 0x06 (write-single) over the shared transport
- * queue, resolving on the dongle's echo response. The entity handle is the
- * phase-2 namespaced form 'holding:0xNNNN', or legacy bare hex ('0xNNNN') /
- * decimal for backward compatibility. Only registers listed in the profile's
- * writable_registers are accepted (register_type must match a namespaced
- * handle); min/max/step are applied in RAW register units (matching the
- * transport write). kind:'value' writes the clamped/stepped word directly;
- * kind:'bitfield' does a read-modify-write preserving bits outside entry.mask
- * (no bitfield registers ship in phase 2 — implemented for catalog
- * forward-compat). Timeouts/errors resolve as { error }.
+ * Writes one LuxPower register (function 06, write single) and waits for the dongle's echo.
+ *
+ * The register is named as 'holding:0xNNNN' (or the older '0xNNNN' or a decimal number). Only registers in the
+ * profile's writable_registers are accepted, and a value outside the register's min/max or step is refused, never
+ * changed (all in raw register units). A 'bitfield' register is read first and only the bits in its mask are
+ * changed. Failures come back as { error }.
  */
 async function executeLuxpowerWrite(device, profile, handle, value) {
   const trimmed = String(handle == null ? '' : handle).trim();
@@ -1151,7 +1160,9 @@ async function executeLuxpowerWrite(device, profile, handle, value) {
   }
   if (addr === null || isNaN(addr)) return { error: 'Invalid register address' };
 
-  if ((profile.geta_controls || []).some(w => Number(w.register) === addr)) return { error: 'Use the named GETA control with expected value and readback' };
+  if ((profile.geta_controls || []).some(w => Number(w.register) === addr)) {
+    return { error: 'Use the named GETA control with expected value and readback' };
+  }
   const writable = profile.writable_registers || [];
   const entry = writable.find(w =>
     parseInt(w.register, 16) === addr &&
@@ -1176,7 +1187,9 @@ async function executeLuxpowerWrite(device, profile, handle, value) {
   const max = entry.max !== undefined && entry.max !== null ? Number(entry.max) : null;
   const step = entry.step !== undefined && entry.step !== null && Number(entry.step) > 0 ? Number(entry.step) : null;
   if ((min !== null && raw < min) || (max !== null && raw > max)) return { error: `Must be between ${min ?? '…'} and ${max ?? '…'}` };
-  if (step !== null && Math.abs((raw - (min || 0)) / step - Math.round((raw - (min || 0)) / step)) > 1e-6) return { error: `Must be in steps of ${step}` };
+  // Steps count from the minimum (or 0): with min 10 and step 5, 10, 15, 20... are allowed.
+  const steps = (raw - (min || 0)) / step;
+  if (step !== null && Math.abs(steps - Math.round(steps)) > 1e-6) return { error: `Must be in steps of ${step}` };
 
   try {
     return await withLuxpowerTransport(device, profile, async transport => {
@@ -1211,8 +1224,7 @@ module.exports = {
   phocosSettings, changePhocosSetting,
   getByPathForTest: getByPath,
   pollJsonInstance, pollInstance,
-  // Shared LuxPower decode helpers (pure) — exported for unit tests (AC4/R4
-  // golden fixture + push-decode coverage in the frame/socket suites).
+  // LuxPower decoding, exported for the frame and socket tests.
   luxpowerWordsFromBuffer, decodeLuxpowerMetrics, handleLuxpowerFrame, luxpowerPollPlan, pollLuxpowerInstance,
   readLuxpowerControl, changeLuxpowerControl, luxpowerVerification, createLuxpowerTransport
 };

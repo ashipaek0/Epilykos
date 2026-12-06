@@ -36,7 +36,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
 
   await check('a card without what it needs says what to choose, in the same words everywhere', () => {
     assert.match(read('public/js/components/emptyState.js'), /CHOOSE_METRIC = 'Choose a metric for this block in the layout editor\.'/);
-    const uses = { gaugeCard: /if \(!metric\) return emptyBlock/, halfGaugeCard: /if \(!metric\) return emptyBlock/, halfGauge2Card: /if \(!metric\) return emptyBlock/, configurableGaugeCard: /if \(!c\.metric\) return emptyBlock/, barGauge: /if \(!rows\.some\(r => r && r\.metric\)\) return emptyBlock/, barGaugeRetro: /if \(!rows\.some\(r => r && r\.metric\)\) return emptyBlock/, multiValueCard: /return emptyBlock\('Choose the metrics/, metricTrendCard: /if\(c\.value\.source==='metric'&&!c\.value\.metric\)return emptyBlock/, dualMetricCard: /return emptyBlock\('Choose the two metrics/, switchBlock: /if \(!config\.entity\) return emptyBlock\('Choose the switch/ };
+    const uses = { gaugeCard: /if \(!metric\) return emptyBlock/, halfGaugeCard: /if \(!metric\) return emptyBlock/, halfGauge2Card: /if \(!metric\) return emptyBlock/, configurableGaugeCard: /if \(!c\.metric\) return emptyBlock/, barGauge: /if \(!rows\.some\(r => r && r\.metric\)\) return emptyBlock/, barGaugeRetro: /if \(!rows\.some\(r => r && r\.metric\)\) return emptyBlock/, multiValueCard: /return emptyBlock\('Choose the metrics/, metricTrendCard: /if \(c\.value\.source === 'metric' && !c\.value\.metric\) return emptyBlock/, dualMetricCard: /return emptyBlock\('Choose the two metrics/, switchBlock: /if \(!config\.entity\) return emptyBlock\('Choose the switch/ };
     for (const [f, re] of Object.entries(uses)) assert.match(read(`public/js/components/${f}.js`), re, f);
     for (const f of ['barSingleCard', 'barStackedCard', 'barThresholdCard', 'textMetricCard']) assert.match(read(`public/js/components/${f}.js`), /NO_METRIC_TEXT = 'Choose a metric for this block in the layout editor\.'/, f);
     assert.match(read('public/js/components/stateSelectBlock.js'), /Choose the entity and its states for this block in the layout editor\./);
@@ -87,12 +87,12 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
 
   await check('wizard: array size optional and aware of several PV arrays; fresh installs keep the default; no 401 probe', () => {
     const wz = read('public/js/setup.js');
-    assert.match(wz, /\(cap === '' \|\| \(!isNaN\(Number\(cap\)\) && Number\(cap\) >= 0\)\)/, 'empty size allowed');
-    assert.match(wz, /var set = function \(v\) \{ return v != null && String\(v\)\.trim\(\) !== ''; \};/, 'empty saved values keep the defaults');
-    assert.match(wz, /b\.arrays && b\.arrays\.length > 1\s*\? field\('Solar arrays'/, 'several arrays: shown, changed in Settings');
-    assert.match(wz, /payload\.solar_arrays = JSON\.stringify\(\[Object\.assign\(\{\}, b\.arrays\[0\], \{ kwp: cap === '' \? 0 : Number\(cap\) \}\)\]\)/, 'one saved array kept in step');
-    assert.match(wz, /api\('\/api\/auth\/status'\)\.then\(function \(res\) \{\s*return !!\(res\.ok && res\.data && res\.data\.authenticated\);/);
-    assert.doesNotMatch(wz, /Finish to open your dashboard/);
+    assert.match(wz, /\(cap\s*===\s*''\s*\|\|\s*\(!isNaN\(Number\(cap\)\)\s*&&\s*Number\(cap\)\s*>=\s*0\)\)/, 'empty size allowed');
+    assert.match(wz, /var\s*set\s*=\s*function\s*\(v\)\s*\{\s*return\s*v\s*!=\s*null\s*&&\s*String\(v\)\.trim\(\)\s*!==\s*'';\s*\};/, 'empty saved values keep the defaults');
+    assert.match(wz, /b\.arrays\s*&&\s*b\.arrays\.length\s*>\s*1\s*\?\s*field\(\s*'Solar\s*arrays'/, 'several arrays: shown, changed in Settings');
+    assert.match(wz, /payload\.solar_arrays\s*=\s*JSON\.stringify\(\[Object\.assign\(\{\},\s*b\.arrays\[0\],\s*\{\s*kwp:\s*cap\s*===\s*''\s*\?\s*0\s*:\s*Number\(cap\)\s*\}\)\]\)/, 'one saved array kept in step');
+    assert.match(wz, /api\('\/api\/auth\/status'\)\s*\.then\(function\s*\(res\)\s*\{\s*return\s*!!\(res\.ok\s*&&\s*res\.data\s*&&\s*res\.data\.authenticated\);/);
+    assert.doesNotMatch(wz, /Finish\s*to\s*open\s*your\s*dashboard/);
   });
 
   await check('Settings asks in its own dialog, never the browser\'s confirm/alert/prompt', () => {
@@ -134,7 +134,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
     assert.match(st, /devices on one adapter are read one at a time, so allow about 10 seconds per device/);
     assert.match(st, /Bluetooth ready/, 'status still shown when Bluetooth reports ready');
     const wz = read('public/js/setup.js');
-    assert.match(wz, /need = Math\.max\(30, units \* 10\)/); assert.match(wz, /Set Read every to at least ' \+ need \+ ' seconds/);
+    assert.match(wz, /need\s*=\s*Math\.max\(30,\s*units\s*\*\s*10\)/); assert.match(wz, /Set\s*Read\s*every\s*to\s*at\s*least\s*'\s*\+\s*need\s*\+\s*'\s*seconds/);
     assert.match(read('public/js/combined-metrics.js'), /Parts are counted from when you save it/);
   });
 
@@ -144,7 +144,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
     assert.match(read('public/settings.js'), /<tr data-filter="\$\{escapeHtml\(\(metric\.name \+ ' ' \+ \(metric\.unit \|\| ''\)\)\.toLowerCase\(\)\)\}"/);
     assert.match(read('public/js/settings-shell.js'), /row\.dataset\.filter != null \? row\.dataset\.filter : row\.textContent\.toLowerCase\(\)/);
     assert.match(read('public/js/grid.js'), /Math\.round\(\(segEnd - seg\.start\) \/ 60000\)/);
-    assert.match(read('public/js/setup.js'), /payload\.solar_capacity_kwp = cap === '' \? '' : Number\(cap\);/);
+    assert.match(read('public/js/setup.js'), /payload\.solar_capacity_kwp\s*=\s*cap\s*===\s*''\s*\?\s*''\s*:\s*Number\(cap\);/);
     assert.match(read('routes/metrics.js'), /\(row\.partsSince = row\.partsSince \|\| \{\}\)\[field\] = days\[0\];/);
     assert.match(read('public/js/tables.js'), /label: 'Counted since'/);
   });

@@ -1,4 +1,8 @@
 'use strict';
+/**
+ * Child process started by dbCheck.js: `node dbCheckProcess.js <file>`. Opens the database
+ * read-only, runs SQLite's quick_check and sends back { ok, rows } (or { ok: false, error }).
+ */
 const Database = require('better-sqlite3');
 let db, result;
 try {

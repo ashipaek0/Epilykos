@@ -39,20 +39,54 @@ export function deviceOptions(config = {}) {
   let max = num(config.max, 100);
   if (!(max > min)) max = min + 1;
   const lowAt = config.lowAt === '' || config.lowAt == null ? null : Math.max(0, Math.min(100, num(config.lowAt, 0)));
-  const warnAt = config.warnAt === '' || config.warnAt == null ? null : Math.max(lowAt || 0, Math.min(100, num(config.warnAt, 0)));
+  const warnAt =
+    config.warnAt === '' || config.warnAt == null ? null : Math.max(lowAt || 0, Math.min(100, num(config.warnAt, 0)));
   return {
-    title: word(config.title, '', 60), subtitle: word(config.subtitle, '', 80), icon: word(config.icon, '', 500),
-    metric: word(config.metric, '', 80), unit: word(config.unit, '', 12), prefix: word(config.prefix, '', 8), decimals: decimalsOption(config.decimals),
+    title: word(config.title, '', 60),
+    subtitle: word(config.subtitle, '', 80),
+    icon: word(config.icon, '', 500),
+    metric: word(config.metric, '', 80),
+    unit: word(config.unit, '', 12),
+    prefix: word(config.prefix, '', 8),
+    decimals: decimalsOption(config.decimals),
     note: word(config.note, '', 120),
     statuses: list(config.statuses, MAX_STATUSES)
-      .map(s => ({ metric: word(s && s.metric, '', 80), when: WHEN.includes(s && s.when) ? s.when : 'on', limit: num(s && s.limit, 0), text: word(s && s.text, '', 60), color: hexColor(s && s.color) }))
+      .map(s => ({
+        metric: word(s && s.metric, '', 80),
+        when: WHEN.includes(s && s.when) ? s.when : 'on',
+        limit: num(s && s.limit, 0),
+        text: word(s && s.text, '', 60),
+        color: hexColor(s && s.color),
+      }))
       .filter(s => s.text),
     showBar: config.showBar === true || config.showBar === 'true',
-    barMetric: word(config.barMetric, '', 80), min, max, maxMetric: word(config.maxMetric, '', 80),
-    color: hexColor(config.color), lowAt, warnAt, barCaption: word(config.barCaption, '', 120),
-    stats: list(config.stats, MAX_STATS).map(s => ({ label: word(s && s.label, '', 24), metric: word(s && s.metric, '', 80), unit: word(s && s.unit, '', 12), decimals: decimalsOption(s && s.decimals) })).filter(s => s.metric),
-    rows: list(config.rows, MAX_ROWS).map(r => ({ label: word(r && r.label, '', 40), metric: word(r && r.metric, '', 80), unit: word(r && r.unit, '', 12), decimals: decimalsOption(r && r.decimals), color: hexColor(r && r.color), signed: !!(r && (r.signed === true || r.signed === 'true')) })).filter(r => r.metric),
-    extras: extraOptions(config.extras)
+    barMetric: word(config.barMetric, '', 80),
+    min,
+    max,
+    maxMetric: word(config.maxMetric, '', 80),
+    color: hexColor(config.color),
+    lowAt,
+    warnAt,
+    barCaption: word(config.barCaption, '', 120),
+    stats: list(config.stats, MAX_STATS)
+      .map(s => ({
+        label: word(s && s.label, '', 24),
+        metric: word(s && s.metric, '', 80),
+        unit: word(s && s.unit, '', 12),
+        decimals: decimalsOption(s && s.decimals),
+      }))
+      .filter(s => s.metric),
+    rows: list(config.rows, MAX_ROWS)
+      .map(r => ({
+        label: word(r && r.label, '', 40),
+        metric: word(r && r.metric, '', 80),
+        unit: word(r && r.unit, '', 12),
+        decimals: decimalsOption(r && r.decimals),
+        color: hexColor(r && r.color),
+        signed: !!(r && (r.signed === true || r.signed === 'true')),
+      }))
+      .filter(r => r.metric),
+    extras: extraOptions(config.extras),
   };
 }
 
@@ -72,7 +106,12 @@ export function barFill(value, min, max) {
   return Math.max(0, Math.min(1, (value - min) / (max - min)));
 }
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
 
 /** Text for a reading: its unit from the setting or the metric, a + for positive when `signed`, '—' when there is none. */
 function reading(entry, unit, decimals, signed) {
@@ -95,7 +134,10 @@ export function buildDeviceCard(block = {}) {
     if (o.subtitle) words.appendChild(el('div', 'dv-subtitle', o.subtitle));
     head.appendChild(words);
     const icon = o.icon ? tileIcon(o.icon) : null;
-    if (icon) { icon.classList.add('dv-art'); head.appendChild(icon); }
+    if (icon) {
+      icon.classList.add('dv-art');
+      head.appendChild(icon);
+    }
     card.appendChild(head);
   }
   if (o.metric) {
@@ -141,23 +183,35 @@ export function buildDeviceCard(block = {}) {
 export function updateDeviceCard(state) {
   const metrics = (state && state.metrics) || {};
   document.querySelectorAll('.device-card').forEach(card => {
-    let o; try { o = JSON.parse(card.dataset.deviceCfg); } catch (e) { return; }
+    let o;
+    try {
+      o = JSON.parse(card.dataset.deviceCfg);
+    } catch (e) {
+      return;
+    }
     const entry = o.metric ? metrics[o.metric] : undefined;
     const unit = o.unit || (entry && entry.unit) || '';
-    const shown = !entry || entry.value === undefined ? { value: '—', unit: '' } : formatMetric(entry.value, unit, decimalOpts(o.decimals));
+    const shown =
+      !entry || entry.value === undefined
+        ? { value: '—', unit: '' }
+        : formatMetric(entry.value, unit, decimalOpts(o.decimals));
 
     const valueEl = card.querySelector('.dv-value');
-    if (valueEl) { valueEl.textContent = shown.value; card.querySelector('.dv-unit').textContent = shown.unit; }
+    if (valueEl) {
+      valueEl.textContent = shown.value;
+      card.querySelector('.dv-unit').textContent = shown.unit;
+    }
 
     const maxEntry = o.maxMetric ? metrics[o.maxMetric] : undefined;
-    const max = maxEntry && isNumericValue(maxEntry.value) && Number(maxEntry.value) > o.min ? Number(maxEntry.value) : o.max;
+    const max =
+      maxEntry && isNumericValue(maxEntry.value) && Number(maxEntry.value) > o.min ? Number(maxEntry.value) : o.max;
     const barEntry = o.barMetric ? metrics[o.barMetric] : entry;
     const fill = barFill(barEntry ? barEntry.value : undefined, o.min, max);
     const values = {
       ...extraValues(o.extras, metrics),
       value: shown.unit ? `${shown.value} ${shown.unit}` : shown.value,
       max: numberText(max, unit, decimalOpts(o.decimals)).text,
-      pct: fill === null ? '—' : String(Math.round(fill * 100))
+      pct: fill === null ? '—' : String(Math.round(fill * 100)),
     };
 
     const status = activeStatus(o, metrics);
@@ -172,8 +226,13 @@ export function updateDeviceCard(state) {
     const fillEl = card.querySelector('.dv-fill');
     if (fillEl) {
       fillEl.style.width = ((fill || 0) * 100).toFixed(1) + '%';
-      card.dataset.band = o.lowAt === null && o.warnAt === null ? 'none'
-        : fillBand(fill === null ? null : fill * 100, { lowAt: o.lowAt === null ? -1 : o.lowAt, warnAt: o.warnAt === null ? (o.lowAt === null ? -1 : o.lowAt) : o.warnAt });
+      card.dataset.band =
+        o.lowAt === null && o.warnAt === null
+          ? 'none'
+          : fillBand(fill === null ? null : fill * 100, {
+              lowAt: o.lowAt === null ? -1 : o.lowAt,
+              warnAt: o.warnAt === null ? (o.lowAt === null ? -1 : o.lowAt) : o.warnAt,
+            });
       const caption = card.querySelector('.dv-caption');
       if (caption) caption.textContent = fillWords(o.barCaption, values);
     }

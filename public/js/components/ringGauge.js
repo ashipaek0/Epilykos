@@ -18,12 +18,15 @@ import { tileIcon } from './tileIcon.js';
 export const MAX_RINGS = 3;
 export const DEFAULT_RINGS = Object.freeze([
   { label: 'Production', metric: 'solar', unit: '', min: 0, max: 5000, color: '' },
-  { label: 'Consumption', metric: 'consumption', unit: '', min: 0, max: 5000, color: '' }
+  { label: 'Consumption', metric: 'consumption', unit: '', min: 0, max: 5000, color: '' },
 ]);
 const PALETTE = ['var(--solar, #f59e0b)', 'var(--home, #38bdf8)', 'var(--battery, #22c55e)'];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const hexColor = c => (/^#[0-9a-f]{3,8}$/i.test(String(c || '').trim()) ? String(c).trim() : '');
-const num = (v, fallback) => { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) ? fallback : n; };
+const num = (v, fallback) => {
+  const n = Number(v);
+  return v === '' || v == null || !Number.isFinite(n) ? fallback : n;
+};
 
 /** The valid options of a card's config: 1 to 3 rings, each with a metric, label, unit, range and colour. */
 export function ringOptions(config = {}) {
@@ -33,11 +36,28 @@ export function ringOptions(config = {}) {
     let max = num(r && r.max, 100);
     if (!(max > min)) max = min + 1;
     return {
-      label: String((r && r.label) ?? '').trim().slice(0, 30), metric: String((r && r.metric) || '').trim(),
-      unit: String((r && r.unit) || '').trim().slice(0, 12), min, max, color: hexColor(r && r.color) || PALETTE[i]
+      label: String((r && r.label) ?? '')
+        .trim()
+        .slice(0, 30),
+      metric: String((r && r.metric) || '').trim(),
+      unit: String((r && r.unit) || '')
+        .trim()
+        .slice(0, 12),
+      min,
+      max,
+      color: hexColor(r && r.color) || PALETTE[i],
     };
   });
-  return { title: String(config.title || '').trim().slice(0, 60), icon: String(config.icon || '').trim().slice(0, 200), showTracks: config.showTracks !== false, rings };
+  return {
+    title: String(config.title || '')
+      .trim()
+      .slice(0, 60),
+    icon: String(config.icon || '')
+      .trim()
+      .slice(0, 200),
+    showTracks: config.showTracks !== false,
+    rings,
+  };
 }
 
 /** How full a ring is, 0 to 1, or null when the value is not a number. */
@@ -65,26 +85,45 @@ export function buildRingGauge(block = {}) {
   if (options.title) card.appendChild(el('div', 'rg-title', options.title));
   const dial = el('div', 'rg-dial');
   const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', 'rg-svg'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('class', 'rg-svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('aria-hidden', 'true');
   options.rings.forEach((ring, i) => {
     for (const cls of ['rg-track', 'rg-arc']) {
       const c = document.createElementNS(SVG_NS, 'circle');
-      c.setAttribute('class', cls); c.setAttribute('cx', '50'); c.setAttribute('cy', '50'); c.setAttribute('r', String(ringRadius(i)));
-      c.setAttribute('fill', 'none'); c.setAttribute('stroke-width', String(RING_WIDTH)); c.setAttribute('pathLength', '100');
+      c.setAttribute('class', cls);
+      c.setAttribute('cx', '50');
+      c.setAttribute('cy', '50');
+      c.setAttribute('r', String(ringRadius(i)));
+      c.setAttribute('fill', 'none');
+      c.setAttribute('stroke-width', String(RING_WIDTH));
+      c.setAttribute('pathLength', '100');
       c.setAttribute('transform', 'rotate(-90 50 50)');
-      if (cls === 'rg-arc') { c.setAttribute('stroke-linecap', 'round'); c.setAttribute('stroke-dasharray', '0 100'); c.style.stroke = ring.color; c.dataset.ring = String(i); }
-      else c.hidden = !options.showTracks;
+      if (cls === 'rg-arc') {
+        c.setAttribute('stroke-linecap', 'round');
+        c.setAttribute('stroke-dasharray', '0 100');
+        c.style.stroke = ring.color;
+        c.dataset.ring = String(i);
+      } else c.hidden = !options.showTracks;
       svg.appendChild(c);
     }
   });
   dial.appendChild(svg);
   const center = el('div', 'rg-center');
-  if (options.icon) { const icon = tileIcon(options.icon); if (icon) { icon.classList.add('rg-icon'); center.appendChild(icon); } }
+  if (options.icon) {
+    const icon = tileIcon(options.icon);
+    if (icon) {
+      icon.classList.add('rg-icon');
+      center.appendChild(icon);
+    }
+  }
   options.rings.slice(0, 2).forEach((ring, i) => {
     if (i === 1) center.appendChild(el('div', 'rg-divider'));
     const read = el('div', `rg-read rg-read-${i}`);
-    const label = el('span', 'rg-label', ring.label); if (i === 0) label.style.color = ring.color;
-    const value = el('span', 'rg-value', '—'); if (i === 1) value.style.color = ring.color;
+    const label = el('span', 'rg-label', ring.label);
+    if (i === 0) label.style.color = ring.color;
+    const value = el('span', 'rg-value', '—');
+    if (i === 1) value.style.color = ring.color;
     read.append(label, value);
     center.appendChild(read);
   });
@@ -94,8 +133,10 @@ export function buildRingGauge(block = {}) {
   if (extra.length) {
     const legend = el('div', 'rg-legend');
     extra.forEach((ring, k) => {
-      const item = el('span', 'rg-leg-item'); item.dataset.ring = String(k + 2);
-      const dot = el('i', 'rg-leg-dot'); dot.style.background = ring.color;
+      const item = el('span', 'rg-leg-item');
+      item.dataset.ring = String(k + 2);
+      const dot = el('i', 'rg-leg-dot');
+      dot.style.background = ring.color;
       item.append(dot, el('span', 'rg-leg-label', ring.label), el('b', 'rg-leg-value', '—'));
       legend.appendChild(item);
     });
@@ -107,7 +148,12 @@ export function buildRingGauge(block = {}) {
 export function updateRingGauge(state) {
   const metrics = (state && state.metrics) || {};
   document.querySelectorAll('.ring-gauge-card').forEach(card => {
-    let options; try { options = JSON.parse(card.dataset.ringCfg); } catch (e) { return; }
+    let options;
+    try {
+      options = JSON.parse(card.dataset.ringCfg);
+    } catch (e) {
+      return;
+    }
     options.rings.forEach((ring, i) => {
       const entry = ring.metric ? metrics[ring.metric] : undefined;
       const raw = entry ? entry.value : undefined;
@@ -116,10 +162,13 @@ export function updateRingGauge(state) {
       if (arc) {
         const len = frac == null ? 0 : frac * 100;
         arc.setAttribute('stroke-dasharray', `${len.toFixed(2)} 100`);
-        arc.style.visibility = len < 0.4 ? 'hidden' : '';   // a zero-length round cap would still draw a dot
+        arc.style.visibility = len < 0.4 ? 'hidden' : ''; // a zero-length round cap would still draw a dot
       }
       const text = raw === undefined ? '—' : formatMetric(raw, ring.unit || (entry && entry.unit) || '').text;
-      const target = i < 2 ? card.querySelector(`.rg-read-${i} .rg-value`) : card.querySelector(`.rg-leg-item[data-ring="${i}"] .rg-leg-value`);
+      const target =
+        i < 2
+          ? card.querySelector(`.rg-read-${i} .rg-value`)
+          : card.querySelector(`.rg-leg-item[data-ring="${i}"] .rg-leg-value`);
       if (target) target.textContent = text;
     });
   });
