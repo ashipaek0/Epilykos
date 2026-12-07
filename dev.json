@@ -1,27 +1,40 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47782732347.1",
-    "version": "1.3.16-dev+ee1f7f0",
-    "commit": "ee1f7f0b91dc1116967d86ee50a7650fef6f9d29",
-    "digest": "sha256:86ec72719eece2ca8a9ebe1d84d8e2c811f086aa8b5fc6a7075e2e410e3bdc46",
+    "buildId": "47819231281.1",
+    "version": "1.3.17-dev+d2e3598",
+    "commit": "d2e3598e2683c90ce3b6abd197412f3770fca685",
+    "digest": "sha256:1423b82dfa4e9f952915ac0efca6499d44b56af5932ee1073511d8fbb6f0d80f",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-07T08:42:08Z",
+    "builtAt": "2026-12-07T12:21:43Z",
     "kind": "release",
-    "notes": [
-      "Write the solar forecast notification in plain words, with a short form for phones",
-      "Add the AC coupling on/off control to the 24 V GETA profile",
-      "Add take load together and AC coupling controls and function enable bit readings to the LuxPower profiles"
-    ],
+    "notes": [],
     "attestation": {
-      "id": "77387175",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77387175",
+      "id": "77486985",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/77486985",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:86ec72719eece2ca8a9ebe1d84d8e2c811f086aa8b5fc6a7075e2e410e3bdc46"
+      "subject": "irunmole/epilykos@sha256:1423b82dfa4e9f952915ac0efca6499d44b56af5932ee1073511d8fbb6f0d80f"
     }
   },
   "history": [
+    {
+      "buildId": "47819231281.1",
+      "version": "1.3.17-dev+d2e3598",
+      "commit": "d2e3598e2683c90ce3b6abd197412f3770fca685",
+      "digest": "sha256:1423b82dfa4e9f952915ac0efca6499d44b56af5932ee1073511d8fbb6f0d80f",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-07T12:21:43Z",
+      "kind": "release",
+      "notes": [],
+      "attestation": {
+        "id": "77486985",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/77486985",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:1423b82dfa4e9f952915ac0efca6499d44b56af5932ee1073511d8fbb6f0d80f"
+      }
+    },
     {
       "buildId": "47782732347.1",
       "version": "1.3.16-dev+ee1f7f0",
@@ -613,25 +626,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:2f59e1df89506c74d4823001412634603000ae24d170f7343343a66619c462a5"
-      }
-    },
-    {
-      "buildId": "45875322032.1",
-      "version": "1.3.12-dev+4c0ab51",
-      "commit": "4c0ab51ac64fd182d1e9305ecd6c5e378e752739",
-      "digest": "sha256:cb615e6f5f30afae4eca80bd6228ba7d91ed68dc93722fc09a3f715878544be0",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-26T18:22:13Z",
-      "kind": "release",
-      "notes": [
-        "InfluxDB 5/7: write new readings (#457)"
-      ],
-      "attestation": {
-        "id": "72796371",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72796371",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:cb615e6f5f30afae4eca80bd6228ba7d91ed68dc93722fc09a3f715878544be0"
       }
     }
   ]
