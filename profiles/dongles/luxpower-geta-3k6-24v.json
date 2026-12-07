@@ -1186,6 +1186,97 @@
       "scale": 1,
       "unit": "A",
       "label": "Max Generator Charge Current"
+    },
+    {
+      "name": "buzzer_flag",
+      "register": "0x006E",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "bit": 7,
+      "scale": 1,
+      "unit": "",
+      "key_suffix": "#b7",
+      "label": "Buzzer (1 = on)",
+      "evidence": "H_FUNCTION_ENABLE_3 bit 7 (BuzzerEn)"
+    },
+    {
+      "name": "take_load_together_flag",
+      "register": "0x006E",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "bit": 10,
+      "scale": 1,
+      "unit": "",
+      "key_suffix": "#b10",
+      "label": "Take Load Together (1 = on)",
+      "evidence": "H_FUNCTION_ENABLE_3 bit 10 (TakeLoadTogether)"
+    },
+    {
+      "name": "on_grid_working_mode_flag",
+      "register": "0x006E",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "bit": 11,
+      "scale": 1,
+      "unit": "",
+      "key_suffix": "#b11",
+      "label": "On-Grid Working Mode (1 = on)",
+      "evidence": "H_FUNCTION_ENABLE_3 bit 11 (OnGridWorkingMode)"
+    },
+    {
+      "name": "green_mode_flag",
+      "register": "0x006E",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "bit": 14,
+      "scale": 1,
+      "unit": "",
+      "key_suffix": "#b14",
+      "label": "Green Mode (1 = on)",
+      "evidence": "H_FUNCTION_ENABLE_3 bit 14 (GreenModeEn)"
+    },
+    {
+      "name": "eco_mode_flag",
+      "register": "0x006E",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "bit": 15,
+      "scale": 1,
+      "unit": "",
+      "key_suffix": "#b15",
+      "label": "Eco Mode (1 = on)",
+      "evidence": "H_FUNCTION_ENABLE_3 bit 15 (EcoModeEn)"
+    },
+    {
+      "name": "battery_charge_control_by_voltage_flag",
+      "register": "0x00B3",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "bit": 9,
+      "scale": 1,
+      "unit": "",
+      "key_suffix": "#b9",
+      "label": "Battery Charge Control by Voltage (off = by SOC) (1 = on)",
+      "evidence": "H_FUNCTION_ENABLE_4 bit 9 (ubBatChgControl)"
+    },
+    {
+      "name": "battery_discharge_control_by_voltage_flag",
+      "register": "0x00B3",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "bit": 10,
+      "scale": 1,
+      "unit": "",
+      "key_suffix": "#b10",
+      "label": "Battery Discharge Control by Voltage (off = by SOC) (1 = on)",
+      "evidence": "H_FUNCTION_ENABLE_4 bit 10 (ubBatDischgControl)"
     }
   ],
   "read_ranges": {
@@ -1662,6 +1753,19 @@
       "family": "geta",
       "hardware_verified": false,
       "description": "How strict the inverter is about its AC input: Appliance accepts a wide voltage range, UPS a narrow one for faster switching, Generator suits a generator."
+    },
+    {
+      "name": "take_load_together_enabled",
+      "register": "0x006E",
+      "kind": "bitfield",
+      "mask": 1024,
+      "label": "Take load together",
+      "evidence": "H_FUNCTION_ENABLE_3 bit 10 (TakeLoadTogether)",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "geta",
+      "hardware_verified": false,
+      "description": "LuxPower's \"take load together\": the inverter and the grid supply the home's load together instead of one handing it all to the other. Check your inverter's manual for how your model uses it."
     }
   ]
 }

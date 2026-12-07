@@ -80,7 +80,7 @@ The generic profile now also reads what [ant0nkr/luxpower-ha-integration](https:
 New named controls use the same write path as the GETA ones (identity read, current value in range, expected value, other bits kept, full-word readback), and carry a `family`:
 
 - `geta` (the default, the twelve LuxCloud controls): single-phase/type 13 GETA identity only.
-- `luxpower` (the 38 added to the generic profile): any LuxPower identity, because the protocol document and the integration don't split these settings by model. `evidence` names the protocol register.
+- `luxpower` (the 44 added to the generic profile): any LuxPower identity, because the protocol document and the integration don't split these settings by model. `evidence` names the protocol register.
 
 | Added control | Holding word | Value |
 |---|---:|---|
@@ -90,11 +90,21 @@ New named controls use the same write path as the GETA ones (identity read, curr
 | Max charging, discharging and grid charging current | 101, 102, 168 | 0-140 A |
 | Export to grid | 21 bit 15 | on/off |
 | Fast zero export, charge last, buzzer, green mode, eco mode | 110 bits 1, 4, 7, 14, 15 | on/off |
+| Take load together | 110 bit 10 | on/off |
+| AC coupling | 179 bit 11 | on/off |
+| AC couple start and end SOC | 220, 221 | 0-100 % |
+| AC couple start and end voltage | 222, 223 (0.1 V) | 40-59.5 V, 42-80 V |
 | Grid charging rule | 120 bits 1-3 | off, time windows, battery voltage, battery level, or either with time windows |
 | Discharge stop rule, on-grid discharge stop rule, generator charging rule | 120 bits 4-5, 6, 7 | battery voltage, battery level (or both) |
 | Output priority, AC input mode | 145, 146 | battery/solar/grid first; appliance/UPS/generator |
 | Charge-first, forced-discharge and AC-first windows 1-3 | 76-81, 84-89, 152-157 | HH:MM |
 
-The 24 V GETA profile gets the twelve of these whose registers its own register table lists (67, 101, 102, 168, 21 bit 15, 110 bits 7/14/15, 120 bits 1-5, 145, 146), with the GETA identity check. None of them has been tried on hardware.
+The 24 V GETA profile gets the thirteen of these whose registers its own register table lists (67, 101, 102, 168, 21 bit 15, 110 bits 7/10/14/15, 120 bits 1-5, 145, 146), with the GETA identity check. None of them has been tried on hardware.
+
+AC coupling turns the generator port into an input for a grid-tied solar inverter wired to it. Turn it on only if one is connected there. It is the only bit of function enable 4 (179) that can be changed: the others hold CT direction, rapid shutdown, arc detection and grid-code switches, and no control writes the whole register. The integration allows an AC couple end SOC up to 255; this profile stops at 100. The 24 V GETA profile has no AC coupling controls, because the 24 V documents leave AC couple out.
+
+### Function enable bits
+
+Function enables 3 (110) and 4 (179) are also shown one bit at a time, as on/off readings named `<setting>_flag` (1 = on), with the bit names from the integration. In the generic profile: 110 bits 0-4, 7, 10, 11, 14 and 15 (PV grid off, fast zero export, micro-grid, shared battery, charge last, buzzer, take load together, on-grid working mode, green mode, eco mode) and 179 bits 0, 1, 3, 4 and 6-15 (AC and PV CT direction, battery wake-up / PV sell first, volt-watt, active power command, grid and generator peak shaving, charge and discharge control by voltage, AC coupling, PV arc detection, generator port as smart load, rapid shutdown disabled, on-grid always on). The multi-bit fields (110 bits 5-6, 8-9, 12-13) and the alarm-clear and trip-time-unit bits (179 bits 2, 5) are not shown as flags. The 24 V GETA profile shows only the bits its register table names: 110 bits 7, 10, 11, 14, 15 and 179 bits 9, 10. These are read-only; the raw words stay as they were.
 
 Not added: SOH and other second values in an already-mapped register (a source maps one metric to a register), the per-battery block at input 5000+, registers the integration flags as unresolved or contradicts itself on (136, 183, 206, 232, 252, 260, 261), the LCD password, the 7-day schedules (500-723, multi-register writes only), and controls for grid protection, identity, resets/standby, backup output, EPS voltage/frequency and battery voltage thresholds (the integration's voltage ranges are for 48 V and rescaled by a user-chosen class).

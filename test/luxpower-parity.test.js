@@ -36,9 +36,9 @@ function fake(words = {}) {
 }
 
 test('new controls are declared like the GETA ones: evidence, family, hardware-unverified, polled range', () => {
-  assert.equal(generic.geta_controls.length, 50);
-  assert.equal(added(generic).length, 38);
-  assert.equal(v24.geta_controls.length, 24);
+  assert.equal(generic.geta_controls.length, 56);   // 50, plus Take load together, AC coupling and its four limits
+  assert.equal(added(generic).length, 44);
+  assert.equal(v24.geta_controls.length, 25);       // 24, plus Take load together
   for (const [p, family] of [[generic, 'luxpower'], [v24, 'geta']]) {
     for (const w of added(p)) {
       assert.ok(w.evidence && w.label && w.description, w.name);
@@ -72,7 +72,7 @@ test('the 24 V profile only gets controls for registers its own register table l
 });
 
 test('no controls for grid protection, identity, resets, standby, backup output or EPS settings', () => {
-  const banned = new Set([11, 12, 13, 14, 15, 16, 19, 20, 22, 90, 91, 112, 113, 114, 119, 176, 179, 180, 225, 231]);
+  const banned = new Set([11, 12, 13, 14, 15, 16, 19, 20, 22, 90, 91, 112, 113, 114, 119, 176, 180, 225, 231]);
   for (let r = 23; r <= 63; r++) banned.add(r);
   for (let r = 92; r <= 97; r++) banned.add(r);
   for (let r = 181; r <= 193; r++) banned.add(r);
@@ -80,6 +80,10 @@ test('no controls for grid protection, identity, resets, standby, backup output 
     for (const w of [...p.geta_controls, ...p.writable_registers]) assert.ok(!banned.has(reg(w)), `${w.name} at ${w.register}`);
     // Register 21: only grid charging (7), forced discharge (10), charge first (11) and export (15).
     for (const w of p.geta_controls.filter(c => reg(c) === 21)) assert.ok([0x80, 0x400, 0x800, 0x8000].includes(w.mask), w.name);
+    // Register 179 (function enable 4) also holds CT direction, rapid shutdown, arc detection and grid-code switches:
+    // only AC coupling (bit 11) may be changed, and nothing may write the whole register.
+    for (const w of p.writable_registers) assert.notEqual(reg(w), 179, w.name);
+    for (const w of p.geta_controls.filter(c => reg(c) === 179)) assert.equal(w.mask, 0x800, w.name);
   }
 });
 
