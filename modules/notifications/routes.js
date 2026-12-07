@@ -374,7 +374,7 @@ function createRouter() {
     if (rule.kind === 'schedule') {
       // Send the real report now, ignoring any "only below" condition.
       const rep = await require('./index').buildReport(rule);
-      const out = await deliver({ title: rep.title, body: rep.body, severity: rule.severity || 'info', tag: 'test-' + rule.id }, rule.channels, rule, { force: true, retry: false });
+      const out = await deliver({ title: rep.title, body: rep.body, shortBody: rep.shortBody, severity: rule.severity || 'info', tag: 'test-' + rule.id }, rule.channels, rule, { force: true, retry: false });
       return res.json({ results: out, skipped: rep.skip || null });
     }
     const results = await deliver({ title: `Test: ${rule.name}`, body: 'This is how this rule\'s alerts will arrive.', severity: rule.severity || 'warning', tag: 'test-' + rule.id }, rule.channels, rule, { force: true, retry: false });

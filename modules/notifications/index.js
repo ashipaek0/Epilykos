@@ -180,10 +180,18 @@ async function buildReport(rule) {
   // (above the recent average) when the limit is what it fell below.
   const limit = rule.report === 'forecast' ? reports.forecastLimit(rule, r.data) : {};
   const skip = limit.skip || null;
-  // The rule's own name is the title; the report's title ("Tomorrow's solar
-  // forecast") leads the body so the day is never ambiguous.
-  const body = [rule.message, rule.name ? r.title : null, r.body, skip ? null : limit.line].filter(Boolean).join('\n');
-  return { title: rule.name || r.title, body, skip };
+  let { body, shortBody } = r;
+  // A forecast with a number is written again with the reason in it, in its full and short forms.
+  if (rule.report === 'forecast' && r.data && r.data.kwh != null && !skip) ({ body, shortBody } = reports.forecastText(r.data, limit));
+  // The rule's own name is the title. A report that doesn't name its day in its first line (a summary, or a forecast
+  // that isn't there) is led by its own title ("Tomorrow's solar forecast"), so the day is never ambiguous.
+  const join = lines => lines.filter(Boolean).join('\n');
+  return {
+    title: rule.name || r.title,
+    body: join([rule.message, rule.name && !shortBody ? r.title : null, body]),
+    shortBody: shortBody ? join([rule.message, shortBody]) : undefined,
+    skip,
+  };
 }
 
 /** Run every schedule rule due at `date` (local time). Returns the rules run. */
@@ -198,7 +206,7 @@ async function runSchedules(date = new Date()) {
     try {
       const rep = await buildReport(rule);
       if (rep.skip) { logger.debug(`notifications: "${rule.name}" skipped (${rep.skip})`); continue; }
-      await dispatcher.deliver({ title: rep.title, body: rep.body, severity: severityOf(rule, 'info'), tag: 'report-' + rule.id, rule: rule.name, path: '/' }, rule.channels, rule, { ignoreQuiet: true });
+      await dispatcher.deliver({ title: rep.title, body: rep.body, shortBody: rep.shortBody, severity: severityOf(rule, 'info'), tag: 'report-' + rule.id, rule: rule.name, path: '/' }, rule.channels, rule, { ignoreQuiet: true });
     } catch (e) {
       logger.warn(`notifications: scheduled report "${rule.name}" failed: ${e.message}`);
     }

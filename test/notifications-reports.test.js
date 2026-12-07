@@ -132,7 +132,9 @@ test('scheduled forecast report honours "only below"', async () => {
   assert.strictEqual((await notifications.runSchedules(at(19, 1))).length, 1);
   assert.strictEqual(sent.length, 1);
   assert.strictEqual(sent[0].msg.title, 'Low solar tomorrow', 'the rule name is the title');
-  assert.match(sent[0].msg.body, /^Tomorrow's solar forecast\n☀️ Expected: 3\.2 kWh \(peak 1\.1 kW\)/, 'report title leads the body');
+  assert.match(sent[0].msg.body, /^Your panels are expected to make 3\.2 kWh tomorrow\.\nYou asked to be told when that's under 5 kWh\./, 'what is expected, for which day, and why it was sent come first');
+  assert.match(sent[0].msg.body, /\n\nBusiest moment: up to 1\.1 kW · Forecast from Open-Meteo$/, 'the details come last');
+  assert.strictEqual(sent[0].msg.shortBody, 'Solar tomorrow: about 3.2 kWh\nYou set this alert for days under 5 kWh\nForecast: Open-Meteo', 'a short form for phones');
   assert.strictEqual((await notifications.runSchedules(at(19, 2))).length, 0, 'once a day');
   assert.strictEqual(store.getState().schedule.sf, today, 'last run persisted');
 
@@ -157,15 +159,17 @@ test('a limited forecast says why it was sent, and compares with recent solar an
   await notifications.runSchedules(at(19, 4));
   assert.strictEqual(sent.length, 1, 'below the limit, so it is sent');
   const body = sent[0].msg.body;
-  assert.match(body, /📊 128% of your 7-day average solar \(22\.5 kWh\)/, 'the average is of solar, and says so');
-  assert.match(body, /🏠 Your 7-day average use: 26 kWh/, 'with recent use beside it');
-  assert.match(body, /⚠️ Below your 30 kWh limit$/m, 'and the limit that made it a warning');
+  assert.match(body, /^You asked to be told when that's under 30 kWh\.$/m, 'the limit that made it a warning, as the user\'s own setting');
+  assert.match(body, /🏠 Your home usually uses about 26 kWh a day/, 'with recent use beside it');
+  assert.match(body, /✅ That should cover what your home usually uses/, 'and whether the forecast covers it');
+  assert.match(body, /📊 This past week your panels averaged 22\.5 kWh a day, so tomorrow is more than usual/, 'the average is of solar, in words');
   // Without a limit nothing is added.
   store.saveRules([{ ...rule, id: 'sl2', below_kwh: 0 }]);
   sent.length = 0;
   await notifications.runSchedules(at(19, 5));
   assert.strictEqual(sent.length, 1);
-  assert.doesNotMatch(sent[0].msg.body, /limit/);
+  assert.doesNotMatch(sent[0].msg.body, /asked to be told/);
+  assert.doesNotMatch(sent[0].msg.shortBody, /You set this alert/);
   store.saveRules([]);
 });
 
@@ -182,21 +186,66 @@ test('a forecast limit can be a number of kWh or a share of the 7-day average so
   };
   assert.strictEqual(await run({ below_mode: 'avg_solar', below_pct: 100 }), null, '128% of the average solar is not below it');
   const b130 = await run({ below_mode: 'avg_solar', below_pct: 130 });
-  assert.match(b130, /⚠️ Below 130% of your 7-day average solar \(22\.5 kWh\)$/m);
+  assert.match(b130, /^You asked to be told when that's under 130% of your panels' daily average this past week \(22\.5 kWh\)\.$/m);
   assert.strictEqual(await run({ below_mode: 'avg_use', below_pct: 100 }), null, 'above the average use');
-  assert.match(await run({ below_mode: 'avg_use', below_pct: 120 }), /⚠️ Below 120% of your 7-day average use \(26 kWh\)$/m);
+  assert.match(await run({ below_mode: 'avg_use', below_pct: 120 }), /^You asked to be told when that's under 120% of what your home usually uses \(26 kWh\)\.$/m);
   assert.strictEqual(await run({ below_mode: 'kwh', below_kwh: 20 }), null, 'a number still works');
-  assert.match(await run({ below_mode: 'kwh', below_kwh: 30 }), /Below your 30 kWh limit/);
-  assert.match(await run({ below_pct: 50, below_kwh: 30 }), /Below your 30 kWh limit/, 'no mode is a number of kWh, as before');
+  assert.match(await run({ below_mode: 'kwh', below_kwh: 30 }), /under 30 kWh\./);
+  assert.match(await run({ below_pct: 50, below_kwh: 30 }), /under 30 kWh\./, 'no mode is a number of kWh, as before');
   store.saveRules([]);
 
   // The decision on its own: a share of an average needs the average.
   const lim = reports.forecastLimit;
   assert.deepStrictEqual(lim({ below_mode: 'avg_use', below_pct: 100 }, { kwh: 10, average_kwh: 20, average_use_kwh: null }), { skip: 'no 7-day average use yet' });
   assert.deepStrictEqual(lim({ below_mode: 'avg_solar' }, { kwh: null, average_kwh: 20 }), { skip: 'no forecast available' });
-  assert.match(lim({ below_mode: 'avg_solar' }, { kwh: 10, average_kwh: 20 }).line, /Below your 7-day average solar \(20 kWh\)/, 'no percent given is 100');
+  assert.deepStrictEqual(lim({ below_mode: 'avg_solar' }, { kwh: 10, average_kwh: 20 }), {
+    line: "You asked to be told when that's under your panels' daily average this past week (20 kWh).",
+    short: 'You set this alert for days under your usual solar (20 kWh)',
+  }, 'no percent given is 100');
+  assert.strictEqual(lim({ below_mode: 'avg_use', below_pct: 80 }, { kwh: 10, average_use_kwh: 20 }).short, 'You set this alert for days under 80% of your usual use (20 kWh)');
   assert.deepStrictEqual(lim({ below_kwh: 0 }, { kwh: 99 }), {}, '0 kWh = no limit');
-  assert.deepStrictEqual(lim({ below_mode: 'bogus', below_kwh: 5 }, { kwh: 3 }), { line: '⚠️ Below your 5 kWh limit' }, 'an unknown mode is a number of kWh');
+  assert.deepStrictEqual(lim({ below_mode: 'bogus', below_kwh: 5 }, { kwh: 3 }).short, 'You set this alert for days under 5 kWh', 'an unknown mode is a number of kWh');
+});
+
+test('the forecast message reads plainly: the full form and the short one for phones', () => {
+  const { forecastText, forecastLimit, dayString } = reports;
+  // The example from the owner's screenshot: today, 17.5 kWh expected, 1.6 kWh so far, a 30 kWh limit.
+  const data = { date: dayString(0), kwh: 17.5, peak_kw: 2.9, average_kwh: 17.3, average_use_kwh: 26.5, so_far: 1.6, source: 'Solcast' };
+  const { body, shortBody } = forecastText(data, forecastLimit({ below_kwh: 30 }, data));
+  assert.strictEqual(body, [
+    'Your panels are expected to make 17.5 kWh today.',
+    "You asked to be told when that's under 30 kWh.",
+    '',
+    '☀️ Made so far today: 1.6 kWh',
+    '🏠 Your home usually uses about 26.5 kWh a day',
+    '🔋 So about 9 kWh will need to come from your battery or the grid',
+    '📊 This past week your panels averaged 17.3 kWh a day, so today is about normal',
+    '',
+    'Busiest moment: up to 2.9 kW · Forecast from Solcast',
+  ].join('\n'));
+  assert.strictEqual(shortBody, [
+    'Solar today: about 17.5 kWh (1.6 kWh so far)',
+    'Your home uses: about 26.5 kWh a day',
+    'About 9 kWh will come from battery or grid',
+    'You set this alert for days under 30 kWh',
+    'Forecast: Solcast',
+  ].join('\n'));
+  // Without history, the lines that need it are left out; a low forecast reads "less than usual".
+  const bare = forecastText({ date: dayString(1), kwh: 4, peak_kw: 0, average_kwh: null, average_use_kwh: null, so_far: null, source: null });
+  assert.strictEqual(bare.body, 'Your panels are expected to make 4 kWh tomorrow.');
+  assert.strictEqual(bare.shortBody, 'Solar tomorrow: about 4 kWh');
+  assert.match(forecastText({ ...data, kwh: 10 }).body, /so today is less than usual/);
+});
+
+test('phone channels get the short form, the others the full one', () => {
+  const msg = { title: 'Low solar today', body: 'the full form', shortBody: 'the short form', severity: 'warning' };
+  const webpush = require('../modules/notifications/channels/webpush');
+  const ntfy = require('../modules/notifications/channels/ntfy');
+  const discord = require('../modules/notifications/channels/discord');
+  assert.strictEqual(JSON.parse(webpush.payloadFor(msg)).body, 'the short form');
+  assert.strictEqual(ntfy.buildRequest({ topic: 't' }, msg).body.message, 'the short form');
+  assert.strictEqual(discord.buildRequest({ webhook_url: 'https://discord.com/api/webhooks/1/x' }, msg).body.embeds[0].description, 'the full form');
+  assert.strictEqual(JSON.parse(webpush.payloadFor({ ...msg, shortBody: undefined })).body, 'the full form', 'a message without a short form is sent whole');
 });
 
 test('forecast rule limit settings are validated', () => {

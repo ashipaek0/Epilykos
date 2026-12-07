@@ -28,7 +28,7 @@ function buildRequest(config, msg) {
   const body = {
     topic: String(config.topic).trim(),
     title: String(msg.title || '').slice(0, 250),
-    message: String(msg.body || '').slice(0, 4000),
+    message: String(msg.shortBody || msg.body || '').slice(0, 4000),   // a phone shows only the first few lines
     priority: PRIORITY[msg.severity] || 3,
     tags: TAGS[msg.severity] || [],
   };
