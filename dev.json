@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47834696811.1",
-    "version": "1.3.17-dev+ef9a542",
-    "commit": "ef9a542b72b629e178e82946508eb678f4b74e4c",
-    "digest": "sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb",
+    "buildId": "47836252114.1",
+    "version": "1.3.17-dev+2a52879",
+    "commit": "2a528796fc921e9ef1ad59c85806f0ad499baa9f",
+    "digest": "sha256:a3dbb505b24589441497143b21bca1b11e6ecdc1c9e76e54890be34581561062",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-07T13:49:19Z",
+    "builtAt": "2026-12-07T13:58:02Z",
     "kind": "release",
     "notes": [
-      "Add grid peak shaving controls to the generic LuxPower profile"
+      "Escape the inverter kind in the setup wizard's more-inverters card"
     ],
     "attestation": {
-      "id": "77526300",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77526300",
+      "id": "77529438",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/77529438",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb"
+      "subject": "irunmole/epilykos@sha256:a3dbb505b24589441497143b21bca1b11e6ecdc1c9e76e54890be34581561062"
     }
   },
   "history": [
+    {
+      "buildId": "47836252114.1",
+      "version": "1.3.17-dev+2a52879",
+      "commit": "2a528796fc921e9ef1ad59c85806f0ad499baa9f",
+      "digest": "sha256:a3dbb505b24589441497143b21bca1b11e6ecdc1c9e76e54890be34581561062",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-07T13:58:02Z",
+      "kind": "release",
+      "notes": [
+        "Escape the inverter kind in the setup wizard's more-inverters card"
+      ],
+      "attestation": {
+        "id": "77529438",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/77529438",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:a3dbb505b24589441497143b21bca1b11e6ecdc1c9e76e54890be34581561062"
+      }
+    },
     {
       "buildId": "47834696811.1",
       "version": "1.3.17-dev+ef9a542",
@@ -612,25 +631,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:7bbd3dcd6aeabb4191f21920759968968a1b4c25e3bbcc95044809037d8a63bc"
-      }
-    },
-    {
-      "buildId": "45964214508.1",
-      "version": "1.3.12-dev+f73e626",
-      "commit": "f73e6267a6b8df1dbcb3af89f12596b4e1746c11",
-      "digest": "sha256:1af2716a9c1b1e5cc6033b298c1b77315f478c85d84a2d50b6db2da44df10a87",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-27T08:15:34Z",
-      "kind": "release",
-      "notes": [
-        "Settings → InfluxDB: Browse series (#460)"
-      ],
-      "attestation": {
-        "id": "72996898",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72996898",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:1af2716a9c1b1e5cc6033b298c1b77315f478c85d84a2d50b6db2da44df10a87"
       }
     }
   ]
