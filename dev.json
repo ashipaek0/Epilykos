@@ -1,23 +1,50 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47819231281.1",
-    "version": "1.3.17-dev+d2e3598",
-    "commit": "d2e3598e2683c90ce3b6abd197412f3770fca685",
-    "digest": "sha256:1423b82dfa4e9f952915ac0efca6499d44b56af5932ee1073511d8fbb6f0d80f",
+    "buildId": "47834648951.1",
+    "version": "1.3.17-dev+c011fce",
+    "commit": "c011fced18517828c212b9b142df162b7a6b5530",
+    "digest": "sha256:73bd0a1a90daf6b64f3d3bc6106c7a2b056915f044d646bc5be7fcd52fe56ff6",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-07T12:21:43Z",
+    "builtAt": "2026-12-07T13:49:11Z",
     "kind": "release",
-    "notes": [],
+    "notes": [
+      "Add a keep-under automation action, and keep the forecast readings current",
+      "Say suspend instead of take over on the Automations page and in the activity log",
+      "Make the grid limit an ordinary automation with lower-by and raise-by actions",
+      "Add a grid draw limit automation and active hours for every automation"
+    ],
     "attestation": {
-      "id": "77486985",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77486985",
+      "id": "77525632",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/77525632",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:1423b82dfa4e9f952915ac0efca6499d44b56af5932ee1073511d8fbb6f0d80f"
+      "subject": "irunmole/epilykos@sha256:73bd0a1a90daf6b64f3d3bc6106c7a2b056915f044d646bc5be7fcd52fe56ff6"
     }
   },
   "history": [
+    {
+      "buildId": "47834648951.1",
+      "version": "1.3.17-dev+c011fce",
+      "commit": "c011fced18517828c212b9b142df162b7a6b5530",
+      "digest": "sha256:73bd0a1a90daf6b64f3d3bc6106c7a2b056915f044d646bc5be7fcd52fe56ff6",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-07T13:49:11Z",
+      "kind": "release",
+      "notes": [
+        "Add a keep-under automation action, and keep the forecast readings current",
+        "Say suspend instead of take over on the Automations page and in the activity log",
+        "Make the grid limit an ordinary automation with lower-by and raise-by actions",
+        "Add a grid draw limit automation and active hours for every automation"
+      ],
+      "attestation": {
+        "id": "77525632",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/77525632",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:73bd0a1a90daf6b64f3d3bc6106c7a2b056915f044d646bc5be7fcd52fe56ff6"
+      }
+    },
     {
       "buildId": "47819231281.1",
       "version": "1.3.17-dev+d2e3598",
@@ -607,25 +634,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:eb6a91fc470a1311add97f225ed576531559047ad4bdc37d7c4b053e150f5892"
-      }
-    },
-    {
-      "buildId": "45875788953.1",
-      "version": "1.3.12-dev+f6fe608",
-      "commit": "f6fe608878255203c1fbb442cb34303ad2b0e42d",
-      "digest": "sha256:2f59e1df89506c74d4823001412634603000ae24d170f7343343a66619c462a5",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-26T18:25:44Z",
-      "kind": "release",
-      "notes": [
-        "InfluxDB 6/7: fill gaps after a restart and once a day (#458)"
-      ],
-      "attestation": {
-        "id": "72797277",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72797277",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:2f59e1df89506c74d4823001412634603000ae24d170f7343343a66619c462a5"
       }
     }
   ]
