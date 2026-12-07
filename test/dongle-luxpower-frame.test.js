@@ -247,7 +247,7 @@ function parseAndCheck(buf, expect, label) {
     seen.add(pairKey);
   }
   assert.strictEqual(inputCount, 180, 'AC15: profile must hold exactly 180 input metrics (165 + 2 unmapped raws, issue #109; + 13 AFCI, HA parity)');
-  assert.strictEqual(holdingCount, 195, 'AC15: profile must hold exactly 195 holding metrics (18 + 40, issue #109; + 111, HA parity; + 2, the decoded inverter clock and its skew; + 24, one on/off reading per function-enable bit)');
+  assert.strictEqual(holdingCount, 196, 'AC15: profile must hold exactly 196 holding metrics (18 + 40, issue #109; + 111, HA parity; + 2, the decoded inverter clock and its skew; + 24, one on/off reading per function-enable bit; + 1, the grid peak shaving power)');
   assert.strictEqual(count2Count, 20, 'AC15: count:2 uint32 metric count must stay 20 (issue #109 adds no count:2)');
 
   const names = profile.metrics.map(m => m.name);

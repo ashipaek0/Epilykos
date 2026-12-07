@@ -36,8 +36,8 @@ function fake(words = {}) {
 }
 
 test('new controls are declared like the GETA ones: evidence, family, hardware-unverified, polled range', () => {
-  assert.equal(generic.geta_controls.length, 56);   // 50, plus Take load together, AC coupling and its four limits
-  assert.equal(added(generic).length, 44);
+  assert.equal(generic.geta_controls.length, 63);   // 50, plus Take load together, AC coupling and its four limits, and grid peak shaving (7)
+  assert.equal(added(generic).length, 51);
   assert.equal(v24.geta_controls.length, 26);       // 24, plus Take load together and AC coupling
   for (const [p, family] of [[generic, 'luxpower'], [v24, 'geta']]) {
     for (const w of added(p)) {
@@ -81,10 +81,13 @@ test('no controls for grid protection, identity, resets, standby, backup output 
     // Register 21: only grid charging (7), forced discharge (10), charge first (11) and export (15).
     for (const w of p.geta_controls.filter(c => reg(c) === 21)) assert.ok([0x80, 0x400, 0x800, 0x8000].includes(w.mask), w.name);
     // Register 179 (function enable 4) also holds CT direction, rapid shutdown, arc detection and grid-code switches:
-    // only AC coupling (bit 11) may be changed, and nothing may write the whole register.
+    // only AC coupling (bit 11) and, on the generic profile, grid peak shaving (bit 7) may be changed, and nothing may
+    // write the whole register.
     for (const w of p.writable_registers) assert.notEqual(reg(w), 179, w.name);
-    for (const w of p.geta_controls.filter(c => reg(c) === 179)) assert.equal(w.mask, 0x800, w.name);
+    for (const w of p.geta_controls.filter(c => reg(c) === 179)) assert.ok([0x800, ...(p === generic ? [0x80] : [])].includes(w.mask), w.name);
   }
+  // The GETA app has no peak shaving: the 24 V GETA profile offers none of it.
+  assert.ok(!v24.geta_controls.some(c => /peak_shaving/.test(c.name)));
 });
 
 test('numeric controls use the documented ranges and refuse anything else', () => {
@@ -249,9 +252,16 @@ test('new registers decode with the integration\'s scales and signs', () => {
 
 test('registers the integration itself flags as unresolved, packed or private are not added', () => {
   const holding = new Set(generic.metrics.filter(m => m.register_type === 'holding').map(reg));
-  // 252 (W vs A), 260 (0.1 V vs V), 261 (one register, two meanings), 206/232 (W vs 0.1 kW), 183 (main count vs ms),
+  // 252 (W vs A), 260 (0.1 V vs V), 261 (one register, two meanings), 232 (W vs 0.1 kW), 183 (main count vs ms),
   // 136 (named over-frequency, described as under-frequency),
   // 16/132/235 (two values in one register), 225 (LCD password), 245 (flash size), 248-251 (WattNode meter setup).
-  for (const r of [16, 132, 136, 183, 206, 225, 232, 235, 245, 248, 249, 250, 251, 252, 260, 261]) assert.ok(!holding.has(r), `holding ${r}`);
+  for (const r of [16, 132, 136, 183, 225, 232, 235, 245, 248, 249, 250, 251, 252, 260, 261]) assert.ok(!holding.has(r), `holding ${r}`);
+  // 206 (grid peak shaving power) has the same W vs 0.1 kW conflict, settled as 0.1 kW: the integration's own setting
+  // for it (0-25.5 kW, x10) and the peak shaving schedule (668+, 0.1 kW) agree; only its register list says W.
+  const ps = generic.metrics.find(m => m.register_type === 'holding' && reg(m) === 206);
+  assert.deepStrictEqual([ps.scale, ps.unit], [0.1, 'kW']);
+  const psc = generic.geta_controls.find(c => reg(c) === 206);
+  assert.deepStrictEqual([psc.scale, psc.min, psc.max, psc.unit], [0.1, 0, 25.5, 'kW']);
+  assert.match(psc.evidence, /register list says W/, 'the conflict is written down');
   assert.ok(!generic.metrics.some(m => m.register_type === 'input' && reg(m) >= 5000), 'per-battery block (5000+) not added');
 });
