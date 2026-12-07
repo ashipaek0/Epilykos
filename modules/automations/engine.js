@@ -255,7 +255,7 @@ function createEngine(deps) {
     try {
       if (deps.paused()) return { skipped: 'paused' };
       const nowMs = deps.now();
-      const autos = deps.list().filter(a => a.enabled && !(a.paused_until === -1 || a.paused_until > nowMs));   // taken over: left alone
+      const autos = deps.list().filter(a => a.enabled && !(a.paused_until === -1 || a.paused_until > nowMs));   // suspended: left alone
       if (!autos.length) return { ran: 0 };
       const metrics = deps.getMetrics();
       const catalog = deps.catalog();

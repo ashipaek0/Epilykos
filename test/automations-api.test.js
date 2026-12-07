@@ -102,7 +102,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
       engine.reset(); sent.length = 0;
       const t = await call('POST', `/api/automations/${id}/takeover`, { hours: 1 });
       assert.strictEqual(t.status, 200); assert.strictEqual(t.body.takenOver, true); assert.ok(t.body.paused_until > Date.now());
-      await engine.tick(); assert.strictEqual(sent.length, 0, 'taken over: left alone');
+      await engine.tick(); assert.strictEqual(sent.length, 0, 'suspended: left alone');
       const until = await call('POST', `/api/automations/${id}/takeover`, { untilResumed: true });
       assert.strictEqual(until.body.paused_until, -1); assert.strictEqual(until.body.takenOver, true);
       assert.strictEqual((await call('GET', '/api/automations')).body.automations[0].takenOver, true);
@@ -138,7 +138,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
       assert.strictEqual((await call('DELETE', `/api/automations/${id}`)).status, 404);
       assert.ok(Array.isArray((await call('GET', '/api/automations/runs?limit=5')).body.runs));
       const labels = require('../modules/deviceControls').recentLog(50).filter(r => r.source === 'automations').map(r => r.label);
-      for (const l of ['Automation created', 'Automation turned on', 'Automation turned off', 'Automation taken over', 'Automation resumed', 'Automation deleted', 'Automations paused']) assert.ok(labels.includes(l), l);
+      for (const l of ['Automation created', 'Automation turned on', 'Automation turned off', 'Automation suspended', 'Automation resumed', 'Automation deleted', 'Automations paused']) assert.ok(labels.includes(l), l);
     });
   } finally { server.close(); }
   checks.done(passed);

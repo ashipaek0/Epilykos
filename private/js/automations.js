@@ -1,5 +1,5 @@
 /**
- * Automations page: list, editor, test, take over, pause all and the run log.
+ * Automations page: list, editor, test, suspend, pause all and the run log.
  * The server checks everything again; this page explains it in plain words.
  *
  * @module automations
@@ -114,7 +114,7 @@ function sentence(a) {
 function statusOf(a) {
   if (!a.enabled) return { text: 'Off', cls: '' };
   if (data.paused) return { text: 'All paused', cls: '' };
-  if (a.takenOver) return { text: a.paused_until === -1 ? 'Taken over' : 'Taken over until ' + new Date(a.paused_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), cls: '' };
+  if (a.takenOver) return { text: a.paused_until === -1 ? 'Suspended' : 'Suspended until ' + new Date(a.paused_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), cls: '' };
   const s = a.status;
   if (!s) return { text: 'Starting', cls: 'is-warn' };
   if (s.note) return { text: s.pending ? 'Waiting' : 'Waiting for data', cls: 'is-warn' };
@@ -123,7 +123,7 @@ function statusOf(a) {
 }
 async function takeOver(a, how) {
   const r = await api('POST', `/${a.id}/takeover`, how);
-  say('au-msg', r.ok ? `You have taken over from "${a.name}". It will not change anything until ${how.untilResumed ? 'you resume it' : 'the hour is up'}.` : r.data.error, !r.ok);
+  say('au-msg', r.ok ? `You have suspended "${a.name}". It will not change anything until ${how.untilResumed ? 'you resume it' : 'the hour is up'}.` : r.data.error, !r.ok);
   load();
 }
 function card(a) {
