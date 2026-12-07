@@ -72,9 +72,9 @@ const lastLog = () => controls.recentLog(1)[0];
 
     await check('the settings list: existing battery levels plus separately gated named controls', () => {
       const lux = controls.listDevices().find(d => d.name === 'Lux');
-      assert.strictEqual(lux.settings.length, 64);
-      assert.strictEqual(lux.settings.filter(s => s.geta_control).length, 56);
-      assert.strictEqual(lux.settings.filter(s => s.family === 'luxpower').length, 44);
+      assert.strictEqual(lux.settings.length, 71);
+      assert.strictEqual(lux.settings.filter(s => s.geta_control).length, 63);
+      assert.strictEqual(lux.settings.filter(s => s.family === 'luxpower').length, 51);
       assert.ok(lux.settings.filter(s => !s.geta_control).every(s => s.unit === '%' && s.min >= 0 && s.max <= 100));
       assert.ok(!lux.settings.some(s => /eps_(voltage|frequency)/.test(s.name)));
       assert.ok(controls.listDevices().some(d => d.kind === 'modbus' && d.name === 'Meter' && d.rawWrites));
