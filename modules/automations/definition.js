@@ -13,6 +13,11 @@
  *                     a time, at most once every `every_s` seconds while its branch applies, not below / above `limit`;
  *                     `only` { metric, operator: gt|gte|lt|lte, value } holds it still unless that reading agrees too
  *                     (so "raise once the draw is under 2,300 W" leaves a gap below a 2,500 W limit where nothing moves)
+ *                     or { target, op:'keep_under', metric, max, margin, negative, low, high, step_down, step_up, every_s }:
+ *                     while its branch applies, keep the reading `metric` under `max` by turning the setting down a step
+ *                     (not below `low`) when it is over, and back up (not above its normal value `high`) once the
+ *                     reading is `margin` under; when the branch stops applying the setting goes back to `high`, once.
+ *                     `negative`: the reading is negative when it should count as positive (grid import as -2,000 W)
  *   window            active hours { from:'HH:MM', to:'HH:MM', days? }, on top of the conditions however they are
  *                     joined: outside them the conditions count as not met (so "otherwise" applies)
  *
@@ -36,12 +41,14 @@ function checkStep(step, catalog, where, errors) {
   const entry = step && findTarget(catalog, step.target);
   if (!entry) { errors.push(`${where}: that device or setting is not available`); return null; }
   if (!entry.ops.includes(step.op)) {
-    const what = step.op === 'set' ? 'set to a value' : step.op === 'lower' || step.op === 'raise' ? `${step.op === 'lower' ? 'lowered' : 'raised'} a step at a time` : 'turned ' + step.op;
+    const what = step.op === 'set' ? 'set to a value' : step.op === 'lower' || step.op === 'raise' ? `${step.op === 'lower' ? 'lowered' : 'raised'} a step at a time`
+      : step.op === 'keep_under' ? 'turned down to keep a reading under a value' : 'turned ' + step.op;
     errors.push(`${where}: ${entry.label} cannot be ${what}`);
     return null;
   }
   const out = { target: { source: entry.source, device: entry.device, entity: entry.entity }, op: step.op };
   if (step.op === 'lower' || step.op === 'raise') return checkAdjust(step, entry, out, where, errors);
+  if (step.op === 'keep_under') return checkKeepUnder(step, entry, out, where, errors);
   if (step.op !== 'set') return out;
   const v = step.value;
   if (entry.kind === 'number') {
@@ -85,6 +92,46 @@ function checkAdjust(step, entry, out, where, errors) {
   }
   if (errors.length > n0) return null;
   return { ...out, by, limit, every_s: Math.round(every), ...(only ? { only } : {}) };
+}
+
+/**
+ * A "keep … under" step: the reading and its limit, the range the setting may move in, and how it moves. The margin
+ * (10% of the limit), the steps (a fifth and a twentieth of the range) and the interval (60 s) have defaults.
+ */
+function checkKeepUnder(step, entry, out, where, errors) {
+  const n0 = errors.length;
+  const blank = v => v === undefined || v === null || v === '';
+  const unit = entry.unit ? ' ' + entry.unit : '';
+  const inRange = n => (!isNum(entry.min) || n >= entry.min) && (!isNum(entry.max) || n <= entry.max);
+  const onStep = n => !(entry.step > 0) || Math.abs((n - (isNum(entry.min) ? entry.min : 0)) / entry.step - Math.round((n - (isNum(entry.min) ? entry.min : 0)) / entry.step)) < 1e-6;
+  const snap = n => { const st = entry.step > 0 ? entry.step : 0; return st ? Math.max(st, Math.round(n / st) * st) : Math.round(n * 1000) / 1000; };
+
+  if (typeof step.metric !== 'string' || !step.metric) errors.push(`${where}: choose the reading to keep under a value`);
+  const max = toNum(step.max);
+  if (max === null) errors.push(`${where}: give the value to keep the reading under`);
+  const margin = blank(step.margin) ? (max === null ? null : Math.abs(max) * 0.1) : toNum(step.margin);
+  if (margin === null || margin < 0) errors.push(`${where}: the margin must be a number from 0`);
+  const low = toNum(step.low), high = toNum(step.high);
+  for (const [n, label] of [[low, 'lowest'], [high, 'normal']]) {
+    if (n === null) errors.push(`${where}: give the ${label} value for ${entry.label}`);
+    else if (!inRange(n)) errors.push(`${where}: the ${label} value must be between ${entry.min} and ${entry.max}${unit}`);
+    else if (!onStep(n)) errors.push(`${where}: ${entry.label} goes in steps of ${entry.step}`);
+  }
+  if (low !== null && high !== null && low >= high) errors.push(`${where}: the lowest value must be below the normal value`);
+  const range = low !== null && high !== null && high > low ? high - low : null;
+  const steps = {};
+  for (const [key, label, share] of [['step_down', 'down', 5], ['step_up', 'up', 20]]) {
+    const n = blank(step[key]) ? (range === null ? null : snap(range / share)) : toNum(step[key]);
+    if (range === null) continue;
+    if (n === null || n <= 0) errors.push(`${where}: the step ${label} must be a number above 0`);
+    else if (n > range) errors.push(`${where}: the step ${label} must be at most ${range}${unit}`);
+    else if (entry.step > 0 && Math.abs(n / entry.step - Math.round(n / entry.step)) > 1e-6) errors.push(`${where}: ${entry.label} goes in steps of ${entry.step}`);
+    else steps[key] = n;
+  }
+  const every = blank(step.every_s) ? DEFAULT_EVERY_S : toNum(step.every_s);
+  if (every === null || every < 30 || every > 3600) errors.push(`${where}: the time between changes must be 30 to 3600 seconds`);
+  if (errors.length > n0) return null;
+  return { ...out, metric: step.metric, max, margin, negative: step.negative === true, low, high, ...steps, every_s: Math.round(every) };
 }
 
 /** @returns {{ ok: boolean, errors: string[], def: object|null }} def is the cleaned copy */

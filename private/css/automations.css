@@ -76,9 +76,7 @@ html.dt body.st .au-inline input, html.dt body.st .au-inline select, html.dt bod
 .au-nowline { padding-bottom: 6px; margin-top: -4px; }
 .au-nowline .au-now { padding: 0; font-size: .82rem; }
 
-/* "New grid limit" sits beside "New automation". */
-.au-new-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-
 /* A "lower by" / "raise by" action: its numbers, and its optional "only while", each on one line under the action. */
 .au-adjust, .au-only { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 html.dt body.st .au-only select { width: auto; min-width: 0; flex: 0 1 auto; }
+.au-check { display: inline-flex; align-items: center; gap: 6px; }

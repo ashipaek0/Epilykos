@@ -94,6 +94,10 @@ function stepText(s) {
     const opt = t && t.options && t.options.find(o => o.value === String(s.value));
     return `set ${name} to ${opt ? opt.label : s.value}${t && t.unit && !opt ? ' ' + t.unit : ''}`;
   }
+  if (s.op === 'keep_under') {
+    const u = t && t.unit ? ' ' + t.unit : '';
+    return `keep ${s.metric} under ${s.max}${unitOfMetric(s.metric)} by turning ${name} down (its normal value is ${s.high}${u}, never below ${s.low}${u})`;
+  }
   if (ADJUST.includes(s.op)) {
     const u = t && t.unit ? ' ' + t.unit : '';
     const only = s.only && s.only.metric ? `, only while ${s.only.metric} ${OPS[s.only.operator]} ${s.only.value}${unitOfMetric(s.only.metric)}` : '';
@@ -107,6 +111,14 @@ function sentence(a) {
   const when = a.when.map(condText).join(a.join === 'any' ? ' or ' : ' and ');
   const parts = [h('span', {}, a.window ? h('b', {}, `Between ${a.window.from} and ${a.window.to}${a.window.days ? ' on ' + a.window.days.map(d => DAYS[d]).join(', ') : ''}`) : null, a.window ? ', when ' : 'When ', h('b', {}, when), a.for_s ? ` for ${forText(a.for_s)}` : '', ': ', h('b', {}, a.then.map(stepText).join('; then ')), '.')];
   if (a.else && a.else.length) parts.push(a.window ? ' Otherwise, and outside those hours: ' : ' Otherwise: ', h('b', {}, a.else.map(stepText).join('; then ')), '.');
+  // A "keep … under" setting goes back to normal when its side stops applying (unless the other side sets it itself).
+  const key = t => t && `${t.source}|${t.device}|${t.entity}`;
+  for (const [mine, other] of [[a.then, a.else || []], [a.else || [], a.then]]) {
+    for (const st of mine.filter(x => x.op === 'keep_under' && !other.some(y => key(y.target) === key(x.target)))) {
+      const t = targetOf(st.target);
+      parts.push(` When ${mine === a.then ? 'the conditions stop holding' : 'they hold'}, ${t ? t.label : st.target.entity} goes back to ${st.high}${t && t.unit ? ' ' + t.unit : ''}.`);
+    }
+  }
   return parts;
 }
 
@@ -200,14 +212,11 @@ async function testIt(a) {
 // Laid out as the sentence it makes: When (one line per condition), Then, Otherwise (one line per action).
 const blankCond = () => ({ type: 'metric', metric: '', operator: 'gt', value: '' });
 const blankStep = () => ({ target: null, op: 'on', value: '' });
-function openEditor(a, preset) {
+function openEditor(a) {
   editingId = a ? a.id : null;
   draft = a ? JSON.parse(JSON.stringify({ name: a.name, enabled: a.enabled, join: a.join, for_s: a.for_s, max_age_s: a.max_age_s, window: a.window || null, when: a.when, then: a.then, else: a.else || [] }))
-    : preset || { name: '', enabled: false, join: 'all', for_s: 0, max_age_s: 900, window: null, when: [blankCond()], then: [blankStep()], else: [] };
-  $('au-editor-title').textContent = a ? `Edit "${a.name}"` : preset ? 'New grid limit' : 'New automation';
-  $('au-editor-lede').textContent = preset
-    ? 'Lowers a setting a step at a time while the grid supplies more than the limit, and raises it again once there is room. Choose the setting in both actions, for example the inverter\'s maximum grid charging current. It can only turn down what that setting controls: if the rest of the house alone draws more than the limit, the setting stays at its lowest and the automation says so.'
-    : 'Say when it should act and what it should do. It keeps your devices that way while the conditions hold.';
+    : { name: '', enabled: false, join: 'all', for_s: 0, max_age_s: 900, window: null, when: [blankCond()], then: [blankStep()], else: [] };
+  $('au-editor-title').textContent = a ? `Edit "${a.name}"` : 'New automation';
   $('au-editor').hidden = false;
   drawEditor();
   $('au-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -218,7 +227,8 @@ const num = v => (v === '' || v === null || v === undefined ? '' : v);
 function field(label, input, cls) { const id = 'au-f' + Math.random().toString(36).slice(2, 8); input.id = id; return h('div', { class: 'st-field ' + (cls || '') }, h('label', { for: id }, label), input); }
 
 const filled = v => v !== '' && v !== null && v !== undefined;
-const stepReady = x => x.target && (x.op === 'set' ? filled(x.value) : ADJUST.includes(x.op) ? filled(x.by) && filled(x.limit) : true);
+const stepReady = x => x.target && (x.op === 'set' ? filled(x.value) : ADJUST.includes(x.op) ? filled(x.by) && filled(x.limit)
+  : x.op === 'keep_under' ? filled(x.metric) && filled(x.max) && filled(x.low) && filled(x.high) : true);
 
 /** The sentence under the name, as far as the draft is filled in. */
 function updateSummary() {
@@ -320,6 +330,42 @@ function onlyLine(s) {
     h('button', { type: 'button', class: 'st-btn st-btn-danger-text', onclick: () => { delete s.only; drawEditor(true); updateSummary(); } }, 'Remove'),
     h('span', { class: 'au-hint' }, '· otherwise it holds still'));
 }
+/**
+ * "Keep grid_power under 2000 W by turning it down, never below 0 A; its normal value is 100 A", with the finer points
+ * (steps, interval, margin, a reading that is negative for import) behind "More".
+ */
+function keepUnderInputs(entry, s) {
+  const u = entry.unit ? h('span', { class: 'au-t' }, entry.unit) : null;
+  const n = (key, label, attrs) => h('input', { class: 'au-num', type: 'number', 'aria-label': label, value: num(s[key]), onchange: touch(e => { s[key] = e.target.value; }), ...attrs });
+  const st = { step: entry.step || 'any', min: entry.min, max: entry.max };
+  const names = catalog.metrics.map(m => m.name).sort((x, y) => (/grid/i.test(y) - /grid/i.test(x)) || x.localeCompare(y));
+  if (s.metric && !names.includes(s.metric)) names.unshift(s.metric);
+  const max = Number(s.max), margin = filled(s.margin) ? Number(s.margin) : Math.abs(max) * 0.1;
+  const more = s._more ? h('div', { class: 'au-sub au-adjust' },
+    'Turn it down', n('step_down', 'Step down', { min: entry.step || 0, step: entry.step || 'any', placeholder: 'auto' }), entry.unit ? h('span', { class: 'au-t' }, entry.unit) : null,
+    'and up', n('step_up', 'Step up', { min: entry.step || 0, step: entry.step || 'any', placeholder: 'auto' }), entry.unit ? h('span', { class: 'au-t' }, entry.unit) : null,
+    'at a time, at most every', n('every_s', 'Seconds between changes', { min: 30, max: 3600, step: 1 }), 'seconds. Back up once it is under',
+    h('input', { class: 'au-num', type: 'number', 'aria-label': 'Level the reading has to fall below before the setting goes back up', value: Number.isFinite(max) && Number.isFinite(margin) ? Math.round((max - margin) * 1000) / 1000 : '',
+      onchange: touch(e => { const x = Number(e.target.value); s.margin = e.target.value === '' || !Number.isFinite(x) || !Number.isFinite(max) ? '' : String(Math.max(0, max - x)); }) }),
+    h('span', { class: 'au-t' }, unitOfMetric(s.metric).trim()),
+    h('label', { class: 'au-check' }, h('input', { type: 'checkbox', checked: !!s.negative, onchange: touch(e => { s.negative = e.target.checked; }) }), ' The reading is negative when it should count (for example grid import shown as −2,000 W)')) : null;
+  return [
+    h('div', { class: 'au-sub au-only' }, 'Keep',
+      h('select', { 'aria-label': 'Reading', onchange: touch(e => { s.metric = e.target.value; }) }, s.metric ? null : h('option', { value: '' }, 'Choose a reading…'), names.map(nm => h('option', { value: nm, selected: s.metric === nm }, nm))),
+      'under', h('input', { class: 'au-num', 'aria-label': 'Value to keep the reading under', inputmode: 'decimal', value: num(s.max), onchange: touch(e => { s.max = e.target.value; }) }), h('span', { class: 'au-t' }, unitOfMetric(s.metric).trim())),
+    h('div', { class: 'au-sub au-adjust' }, 'by turning it down, never below', n('low', 'Lowest value', st), u, '· its normal value is', n('high', 'Normal value', st), entry.unit ? h('span', { class: 'au-t' }, entry.unit) : null,
+      h('button', { type: 'button', class: 'st-btn au-more', 'aria-expanded': String(!!s._more), onclick: () => { s._more = !s._more; drawEditor(true); } }, 'More')),
+    more,
+    h('div', { class: 'au-sub' }, h('span', { class: 'au-hint' }, 'It turns it down while the reading is over, and back up when there is room. When the conditions stop holding it goes back to its normal value.')),
+  ];
+}
+function keepDefaults(entry, s) {
+  if (!filled(s.metric)) s.metric = (catalog.metrics.find(m => /grid/i.test(m.name) && /power/i.test(m.name)) || {}).name || '';
+  if (!filled(s.low)) s.low = entry.min;
+  if (!filled(s.high)) s.high = entry.max;
+  if (!filled(s.every_s)) s.every_s = 60;
+}
+
 /** Sensible first numbers for a lower/raise step from the setting's range: a fifth of it down, a twentieth up. */
 function adjustDefaults(entry, s) {
   const st = entry.step > 0 ? entry.step : 1, snap = n => Math.max(st, Math.round(n / st) * st);
@@ -346,6 +392,7 @@ function stepRow(list, s, i) {
     if (!t || !t.ops.includes(s.op)) s.op = t ? t.ops[0] : 'on';
     s.value = '';
     if (t && ADJUST.includes(s.op)) adjustDefaults(t, s);
+    if (t && s.op === 'keep_under') keepDefaults(t, s);
     // A lower step and a raise step at the same place on the other side move the same setting (the grid limit).
     const other = list === draft.then ? draft.else : draft.then, twin = other[i];
     if (t && twin && !twin.target && ADJUST.includes(s.op) && ADJUST.includes(twin.op) && t.ops.includes(twin.op)) {
@@ -354,10 +401,16 @@ function stepRow(list, s, i) {
     drawEditor(true); updateSummary();
   } }, h('option', { value: '' }, 'Choose a device or setting…'),
   groups.map(g => h('optgroup', { label: g }, catalog.targets.filter(t => t.group === g).map(t => h('option', { value: t.key, selected: !!entry && entry.key === t.key }, t.label)))));
-  const OP_LABELS = { set: 'Set to', on: 'Turn on', off: 'Turn off', lower: 'Lower by', raise: 'Raise by' };
-  const opSel = entry ? h('select', { 'aria-label': 'Action', onchange: e => { s.op = e.target.value; if (ADJUST.includes(s.op)) adjustDefaults(entry, s); drawEditor(true); updateSummary(); } },
+  const OP_LABELS = { set: 'Set to', on: 'Turn on', off: 'Turn off', lower: 'Lower by', raise: 'Raise by', keep_under: 'Keep a reading under' };
+  const opSel = entry ? h('select', { 'aria-label': 'Action', onchange: e => {
+    s.op = e.target.value;
+    if (ADJUST.includes(s.op)) adjustDefaults(entry, s);
+    if (s.op === 'keep_under') keepDefaults(entry, s);
+    drawEditor(true); updateSummary();
+  } },
     entry.ops.map(o => h('option', { value: o, selected: s.op === o }, OP_LABELS[o] || o))) : null;
   const row = h('div', { class: 'au-line' }, h('span', { class: 'au-idx' }, String(i + 1)), h('div', { class: 'au-c' }, sel), h('div', { class: 'au-c' }, opSel), h('div', { class: 'au-c' }, valueInput(entry, s)), lineButtons(list, i, 'action'));
+  if (entry && s.op === 'keep_under') return h('div', { class: 'au-cond' }, row, keepUnderInputs(entry, s));
   return entry && ADJUST.includes(s.op) ? h('div', { class: 'au-cond' }, row, adjustInputs(entry, s), onlyLine(s)) : row;
 }
 
@@ -407,6 +460,11 @@ function clean() {
   for (const k of ['then', 'else']) {
     c[k] = c[k].filter(s => s.target).map(s => {
       if (s.op === 'set') return s;
+      if (s.op === 'keep_under') {
+        const out = { target: s.target, op: s.op, metric: s.metric, max: s.max, low: s.low, high: s.high, negative: !!s.negative };
+        for (const k of ['margin', 'step_down', 'step_up', 'every_s']) if (filled(s[k])) out[k] = s[k];   // blank: worked out by the server
+        return out;
+      }
       if (!ADJUST.includes(s.op)) return { target: s.target, op: s.op };
       const out = { target: s.target, op: s.op, by: s.by, limit: s.limit, every_s: s.every_s };
       if (s.only) out.only = s.only;
@@ -424,7 +482,6 @@ $('au-form').addEventListener('submit', async e => {
   closeEditor(); load();
 });
 $('au-new').addEventListener('click', () => openEditor(null));
-$('au-new-limit').addEventListener('click', openGridLimit);
 
 /**
  * "Only at certain times": the draft's active hours (draft.window), for both kinds of automation. `redraw` draws the
@@ -445,21 +502,6 @@ function hoursBlock(redraw, changed, help) {
     w ? [h('div', { class: 'au-inline' }, 'Between', h('input', { type: 'time', 'aria-label': 'From', value: w.from, onchange: e => { w.from = e.target.value; changed(); } }), 'and', h('input', { type: 'time', 'aria-label': 'To', value: w.to, onchange: e => { w.to = e.target.value; changed(); } })),
       h('div', { class: 'au-sub' }, 'On these days', days),
       h('p', { class: 'st-help' }, help)] : h('p', { class: 'st-help' }, 'Otherwise it works all day, every day.'));
-}
-
-// ── Grid limit ──
-/**
- * "New grid limit" fills in an ordinary automation: lower a setting while the grid supplies more than the limit, and
- * raise it again (only once the draw is 200 W under the limit, so nothing moves in between) when it doesn't.
- */
-function openGridLimit() {
-  const grid = (catalog.metrics.find(m => /grid/i.test(m.name) && /power/i.test(m.name)) || {}).name || '';
-  openEditor(null, {
-    name: 'Keep grid draw under 2,500 W', enabled: false, join: 'all', for_s: 0, max_age_s: 120, window: null,
-    when: [{ type: 'metric', metric: grid, operator: 'gt', value: 2500 }],
-    then: [{ target: null, op: 'lower', by: '', limit: '', every_s: 60 }],
-    else: [{ target: null, op: 'raise', by: '', limit: '', every_s: 60, only: { metric: grid, operator: 'lt', value: 2300 } }],
-  });
 }
 
 // ── Log ──
