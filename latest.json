@@ -1,23 +1,54 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "47828831852.1",
-    "version": "1.3.16",
-    "commit": "d2e3598e2683c90ce3b6abd197412f3770fca685",
-    "digest": "sha256:8249705cd39d9fec75f6e4b1be75f76ebec3430d1161409482e221d8c3541656",
+    "buildId": "47841707109.1",
+    "version": "1.3.17",
+    "commit": "ad4b8c0df69cbc061990c21b8a3682a624b4f1ef",
+    "digest": "sha256:c63bddf7ebdb7b5d9a0b55bdf9e7362c6cc93c0a542be9a0fc866b249a175b04",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-07T13:17:14Z",
-    "kind": "rebuild",
-    "notes": [],
+    "builtAt": "2026-12-07T14:25:52Z",
+    "kind": "release",
+    "notes": [
+      "Escape the inverter kind in the setup wizard's more-inverters card",
+      "Add grid peak shaving controls to the generic LuxPower profile",
+      "Add a keep-under automation action, and keep the forecast readings current",
+      "Say suspend instead of take over on the Automations page and in the activity log",
+      "Make the grid limit an ordinary automation with lower-by and raise-by actions",
+      "Add a grid draw limit automation and active hours for every automation"
+    ],
     "attestation": {
-      "id": "77511226",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77511226",
+      "id": "77543438",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/77543438",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:8249705cd39d9fec75f6e4b1be75f76ebec3430d1161409482e221d8c3541656"
+      "subject": "irunmole/epilykos@sha256:c63bddf7ebdb7b5d9a0b55bdf9e7362c6cc93c0a542be9a0fc866b249a175b04"
     }
   },
   "history": [
+    {
+      "buildId": "47841707109.1",
+      "version": "1.3.17",
+      "commit": "ad4b8c0df69cbc061990c21b8a3682a624b4f1ef",
+      "digest": "sha256:c63bddf7ebdb7b5d9a0b55bdf9e7362c6cc93c0a542be9a0fc866b249a175b04",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-07T14:25:52Z",
+      "kind": "release",
+      "notes": [
+        "Escape the inverter kind in the setup wizard's more-inverters card",
+        "Add grid peak shaving controls to the generic LuxPower profile",
+        "Add a keep-under automation action, and keep the forecast readings current",
+        "Say suspend instead of take over on the Automations page and in the activity log",
+        "Make the grid limit an ordinary automation with lower-by and raise-by actions",
+        "Add a grid draw limit automation and active hours for every automation"
+      ],
+      "attestation": {
+        "id": "77543438",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/77543438",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:c63bddf7ebdb7b5d9a0b55bdf9e7362c6cc93c0a542be9a0fc866b249a175b04"
+      }
+    },
     {
       "buildId": "47828831852.1",
       "version": "1.3.16",
@@ -538,18 +569,6 @@
         "New cards: Ring gauge, Battery and Status list, and the remaining solar metric (#339)",
         "Solcast: current API and response format, and every weather and irradiance value (#338)",
         "Forecast notification: say why it was sent, and let the limit be kWh or a share of the 7-day average (#337)"
-      ]
-    },
-    {
-      "buildId": "43233017409.1",
-      "version": "1.2.6",
-      "commit": "ab791cdaa8c28dac64ff6c0cc997b24f3e1fdcf2",
-      "digest": "sha256:49f9e72646fa591ca9dc86d957d525fd5a1d37d0bb4f43d315b9f6a5e606bbdc",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-12T14:02:21Z",
-      "kind": "release",
-      "notes": [
-        "Combined metrics: Average per day, for any metric (#335)"
       ]
     }
   ]
