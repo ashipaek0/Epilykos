@@ -1,28 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47834648951.1",
-    "version": "1.3.17-dev+c011fce",
-    "commit": "c011fced18517828c212b9b142df162b7a6b5530",
-    "digest": "sha256:73bd0a1a90daf6b64f3d3bc6106c7a2b056915f044d646bc5be7fcd52fe56ff6",
+    "buildId": "47834696811.1",
+    "version": "1.3.17-dev+ef9a542",
+    "commit": "ef9a542b72b629e178e82946508eb678f4b74e4c",
+    "digest": "sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-07T13:49:11Z",
+    "builtAt": "2026-12-07T13:49:19Z",
     "kind": "release",
     "notes": [
-      "Add a keep-under automation action, and keep the forecast readings current",
-      "Say suspend instead of take over on the Automations page and in the activity log",
-      "Make the grid limit an ordinary automation with lower-by and raise-by actions",
-      "Add a grid draw limit automation and active hours for every automation"
+      "Add grid peak shaving controls to the generic LuxPower profile"
     ],
     "attestation": {
-      "id": "77525632",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77525632",
+      "id": "77526300",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/77526300",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:73bd0a1a90daf6b64f3d3bc6106c7a2b056915f044d646bc5be7fcd52fe56ff6"
+      "subject": "irunmole/epilykos@sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb"
     }
   },
   "history": [
+    {
+      "buildId": "47834696811.1",
+      "version": "1.3.17-dev+ef9a542",
+      "commit": "ef9a542b72b629e178e82946508eb678f4b74e4c",
+      "digest": "sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-07T13:49:19Z",
+      "kind": "release",
+      "notes": [
+        "Add grid peak shaving controls to the generic LuxPower profile"
+      ],
+      "attestation": {
+        "id": "77526300",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/77526300",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb"
+      }
+    },
     {
       "buildId": "47834648951.1",
       "version": "1.3.17-dev+c011fce",
@@ -615,25 +631,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:1af2716a9c1b1e5cc6033b298c1b77315f478c85d84a2d50b6db2da44df10a87"
-      }
-    },
-    {
-      "buildId": "45876220344.1",
-      "version": "1.3.12-dev+5d51ab0",
-      "commit": "5d51ab0a892b570dbb6edcfa4a92e01f691c3da3",
-      "digest": "sha256:eb6a91fc470a1311add97f225ed576531559047ad4bdc37d7c4b053e150f5892",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-26T18:29:03Z",
-      "kind": "release",
-      "notes": [
-        "InfluxDB 7/7: docs, in-app help and attack-suite checks (#459)"
-      ],
-      "attestation": {
-        "id": "72799233",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/72799233",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:eb6a91fc470a1311add97f225ed576531559047ad4bdc37d7c4b053e150f5892"
       }
     }
   ]
