@@ -26,7 +26,7 @@ function targets(config, devices) {
 function payloadFor(msg) {
   return JSON.stringify({
     title: msg.title,
-    body: msg.body,
+    body: msg.shortBody || msg.body,   // a phone shows only the first few lines
     severity: msg.severity,
     tag: msg.tag || 'epilykos',
     // The path (on this Epilykos) is what a click opens; a full address only when no path was given.

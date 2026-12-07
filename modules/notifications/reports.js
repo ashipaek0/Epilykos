@@ -115,7 +115,6 @@ async function forecastReport(which = 'tomorrow') {
   }
   const day = (forecast.daily || []).find(d => d.date === date);
   if (!day) return { title: `${dayLabel(date)}'s solar forecast`, body: 'The forecast does not cover this day yet.', data: { date, kwh: null } };
-  const lines = [`☀️ Expected: ${kwh(day.total_kwh)} (peak ${round(day.peak_kw, 1)} kW)`];
   // Compare with the last 7 days' actual solar generation and use, so a "low" forecast can be judged against both.
   let avg = null, avgUse = null;
   try {
@@ -126,14 +125,59 @@ async function forecastReport(which = 'tomorrow') {
     const mean = key => { const v = rows.map(r => r[key]).filter(x => x > 0); return v.length >= 3 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
     avg = mean('daily_solar'); avgUse = mean('daily_consumption');
   } catch (_) { /* no history yet */ }
-  if (avg) {
-    const pct = Math.round(day.total_kwh / avg * 100);
-    lines.push(`📊 ${pct}% of your 7-day average solar (${kwh(avg)})`);
+  const data = {
+    date, kwh: day.total_kwh, peak_kw: day.peak_kw, average_kwh: avg, average_use_kwh: avgUse,
+    so_far: which === 'today' && day.actual_so_far != null ? day.actual_so_far : null,
+    source: forecast.source_label || null,
+  };
+  const { body, shortBody } = forecastText(data);
+  return { title: `${dayLabel(date)}'s solar forecast`, body, shortBody, data };
+}
+
+/** "today" or "tomorrow", for the middle of a sentence. */
+function dayWord(date) {
+  const label = dayLabel(date);
+  return label === 'Today' || label === 'Tomorrow' ? label.toLowerCase() : `on ${label}`;
+}
+
+/**
+ * The words of a forecast message, written for people who don't think in kWh: every number says what it is, the gap
+ * between the forecast and the home's usual use is worked out for them, and the technical details go last.
+ * `limit` is forecastLimit()'s answer: its `line` and `short` say why the message was sent.
+ *   body       the full message (the dashboard list, Telegram, Discord, webhooks)
+ *   shortBody  a few short lines for phone notifications (web push, ntfy), which only show the first few
+ */
+function forecastText(d, limit = {}) {
+  const day = dayWord(d.date);
+  const use = d.average_use_kwh;
+  const gap = use ? use - d.kwh : null;
+  const covered = gap !== null && gap < 0.5;
+
+  const opening = [`Your panels are expected to make ${kwh(d.kwh)} ${day}.`];
+  if (limit.line) opening.push(limit.line);
+  const details = [];
+  if (d.so_far != null) details.push(`☀️ Made so far today: ${kwh(d.so_far)}`);
+  if (use) {
+    details.push(`🏠 Your home usually uses about ${kwh(use)} a day`);
+    details.push(covered ? '✅ That should cover what your home usually uses' : `🔋 So about ${kwh(gap)} will need to come from your battery or the grid`);
   }
-  if (avgUse) lines.push(`🏠 Your 7-day average use: ${kwh(avgUse)}`);
-  if (which === 'today' && day.actual_so_far != null) lines.push(`So far: ${kwh(day.actual_so_far)}`);
-  if (forecast.source_label) lines.push(`Source: ${forecast.source_label}`);
-  return { title: `${dayLabel(date)}'s solar forecast`, body: lines.join('\n'), data: { date, kwh: day.total_kwh, peak_kw: day.peak_kw, average_kwh: avg, average_use_kwh: avgUse } };
+  if (d.average_kwh) {
+    const pct = d.kwh / d.average_kwh * 100;
+    const how = pct < 90 ? 'less than usual' : pct > 110 ? 'more than usual' : 'about normal';
+    details.push(`📊 This past week your panels averaged ${kwh(d.average_kwh)} a day, so ${day} is ${how}`);
+  }
+  const smallPrint = [d.peak_kw ? `Busiest moment: up to ${round(d.peak_kw, 1)} kW` : null, d.source ? `Forecast from ${d.source}` : null]
+    .filter(Boolean).join(' · ');
+  const body = [opening.join('\n'), details.join('\n'), smallPrint].filter(Boolean).join('\n\n');
+
+  const short = [`Solar ${day}: about ${kwh(d.kwh)}${d.so_far != null ? ` (${kwh(d.so_far)} so far)` : ''}`];
+  if (use) {
+    short.push(`Your home uses: about ${kwh(use)} a day`);
+    short.push(covered ? 'Should cover your usual use' : `About ${kwh(gap)} will come from battery or grid`);
+  }
+  if (limit.short) short.push(limit.short);
+  if (d.source) short.push(`Forecast: ${d.source}`);
+  return { body, shortBody: short.join('\n') };
 }
 
 /** What a forecast rule's "only below" can compare with: a fixed number of kWh, or a share of a 7-day average. */
@@ -141,7 +185,7 @@ const BELOW_MODES = ['kwh', 'avg_solar', 'avg_use'];
 
 /**
  * Whether a forecast rule's limit lets the report through: { skip } (a reason) when it should not be sent,
- * { line } (the reason it was sent, for the message) when it should, {} when the rule has no limit.
+ * { line, short } (why it was sent, for the full and the short message) when it should, {} when the rule has no limit.
  * Modes: 'kwh' (below `below_kwh`; 0 = no limit), 'avg_solar' / 'avg_use' (below `below_pct` percent, 100 by default, of
  * the 7-day average solar generation / use). A relative limit needs the average, so without enough history it sends nothing.
  */
@@ -152,7 +196,7 @@ function forecastLimit(rule, data) {
     if (!(limit > 0)) return {};
     if (data.kwh === null || data.kwh === undefined) return { skip: 'no forecast available' };
     if (data.kwh >= limit) return { skip: `forecast ${data.kwh} kWh is not below ${limit} kWh` };
-    return { line: `⚠️ Below your ${limit} kWh limit` };
+    return { line: `You asked to be told when that's under ${limit} kWh.`, short: `You set this alert for days under ${limit} kWh` };
   }
   const pct = Number(rule.below_pct) > 0 ? Number(rule.below_pct) : 100;
   const solarBase = mode === 'avg_solar';
@@ -161,7 +205,10 @@ function forecastLimit(rule, data) {
   if (data.kwh === null || data.kwh === undefined) return { skip: 'no forecast available' };
   if (!base) return { skip: `no 7-day average ${what} yet` };
   if (data.kwh >= base * pct / 100) return { skip: `forecast ${data.kwh} kWh is not below ${pct}% of the 7-day average ${what} (${round(base, 1)} kWh)` };
-  return { line: `⚠️ Below ${pct === 100 ? 'your' : pct + '% of your'} 7-day average ${what} (${kwh(base)})` };
+  const share = pct === 100 ? '' : `${pct}% of `;
+  return solarBase
+    ? { line: `You asked to be told when that's under ${share}your panels' daily average this past week (${kwh(base)}).`, short: `You set this alert for days under ${share}your usual solar (${kwh(base)})` }
+    : { line: `You asked to be told when that's under ${share}what your home usually uses (${kwh(base)}).`, short: `You set this alert for days under ${share}your usual use (${kwh(base)})` };
 }
 
 function roleMetrics() {
@@ -224,4 +271,4 @@ const REPORTS = {
   status: { label: 'Current status', days: [], build: () => statusReport() },
 };
 
-module.exports = { REPORTS, BELOW_MODES, forecastLimit, daySummary, forecastReport, statusReport, gridOnSeconds, dayString, dayBounds, hm };
+module.exports = { REPORTS, BELOW_MODES, forecastLimit, forecastText, daySummary, forecastReport, statusReport, gridOnSeconds, dayString, dayBounds, hm };
