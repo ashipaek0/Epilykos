@@ -237,6 +237,7 @@ const base = over => ({ name: 'Geyser on sun', enabled: true, when: [{ type: 'me
     assert.deepStrictEqual(c.find(e => e.entity === 'light.lamp').ops, ['on', 'off']);
     assert.deepStrictEqual(c.find(e => e.entity === 'select.mode').ops, ['set']);
     assert.strictEqual(c.find(e => e.entity === 'number.level').kind, 'number');
+    assert.deepStrictEqual(c.find(e => e.entity === 'number.level').ops, ['set', 'lower', 'raise'], 'a number can also be moved a step at a time');
     assert.ok(!c.find(e => e.entity === 'scene.x'), 'one-shot scenes are not states');
     assert.ok(!c.some(e => e.source === 'mqtt' && e.entity === 'cmnd/fan/POWER' && !e.ops.includes('on')));
   });

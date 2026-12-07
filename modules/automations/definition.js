@@ -9,6 +9,10 @@
  *   metric condition  { type:'metric', metric, operator: gt|gte|lt|lte|eq|neq, value, hysteresis?, max_age_s? }
  *   time window       { type:'time', from:'HH:MM', to:'HH:MM', days?: [0..6] }   (0 = Sunday; to < from crosses midnight)
  *   step              { target:{source,device,entity}, op:'on'|'off'|'set', value? }
+ *                     or, for a number setting, { target, op:'lower'|'raise', by, limit, every_s, only? }: move it `by` at
+ *                     a time, at most once every `every_s` seconds while its branch applies, not below / above `limit`;
+ *                     `only` { metric, operator: gt|gte|lt|lte, value } holds it still unless that reading agrees too
+ *                     (so "raise once the draw is under 2,300 W" leaves a gap below a 2,500 W limit where nothing moves)
  *   window            active hours { from:'HH:MM', to:'HH:MM', days? }, on top of the conditions however they are
  *                     joined: outside them the conditions count as not met (so "otherwise" applies)
  *
@@ -17,12 +21,12 @@
  * action (e.g. grid charging is three settings): they run in order.
  */
 const { findTarget } = require('./catalog');
-const { validateLimit } = require('./limit');
 const { validateWindow } = require('./evaluate');
 
 const OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'neq'];
 const MAX_CONDITIONS = 6, MAX_STEPS = 10;
 const DEFAULT_MAX_AGE_S = 900;
+const DEFAULT_EVERY_S = 60;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
@@ -31,8 +35,13 @@ const toNum = v => (isNum(v) ? v : (typeof v === 'string' && v.trim() !== '' && 
 function checkStep(step, catalog, where, errors) {
   const entry = step && findTarget(catalog, step.target);
   if (!entry) { errors.push(`${where}: that device or setting is not available`); return null; }
-  if (!entry.ops.includes(step.op)) { errors.push(`${where}: ${entry.label} cannot be ${step.op === 'set' ? 'set to a value' : 'turned ' + step.op}`); return null; }
+  if (!entry.ops.includes(step.op)) {
+    const what = step.op === 'set' ? 'set to a value' : step.op === 'lower' || step.op === 'raise' ? `${step.op === 'lower' ? 'lowered' : 'raised'} a step at a time` : 'turned ' + step.op;
+    errors.push(`${where}: ${entry.label} cannot be ${what}`);
+    return null;
+  }
   const out = { target: { source: entry.source, device: entry.device, entity: entry.entity }, op: step.op };
+  if (step.op === 'lower' || step.op === 'raise') return checkAdjust(step, entry, out, where, errors);
   if (step.op !== 'set') return out;
   const v = step.value;
   if (entry.kind === 'number') {
@@ -51,9 +60,35 @@ function checkStep(step, catalog, where, errors) {
   return out;
 }
 
+/** A "lower by" / "raise by" step: how far each change moves it, the value it stops at, and how often it may change. */
+function checkAdjust(step, entry, out, where, errors) {
+  const by = toNum(step.by), limit = toNum(step.limit);
+  const every = step.every_s === undefined || step.every_s === null || step.every_s === '' ? DEFAULT_EVERY_S : toNum(step.every_s);
+  const unit = entry.unit ? ' ' + entry.unit : '';
+  const onStep = n => !(entry.step > 0) || Math.abs(n / entry.step - Math.round(n / entry.step)) < 1e-6;
+  const n0 = errors.length;
+  if (by === null || by <= 0) errors.push(`${where}: say how much to ${step.op} ${entry.label} by each time`);
+  else if (!onStep(by)) errors.push(`${where}: ${entry.label} goes in steps of ${entry.step}`);
+  else if (isNum(entry.min) && isNum(entry.max) && by > entry.max - entry.min) errors.push(`${where}: a step of ${by}${unit} is more than the whole range of ${entry.label}`);
+  const which = step.op === 'lower' ? 'lowest' : 'highest';
+  if (limit === null) errors.push(`${where}: give the ${which} value for ${entry.label}`);
+  else if (isNum(entry.min) && isNum(entry.max) && (limit < entry.min || limit > entry.max)) errors.push(`${where}: the ${which} value must be between ${entry.min} and ${entry.max}${unit}`);
+  else if (entry.step > 0 && isNum(entry.min) && !onStep(limit - entry.min)) errors.push(`${where}: ${entry.label} goes in steps of ${entry.step}`);
+  if (every === null || every < 30 || every > 3600) errors.push(`${where}: the time between changes must be 30 to 3600 seconds`);
+  let only = null;
+  if (step.only !== undefined && step.only !== null) {
+    const o = step.only, v = o && toNum(o.value);
+    if (!o || typeof o.metric !== 'string' || !o.metric) errors.push(`${where}: choose the reading for "only while"`);
+    else if (!['gt', 'gte', 'lt', 'lte'].includes(o.operator)) errors.push(`${where}: "only while" must be above or below a value`);
+    else if (v === null) errors.push(`${where}: "only while" needs a number`);
+    else only = { metric: o.metric, operator: o.operator, value: v };
+  }
+  if (errors.length > n0) return null;
+  return { ...out, by, limit, every_s: Math.round(every), ...(only ? { only } : {}) };
+}
+
 /** @returns {{ ok: boolean, errors: string[], def: object|null }} def is the cleaned copy */
 function validateDefinition(input, catalog) {
-  if (input && input.type === 'limit') return validateLimit(input, catalog);   // "keep grid draw under X" (limit.js)
   const errors = [];
   const d = input && typeof input === 'object' ? input : {};
   const name = typeof d.name === 'string' ? d.name.trim().slice(0, 80) : '';
