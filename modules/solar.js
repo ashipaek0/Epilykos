@@ -1500,6 +1500,24 @@ async function testForecast(opts) {
   return { source, arrays: arrays.length, capacity_kwp: +capacityKwp.toFixed(2), today_estimate_kwh: result.kwh.toFixed(2), peak_kw: result.peak.toFixed(2) };
 }
 
+// ── Keeping the forecast readings current ──
+// The forecast readings (forecast_solar_today, forecast_solar_remaining, solcast_*) are published whenever the forecast
+// is asked for. Without a dashboard open nothing asks, and they go stale: an automation then ignores them. So the forecast
+// is asked for in the background every 15 minutes. It is cached for three hours, so this adds no Solcast requests.
+const FORECAST_REFRESH_MS = 15 * 60 * 1000;
+let forecastRefreshTimer = null;
+async function refreshForecastReadings() {
+  try { await getSolarForecast(); } catch (e) { logger.debug(`[forecast] background refresh: ${e.message}`); }
+}
+function startForecastRefresh() {
+  if (forecastRefreshTimer) return;
+  const first = setTimeout(refreshForecastReadings, 60 * 1000);   // after start-up has settled
+  if (first.unref) first.unref();
+  forecastRefreshTimer = setInterval(refreshForecastReadings, FORECAST_REFRESH_MS);
+  if (forecastRefreshTimer.unref) forecastRefreshTimer.unref();
+}
+function stopForecastRefresh() { if (forecastRefreshTimer) clearInterval(forecastRefreshTimer); forecastRefreshTimer = null; }
+
 module.exports = {
   // Solcast
   solcastPvUrl, solcastWeatherUrl, solcastRooftopUrl, SOLCAST_FORMAT,
@@ -1526,4 +1544,6 @@ module.exports = {
   resolveRestSource, REST_DEFAULT_ALIASES,
   // Today's production and the forecast
   computeSolarForDate, computeTodaySolar, getSolarForecast, testForecast,
+  // Background refresh of the forecast readings
+  startForecastRefresh, stopForecastRefresh, refreshForecastReadings, FORECAST_REFRESH_MS,
 };

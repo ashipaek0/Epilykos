@@ -3458,6 +3458,17 @@
       "label": "Grid Type (code; split-phase and three-phase models use different lists)"
     },
     {
+      "name": "grid_peak_shaving_power",
+      "register": "0x00CE",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "scale": 0.1,
+      "unit": "kW",
+      "label": "Grid Peak Shaving Power",
+      "evidence": "H_GRID_PEAK_SHAVING_POWER (206): 0.1 kW, as the integration's setting (0-25.5 kW); its register list says W"
+    },
+    {
       "name": "grid_peak_shaving_soc",
       "register": "0x00CF",
       "register_type": "holding",
@@ -4811,6 +4822,100 @@
       "family": "luxpower",
       "hardware_verified": false,
       "description": "As \"AC coupling stops at\", for batteries controlled by voltage rather than charge level."
+    },
+    {
+      "name": "grid_peak_shaving_enabled",
+      "register": "0x00B3",
+      "kind": "bitfield",
+      "mask": 128,
+      "label": "Grid peak shaving",
+      "evidence": "H_FUNCTION_ENABLE_4 bit 7 (ubGridPeakShaving)",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "luxpower",
+      "hardware_verified": false,
+      "description": "Uses the battery to cover the home's load above \"Peak shaving: grid supplies at most\", so the grid supplies no more than that, until the battery falls to \"Peak shaving stops at\". Only some LuxPower models have it: the GETA app does not offer it."
+    },
+    {
+      "name": "grid_peak_shaving_power_limit",
+      "register": "0x00CE",
+      "kind": "value",
+      "unit": "kW",
+      "min": 0,
+      "max": 25.5,
+      "step": 0.1,
+      "scale": 0.1,
+      "label": "Peak shaving: grid supplies at most",
+      "evidence": "H_GRID_PEAK_SHAVING_POWER (206): 0.1 kW, as the integration's setting (0-25.5 kW); its register list says W",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "luxpower",
+      "hardware_verified": false,
+      "description": "With grid peak shaving on, the most the grid supplies; the battery covers the rest of the load. Read the current value first: if it looks a thousand times too big or small, the unit is not what this setting assumes, so don't change it."
+    },
+    {
+      "name": "grid_peak_shaving_stop_soc",
+      "register": "0x00CF",
+      "kind": "value",
+      "unit": "%",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "label": "Peak shaving stops at",
+      "evidence": "H_GRID_PEAK_SHAVING_SOC (207, %)",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "luxpower",
+      "hardware_verified": false,
+      "description": "The battery charge level at which grid peak shaving stops using the battery, and the grid supplies all the load again."
+    },
+    {
+      "name": "grid_peak_shaving_start_time",
+      "register": "0x00D1",
+      "kind": "time",
+      "label": "Peak shaving window 1 start",
+      "evidence": "H_PEAK_SHAVING_START_TIME (209)",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "luxpower",
+      "hardware_verified": false,
+      "description": "When grid peak shaving window 1 starts, on the inverter's clock."
+    },
+    {
+      "name": "grid_peak_shaving_end_time",
+      "register": "0x00D2",
+      "kind": "time",
+      "label": "Peak shaving window 1 end",
+      "evidence": "H_PEAK_SHAVING_END_TIME (210)",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "luxpower",
+      "hardware_verified": false,
+      "description": "When grid peak shaving window 1 ends, on the inverter's clock."
+    },
+    {
+      "name": "grid_peak_shaving_start_time_2",
+      "register": "0x00D3",
+      "kind": "time",
+      "label": "Peak shaving window 2 start",
+      "evidence": "H_PEAK_SHAVING_START_TIME_1 (211)",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "luxpower",
+      "hardware_verified": false,
+      "description": "When grid peak shaving window 2 starts, on the inverter's clock."
+    },
+    {
+      "name": "grid_peak_shaving_end_time_2",
+      "register": "0x00D4",
+      "kind": "time",
+      "label": "Peak shaving window 2 end",
+      "evidence": "H_PEAK_SHAVING_END_TIME_1 (212)",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "luxpower",
+      "hardware_verified": false,
+      "description": "When grid peak shaving window 2 ends, on the inverter's clock."
     }
   ]
 }

@@ -16,7 +16,7 @@ const METRIC = 'forecast_solar_remaining';
 const TODAY_METRIC = 'forecast_solar_today';
 const MIN_INTERVAL_MS = 60 * 1000;
 let lastAt = 0;
-let dayTotal = { day: '', complete: false };   // the day's expected total last published, and whether it was worked out from the whole day
+let dayTotal = { day: '', complete: false, kwh: null };   // the day's expected total last published, whether it was worked out from the whole day, and its kWh
 const COMPLETE_BY_HOUR = 9;                       // a forecast with a period ending by this hour of the day still has the morning in it
 
 /** When a forecast period ends, in ms, or null. */
@@ -81,7 +81,11 @@ function publishForecastRemaining(result, now = Date.now()) {
     const complete = total !== null && result.hourly.some(coversMorning);
     if (total !== null && (complete || dayTotal.day !== today)) {
       db.queueMetricValue(TODAY_METRIC, total, Math.floor(now / 1000), 'kWh');
-      dayTotal = { day: today, complete };
+      dayTotal = { day: today, complete, kwh: total };
+    } else if (dayTotal.day === today && dayTotal.kwh != null) {
+      // The total kept from earlier today is still today's: published again so the reading stays current (an
+      // automation ignores a reading that has not updated for a while).
+      db.queueMetricValue(TODAY_METRIC, dayTotal.kwh, Math.floor(now / 1000), 'kWh');
     }
   }
   catch (e) { logger.debug(`[forecast] could not publish the remaining solar: ${e.message}`); }
@@ -93,6 +97,6 @@ module.exports = {
   // For tests: forget what was published.
   resetForecastRemaining: () => {
     lastAt = 0;
-    dayTotal = { day: '', complete: false };
+    dayTotal = { day: '', complete: false, kwh: null };
   },
 };
