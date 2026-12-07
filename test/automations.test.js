@@ -265,5 +265,36 @@ const base = over => ({ name: 'Geyser on sun', enabled: true, when: [{ type: 'me
     assert.strictEqual(r.ok, false); assert.doesNotMatch(r.error, /Changing device settings is turned off/, 'the switch is bypassed');
   });
 
+  await check('active hours: on top of the conditions, even when they are joined by "any"', async () => {
+    const any = { ...base({ join: 'any', when: [{ type: 'metric', metric: 'battery_soc', operator: 'gt', value: 90 }, { type: 'metric', metric: 'pv', operator: 'gt', value: 1000 }] }),
+      window: { from: '17:00', to: '22:00', days: [0, 1, 2, 3, 4, 5, 6] }, else: [{ target: tuya, op: 'off' }] };
+    const v = validateDefinition(any, CATALOG);
+    assert.ok(v.ok, v.errors.join());
+    assert.deepStrictEqual(v.def.window, { from: '17:00', to: '22:00' }, 'every day = no day list');
+    const m = { battery_soc: { value: 95, timestamp: localAt(18, 0) } };
+    assert.strictEqual(evaluateConditions(v.def, m, localAt(18, 0), false).met, true, 'inside the hours: one condition is enough');
+    m.battery_soc.timestamp = localAt(12, 0);
+    const out = evaluateConditions(v.def, m, localAt(12, 0), false);
+    assert.strictEqual(out.met, false, 'outside the hours: not met, however the conditions are joined');
+    assert.strictEqual(out.hours.met, false);
+    assert.strictEqual(evaluateConditions(v.def, {}, localAt(12, 0), false).met, false, 'outside the hours a missing reading does not matter');
+    assert.strictEqual(evaluateConditions(v.def, m, 1000, false).met, null, 'an unset clock decides nothing');
+    for (const [w, re] of [[{ from: '9:00', to: '17:00' }, /times like/], [{ from: '17:00', to: '17:00' }, /the same/], [{ from: '17:00', to: '18:00', days: [9] }, /0 \(Sunday\) to 6/]]) {
+      const r = validateDefinition({ ...any, window: w }, CATALOG);
+      assert.ok(!r.ok); assert.match(r.errors.join(' '), re);
+    }
+    // In the engine: outside the hours "otherwise" applies; inside them "then".
+    const r = rig([{ ...any }]);
+    r.now = localAt(12, 0); r.metrics.relay = { value: 'on', timestamp: r.now }; r.soc(95);
+    await r.engine.tick();
+    assert.deepStrictEqual(r.sent, [['relay', 'off', undefined]]);
+    assert.strictEqual(r.engine.status(1).inHours, false);
+    r.now = localAt(18, 0); r.soc(95); r.metrics.relay.timestamp = r.now;
+    await r.engine.tick();
+    assert.deepStrictEqual(r.sent[1], ['relay', 'on', undefined]);
+    assert.strictEqual(r.engine.status(1).inHours, true);
+    assert.strictEqual((await r.engine.dryRun({ ...v.def })).inHours, true);
+  });
+
   checks.done(passed);
 })().catch(e => { console.error(e); process.exit(1); });

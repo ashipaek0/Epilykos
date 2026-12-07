@@ -97,9 +97,10 @@ function stepText(s) {
 }
 function forText(sec) { return sec >= 120 && sec % 60 === 0 ? `${sec / 60} minutes` : `${sec} seconds`; }
 function sentence(a) {
+  if (a.type === 'limit') return limitSentence(a);
   const when = a.when.map(condText).join(a.join === 'any' ? ' or ' : ' and ');
-  const parts = [h('span', {}, 'When ', h('b', {}, when), a.for_s ? ` for ${forText(a.for_s)}` : '', ': ', h('b', {}, a.then.map(stepText).join('; then ')), '.')];
-  if (a.else && a.else.length) parts.push(' Otherwise: ', h('b', {}, a.else.map(stepText).join('; then ')), '.');
+  const parts = [h('span', {}, a.window ? h('b', {}, `Between ${a.window.from} and ${a.window.to}${a.window.days ? ' on ' + a.window.days.map(d => DAYS[d]).join(', ') : ''}`) : null, a.window ? ', when ' : 'When ', h('b', {}, when), a.for_s ? ` for ${forText(a.for_s)}` : '', ': ', h('b', {}, a.then.map(stepText).join('; then ')), '.')];
+  if (a.else && a.else.length) parts.push(a.window ? ' Otherwise, and outside those hours: ' : ' Otherwise: ', h('b', {}, a.else.map(stepText).join('; then ')), '.');
   return parts;
 }
 
@@ -110,7 +111,12 @@ function statusOf(a) {
   if (a.takenOver) return { text: a.paused_until === -1 ? 'Taken over' : 'Taken over until ' + new Date(a.paused_until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), cls: '' };
   const s = a.status;
   if (!s) return { text: 'Starting', cls: 'is-warn' };
+  if (a.type === 'limit') {
+    if (s.inHours === false) return { text: 'Outside its hours', cls: '' };
+    return s.note ? { text: /lowest/.test(s.note) ? 'At its lowest' : 'Waiting for data', cls: 'is-warn' } : { text: 'Watching', cls: 'is-ok' };
+  }
   if (s.note) return { text: s.pending ? 'Waiting' : 'Waiting for data', cls: 'is-warn' };
+  if (s.inHours === false) return { text: 'Outside its hours', cls: '' };
   return { text: s.active ? 'Conditions met' : 'Conditions not met', cls: 'is-ok' };
 }
 async function takeOver(a, how) {
@@ -131,8 +137,8 @@ function card(a) {
       } }, 'Turn on'),
     a.enabled && (a.takenOver
       ? h('button', { type: 'button', class: 'st-btn', onclick: async () => { await api('POST', `/${a.id}/resume`); load(); } }, 'Resume')
-      : [h('button', { type: 'button', class: 'st-btn', title: 'Stop this automation for an hour so you can change its settings by hand', onclick: () => takeOver(a, { hours: 1 }) }, 'Take over for 1 h'),
-        h('button', { type: 'button', class: 'st-btn', title: 'Stop this automation until you resume it', onclick: () => takeOver(a, { untilResumed: true }) }, 'Take over until I resume')]),
+      : [h('button', { type: 'button', class: 'st-btn', title: 'Stop this automation for an hour so you can change its settings by hand', onclick: () => takeOver(a, { hours: 1 }) }, 'Suspend for 1 h'),
+        h('button', { type: 'button', class: 'st-btn', title: 'Stop this automation until you resume it', onclick: () => takeOver(a, { untilResumed: true }) }, 'Suspend until I resume')]),
     h('button', { type: 'button', class: 'st-btn', onclick: () => testIt(a) }, 'Test'),
     h('button', { type: 'button', class: 'st-btn', onclick: () => openEditor(a) }, 'Edit'),
     h('button', { type: 'button', class: 'st-btn st-btn-danger', onclick: async () => {
@@ -142,6 +148,7 @@ function card(a) {
   return h('article', { class: 'au-card' + (a.enabled ? '' : ' is-off') },
     h('div', { class: 'au-card-top' }, h('h3', { class: 'au-name' }, a.name), h('span', { class: 'st-badge ' + st.cls }, st.text)),
     h('p', { class: 'au-sentence' }, sentence(a)),
+    a.enabled && a.type === 'limit' && a.status ? limitNow(a) : null,
     a.enabled && a.status && a.status.note ? h('p', { class: 'au-note' }, a.status.note) : null,
     actions, h('div', { class: 'au-result', hidden: true, id: `au-test-${a.id}` }));
 }
@@ -167,11 +174,12 @@ $('au-pause').addEventListener('change', async e => {
 });
 
 function showResult(el, res) {
+  if (res.kind === 'limit') return showLimitResult(el, res);
   const parts = res.parts || [];
   const met = res.met === null ? 'cannot be decided yet' : res.met ? 'met' : 'not met';
   const why = parts.filter(p => p.met === null && p.reason).map(p => p.reason);
   el.hidden = false;
-  el.replaceChildren(h('b', {}, `Right now the conditions are ${met}.`), why.length ? ` ${why.join('. ')}.` : '',
+  el.replaceChildren(h('b', {}, res.inHours === false ? 'Right now it is outside its hours, so the conditions count as not met.' : `Right now the conditions are ${met}.`), why.length ? ` ${why.join('. ')}.` : '',
     res.branch ? h('ul', {}, ...(res.steps.length ? res.steps.map(s => h('li', {}, `${s.target} → ${s.wanted}: `, s.error ? s.error : s.wouldSend ? `would be sent${s.current === null ? '' : ' (now ' + s.current + ')'}` : 'already set'))
       : [h('li', {}, 'Nothing to do on this side.')])) : null,
     res.met && res.forSeconds ? h('p', { class: 'au-note' }, `It would wait ${forText(res.forSeconds)} first.`) : null,
@@ -190,10 +198,12 @@ async function testIt(a) {
 const blankCond = () => ({ type: 'metric', metric: '', operator: 'gt', value: '' });
 const blankStep = () => ({ target: null, op: 'on', value: '' });
 function openEditor(a) {
+  if (a ? a.type === 'limit' : false) return openLimitEditor(a);
   editingId = a ? a.id : null;
-  draft = a ? JSON.parse(JSON.stringify({ name: a.name, enabled: a.enabled, join: a.join, for_s: a.for_s, max_age_s: a.max_age_s, when: a.when, then: a.then, else: a.else || [] }))
-    : { name: '', enabled: false, join: 'all', for_s: 0, max_age_s: 900, when: [blankCond()], then: [blankStep()], else: [] };
+  draft = a ? JSON.parse(JSON.stringify({ name: a.name, enabled: a.enabled, join: a.join, for_s: a.for_s, max_age_s: a.max_age_s, window: a.window || null, when: a.when, then: a.then, else: a.else || [] }))
+    : { name: '', enabled: false, join: 'all', for_s: 0, max_age_s: 900, window: null, when: [blankCond()], then: [blankStep()], else: [] };
   $('au-editor-title').textContent = a ? `Edit "${a.name}"` : 'New automation';
+  $('au-editor-lede').textContent = 'Say when it should act and what it should do. It keeps your devices that way while the conditions hold.';
   $('au-editor').hidden = false;
   drawEditor();
   $('au-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -326,7 +336,8 @@ function drawEditor(keepFocus) {
       h('button', { type: 'button', class: 'st-btn au-add', onclick: () => { draft.when.push(blankCond()); drawEditor(true); } }, '+ Add a condition'),
       h('div', { class: 'au-inline au-first' }, 'Act only once it has been true for', h('input', { class: 'au-num', type: 'number', min: 0, step: 1, 'aria-label': 'How long the conditions must hold', value: forShown().n, onchange: touch(e => { setFor(e.target.value, $('au-for-unit').value); }) }),
         h('select', { id: 'au-for-unit', 'aria-label': 'Unit', onchange: touch(e => { setFor($('au-for-unit').previousSibling.value, e.target.value); }) }, h('option', { value: 'seconds', selected: forShown().unit === 'seconds' }, 'seconds'), h('option', { value: 'minutes', selected: forShown().unit === 'minutes' }, 'minutes'))),
-      h('div', { class: 'au-inline' }, 'Ignore a reading older than', h('input', { class: 'au-num', type: 'number', min: 1, step: 1, value: Math.round(draft.max_age_s / 60), 'aria-label': 'Minutes after which a reading is ignored', onchange: e => { draft.max_age_s = Number(e.target.value) * 60; } }), 'minutes. If a reading is older, nothing happens.')),
+      h('div', { class: 'au-inline' }, 'Ignore a reading older than', h('input', { class: 'au-num', type: 'number', min: 1, step: 1, value: Math.round(draft.max_age_s / 60), 'aria-label': 'Minutes after which a reading is ignored', onchange: e => { draft.max_age_s = Number(e.target.value) * 60; } }), 'minutes. If a reading is older, nothing happens.'),
+      hoursBlock(() => drawEditor(true), updateSummary, 'Outside these hours the conditions count as not met, so the "Otherwise" actions apply, if there are any. A time before the start (22:00 to 06:00) runs through midnight.')),
     stepBlock('then', '2', 'Then', 'Kept like this while the conditions hold. Several actions run in order.', '+ Add another action'),
     stepBlock('else', '3', 'Otherwise', 'Kept like this when the conditions stop holding.', '+ Add an action'),
     h('div', { class: 'au-result', id: 'au-editor-result', hidden: true }),
@@ -342,8 +353,10 @@ function drawEditor(keepFocus) {
   if (!keepFocus) $('au-form').querySelector('input')?.focus();
 }
 function clean() {
+  if (draft.type === 'limit') return limitClean();
   const c = JSON.parse(JSON.stringify(draft));
   c.for_s = c.for_s === '' ? 0 : Number(c.for_s);
+  if (!c.window) delete c.window;
   c.when = c.when.map(x => { const y = { ...x, hysteresis: x.hysteresis === '' ? undefined : x.hysteresis }; delete y._more; return y; });
   for (const k of ['then', 'else']) c[k] = c[k].filter(s => s.target).map(s => (s.op === 'set' ? s : { target: s.target, op: s.op }));
   return c;
@@ -357,6 +370,151 @@ $('au-form').addEventListener('submit', async e => {
   closeEditor(); load();
 });
 $('au-new').addEventListener('click', () => openEditor(null));
+$('au-new-limit').addEventListener('click', () => openLimitEditor(null));
+
+/**
+ * "Only at certain times": the draft's active hours (draft.window), for both kinds of automation. `redraw` draws the
+ * editor again (the switch adds or removes the fields), `changed` refreshes the plain-words summary.
+ */
+function hoursBlock(redraw, changed, help) {
+  const w = draft.window;
+  const days = w ? h('span', { class: 'au-days' }, DAYS.map((d, i) => {
+    const on = !w.days || w.days.includes(i);
+    return h('button', { type: 'button', class: 'au-day', 'aria-pressed': String(on), onclick: () => {
+      const all = new Set(w.days || [0, 1, 2, 3, 4, 5, 6]); on ? all.delete(i) : all.add(i);
+      w.days = all.size === 7 || all.size === 0 ? undefined : [...all].sort(); redraw(); changed();
+    } }, d);
+  })) : null;
+  return h('div', { class: 'au-hours' },
+    h('div', { class: 'st-toggle-row' }, h('span', { class: 'toggle-wrap' }, h('label', { class: 'toggle-switch' }, h('input', { type: 'checkbox', id: 'au-hours', checked: !!w, onchange: e => { draft.window = e.target.checked ? { from: '17:00', to: '22:00' } : null; redraw(); changed(); } }), h('span', { class: 'slider' })),
+      h('label', { for: 'au-hours' }, 'Only at certain times'))),
+    w ? [h('div', { class: 'au-inline' }, 'Between', h('input', { type: 'time', 'aria-label': 'From', value: w.from, onchange: e => { w.from = e.target.value; changed(); } }), 'and', h('input', { type: 'time', 'aria-label': 'To', value: w.to, onchange: e => { w.to = e.target.value; changed(); } })),
+      h('div', { class: 'au-sub' }, 'On these days', days),
+      h('p', { class: 'st-help' }, help)] : h('p', { class: 'st-help' }, 'Otherwise it works all day, every day.'));
+}
+
+// ── Grid limit ──
+// "Keep grid draw under X": watches a power reading and turns one inverter setting down a step when the grid supplies
+// more than the limit, and back up a step when there is room, until it is back at its normal value (limit.js).
+const fmtW = w => `${Math.round(Number(w)).toLocaleString()} W`;
+const unitOf = t => (t && t.unit ? ' ' + t.unit : '');
+const numberTargets = () => catalog.targets.filter(t => t.source === 'device' && t.kind === 'number');
+const hoursText = w => (w ? ` between ${w.from} and ${w.to}${w.days ? ' on ' + w.days.map(d => DAYS[d]).join(', ') : ''}` : '');
+
+function limitSentence(a) {
+  const t = targetOf(a.target), u = unitOf(t);
+  const name = t ? `${t.label} (${t.device})` : a.target.entity;
+  return [h('span', {}, 'Keeps the grid draw (', a.metric, ') under ', h('b', {}, fmtW(a.limit_w)), hoursText(a.window), ' by turning ', h('b', {}, name),
+    ` down ${a.step_down}${u} at a time, to no lower than ${a.low}${u}, and back up ${a.step_up}${u} at a time to ${a.high}${u} once the draw is under ${fmtW(a.limit_w - a.margin_w)}. `,
+    `At most one change every ${forText(a.interval_s)}.`, a.window ? ' Outside those hours it goes back to ' + a.high + u + '.' : '')];
+}
+function limitNow(a) {
+  const s = a.status, t = targetOf(a.target);
+  const parts = [];
+  if (s.draw !== null && s.draw !== undefined) parts.push(`Grid draw now ${fmtW(s.draw)}`);
+  if (s.current !== null && s.current !== undefined) parts.push(`${t ? t.label : 'setting'} ${s.current}${unitOf(t)}`);
+  return parts.length ? h('p', { class: 'au-note' }, parts.join(' · ')) : null;
+}
+function showLimitResult(el, res) {
+  el.hidden = false;
+  const unit = res.unit ? ' ' + res.unit : '';
+  const now = [res.inHours === false ? 'Outside its hours.' : null,
+    res.draw !== null ? `Grid draw now ${fmtW(res.draw)}.` : null,
+    res.current !== null ? `${res.target} is at ${res.current}${unit}.` : null].filter(Boolean).join(' ');
+  const what = res.action === 'hold' ? 'It would leave the setting as it is.' : `It would ${res.action === 'lower' ? 'lower' : 'raise'} it to ${res.value}${unit}.`;
+  el.replaceChildren(now ? h('b', {}, now) : '', ' ', res.reason ? h('span', {}, res.reason + '. ') : '', h('p', {}, what), h('p', { class: 'au-note' }, 'Nothing was sent.'));
+}
+
+/** Steps worked out from the setting's range, so a first try is reasonable: down a fifth of it, up a twentieth. */
+function limitDefaults(t) {
+  const st = t.step > 0 ? t.step : 1, snap = n => Math.max(st, Math.round(n / st) * st);
+  const range = (Number(t.max) || 0) - (Number(t.min) || 0);
+  return { low: t.min, high: t.max, step_down: snap(range / 5), step_up: snap(range / 20) };
+}
+function openLimitEditor(a) {
+  editingId = a ? a.id : null;
+  draft = a ? JSON.parse(JSON.stringify({ type: 'limit', name: a.name, enabled: a.enabled, metric: a.metric, limit_w: a.limit_w, margin_w: a.margin_w, negative_is_import: a.negative_is_import,
+    target: a.target, low: a.low, high: a.high, step_down: a.step_down, step_up: a.step_up, interval_s: a.interval_s, max_age_s: a.max_age_s, window: a.window || null }))
+    : { type: 'limit', name: 'Keep grid draw under the limit', enabled: false, metric: (catalog.metrics.find(m => /grid/i.test(m.name) && /power/i.test(m.name)) || {}).name || '',
+      limit_w: 2500, margin_w: 200, negative_is_import: false, target: null, low: '', high: '', step_down: '', step_up: '', interval_s: 60, max_age_s: 120, window: null };
+  $('au-editor-title').textContent = a ? `Edit "${a.name}"` : 'New grid limit';
+  $('au-editor-lede').textContent = 'Keeps the power drawn from the grid under a limit by turning one inverter setting down when the draw goes over it, and back up when there is room.';
+  $('au-editor').hidden = false;
+  drawLimitEditor();
+  $('au-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function limitClean() {
+  const c = JSON.parse(JSON.stringify(draft));
+  const n = v => (v === '' || v === null || v === undefined ? v : Number(v));
+  for (const k of ['limit_w', 'margin_w', 'low', 'high', 'step_down', 'step_up', 'interval_s', 'max_age_s']) c[k] = n(c[k]);
+  if (!c.window) delete c.window;
+  return c;
+}
+function updateLimitSummary() {
+  const el = $('au-says');
+  if (!el || !draft) return;
+  const ready = draft.metric && draft.target && ['limit_w', 'margin_w', 'low', 'high', 'step_down', 'step_up', 'interval_s'].every(k => draft[k] !== '' && Number.isFinite(Number(draft[k])));
+  el.hidden = !ready;
+  if (ready) el.replaceChildren(h('small', {}, 'In plain words'), ...limitSentence(limitClean()));
+}
+function drawLimitEditor() {
+  const f = $('au-form');
+  const t = draft.target && targetOf(draft.target);
+  const set = (key, fn) => e => { draft[key] = fn ? fn(e.target) : e.target.value; updateLimitSummary(); };
+  const numIn = (key, label, attrs) => h('input', { class: 'au-num', type: 'number', 'aria-label': label, value: num(draft[key]), onchange: set(key), ...(attrs || {}) });
+  const line = (...kids) => h('div', { class: 'au-inline' }, ...kids);
+  const names = catalog.metrics.map(m => m.name).sort((x, y) => (/grid/i.test(y) - /grid/i.test(x)) || x.localeCompare(y));
+  if (draft.metric && !names.includes(draft.metric)) names.unshift(draft.metric);
+  const m = catalog.metrics.find(x => x.name === draft.metric);
+  const back = Number(draft.limit_w) - Number(draft.margin_w);
+  const unitSpan = t && t.unit ? h('span', { class: 'au-t' }, t.unit) : null;
+  const stepAttrs = t ? { min: t.min, max: t.max, step: t.step || 'any' } : {};
+
+  f.replaceChildren(
+    field('Name', h('input', { value: draft.name, maxlength: 80, required: true, onchange: set('name') })),
+    h('p', { class: 'au-says', id: 'au-says', hidden: true }),
+    h('section', { class: 'au-step' },
+      h('h3', {}, h('span', { class: 'au-n' }, '1'), 'Watch the grid'),
+      h('p', { class: 'st-help' }, 'The reading of how much power comes from the grid, in watts. Checked about every 15 seconds.'),
+      line('Grid power reading', h('select', { 'aria-label': 'Grid power reading', onchange: e => { draft.metric = e.target.value; drawLimitEditor(); } },
+        draft.metric ? null : h('option', { value: '' }, 'Choose a reading…'), names.map(n => h('option', { value: n, selected: draft.metric === n }, n)))),
+      draft.metric ? h('div', { class: 'au-sub au-nowline' }, h('span', { class: 'au-now' }, m ? `now ${typeof m.value === 'number' ? m.value.toLocaleString() : m.value}${m.unit ? ' ' + m.unit : ''}` : 'no reading yet')) : null,
+      h('div', { class: 'st-toggle-row' }, h('span', { class: 'toggle-wrap' }, h('label', { class: 'toggle-switch' }, h('input', { type: 'checkbox', id: 'au-neg', checked: draft.negative_is_import, onchange: set('negative_is_import', el => el.checked) }), h('span', { class: 'slider' })),
+        h('label', { for: 'au-neg' }, 'This reading is negative when power comes from the grid'))),
+      line('Keep it under', numIn('limit_w', 'Limit in watts', { min: 1, step: 50, onchange: e => { draft.limit_w = e.target.value; drawLimitEditor(); } }), 'W'),
+      line('Turn it back up once the draw is under', h('input', { class: 'au-num', type: 'number', 'aria-label': 'Level the draw has to fall below before the setting goes back up', step: 50,
+        value: Number.isFinite(back) ? back : '', onchange: e => { const x = Number(e.target.value); draft.margin_w = Number.isFinite(x) ? Math.max(0, Number(draft.limit_w) - x) : ''; drawLimitEditor(); } }), 'W',
+      h('span', { class: 'au-hint' }, '· a gap, so it does not go up and down all the time'))),
+    h('section', { class: 'au-step' },
+      h('h3', {}, h('span', { class: 'au-n' }, '2'), 'By turning down'),
+      h('p', { class: 'st-help' }, 'Choose what it may turn down, for example the inverter\'s maximum grid charging current. It can only turn down what that setting controls: if the rest of the house alone draws more than the limit, it stays at its lowest and says so.'),
+      line(h('select', { class: 'au-device', 'aria-label': 'Setting to adjust', onchange: e => {
+        const x = catalog.targets.find(y => y.key === e.target.value);
+        draft.target = x ? { source: x.source, device: x.device, entity: x.entity } : null;
+        if (x) Object.assign(draft, limitDefaults(x));
+        drawLimitEditor();
+      } }, h('option', { value: '' }, 'Choose a setting…'), numberTargets().map(x => h('option', { value: x.key, selected: !!t && t.key === x.key }, `${x.label} (${x.device})`)))),
+      t ? [
+        line('Normal value', numIn('high', 'Normal value', stepAttrs), unitSpan, h('span', { class: 'au-hint' }, '· where it goes back to when there is room')),
+        line('Never lower than', numIn('low', 'Lowest value', stepAttrs), t.unit ? h('span', { class: 'au-t' }, t.unit) : null),
+        line('Turn down', numIn('step_down', 'Step down', { min: t.step || 0, step: t.step || 'any' }), t.unit ? h('span', { class: 'au-t' }, t.unit) : null, 'at a time, and back up', numIn('step_up', 'Step up', { min: t.step || 0, step: t.step || 'any' }), t.unit ? h('span', { class: 'au-t' }, t.unit) : null, 'at a time'),
+      ] : null),
+    h('section', { class: 'au-step' },
+      h('h3', {}, h('span', { class: 'au-n' }, '3'), 'When', h('span', { class: 'au-opt' }, 'optional')),
+      hoursBlock(drawLimitEditor, updateLimitSummary, 'Outside these hours the setting goes back to its normal value and is left alone. A time before the start (22:00 to 06:00) runs through midnight.'),
+      line('Wait at least', numIn('interval_s', 'Seconds between changes', { min: 30, max: 3600, step: 1 }), 'seconds between changes, so the inverter and the reading catch up'),
+      line('Ignore a grid reading older than', h('input', { class: 'au-num', type: 'number', min: 1, step: 1, 'aria-label': 'Minutes after which the reading is ignored', value: Math.round(draft.max_age_s / 60), onchange: e => { draft.max_age_s = Number(e.target.value) * 60; } }), 'minutes. If it is older, nothing changes.')),
+    h('div', { class: 'au-result', id: 'au-editor-result', hidden: true }),
+    h('div', { class: 'au-bar' },
+      h('button', { type: 'submit', class: 'st-btn st-btn-primary' }, editingId ? 'Save changes' : 'Save (turned off)'),
+      h('button', { type: 'button', class: 'st-btn', onclick: async () => {
+        const r = await api('POST', '/dry-run', clean()); if (!r.ok) return say('au-editor-msg', r.data.error, true); say('au-editor-msg', ''); showResult($('au-editor-result'), r.data);
+      } }, 'Test now'),
+      h('button', { type: 'button', class: 'st-btn', onclick: closeEditor }, 'Cancel'),
+      h('span', { class: 'st-help au-bar-msg', id: 'au-editor-msg', role: 'status', 'aria-live': 'polite' }),
+      h('span', { class: 'st-help au-bar-hint' }, 'Test reads your devices and sends nothing.')));
+  updateLimitSummary();
+}
 
 // ── Log ──
 async function loadLog() {

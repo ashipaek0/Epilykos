@@ -2,19 +2,23 @@
 /**
  * modules/automations/definition.js — what an automation is, and checking one (pure).
  *
- *   { name, enabled, join: 'all'|'any', for_s, max_age_s,
+ *   { name, enabled, join: 'all'|'any', for_s, max_age_s, window?,
  *     when: [ metric condition | time window ],
  *     then: [ step ], else: [ step ] (optional) }
  *
  *   metric condition  { type:'metric', metric, operator: gt|gte|lt|lte|eq|neq, value, hysteresis?, max_age_s? }
  *   time window       { type:'time', from:'HH:MM', to:'HH:MM', days?: [0..6] }   (0 = Sunday; to < from crosses midnight)
  *   step              { target:{source,device,entity}, op:'on'|'off'|'set', value? }
+ *   window            active hours { from:'HH:MM', to:'HH:MM', days? }, on top of the conditions however they are
+ *                     joined: outside them the conditions count as not met (so "otherwise" applies)
  *
  * "then" is what the settings should be while the conditions hold; "else"
  * (optional) is what they should be when they don't. Several steps make one
  * action (e.g. grid charging is three settings): they run in order.
  */
 const { findTarget } = require('./catalog');
+const { validateLimit } = require('./limit');
+const { validateWindow } = require('./evaluate');
 
 const OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'neq'];
 const MAX_CONDITIONS = 6, MAX_STEPS = 10;
@@ -49,6 +53,7 @@ function checkStep(step, catalog, where, errors) {
 
 /** @returns {{ ok: boolean, errors: string[], def: object|null }} def is the cleaned copy */
 function validateDefinition(input, catalog) {
+  if (input && input.type === 'limit') return validateLimit(input, catalog);   // "keep grid draw under X" (limit.js)
   const errors = [];
   const d = input && typeof input === 'object' ? input : {};
   const name = typeof d.name === 'string' ? d.name.trim().slice(0, 80) : '';
@@ -61,6 +66,10 @@ function validateDefinition(input, catalog) {
   if (d.max_age_s !== undefined && d.max_age_s !== null && d.max_age_s !== '') {
     const n = toNum(d.max_age_s);
     if (n === null || n < 60 || n > 172800) errors.push('"Ignore data older than" must be 60 to 172800 seconds'); else def.max_age_s = Math.round(n);
+  }
+  if (d.window !== undefined && d.window !== null) {
+    const w = validateWindow(d.window, errors);
+    if (w) def.window = w;
   }
   const when = Array.isArray(d.when) ? d.when : [];
   if (!when.length) errors.push('Add at least one condition');

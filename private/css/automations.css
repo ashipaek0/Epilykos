@@ -75,3 +75,6 @@ html.dt body.st .au-inline input, html.dt body.st .au-inline select, html.dt bod
 /* The reading's current value sits under the line, in the first column, so it never squeezes the value column. */
 .au-nowline { padding-bottom: 6px; margin-top: -4px; }
 .au-nowline .au-now { padding: 0; font-size: .82rem; }
+
+/* "New grid limit" sits beside "New automation". */
+.au-new-btns { display: flex; gap: 8px; flex-wrap: wrap; }
