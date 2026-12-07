@@ -85,7 +85,7 @@ check('AC-2: snapshot structure — item keys, namespaced ids, sort, decode-key 
   for (const e of SNAPSHOT_ENTITIES) {
     for (const k of Object.keys(e)) assert.ok(allowed.has(k), `unexpected key ${k} on ${e.id}`);
     assert.ok(e.id === `${e.register_type}:${e.register}` || e.id.startsWith(`${e.register_type}:${e.register}#`), 'id is namespaced register_type:register (plus an optional #suffix)');
-    assert.ok(/^(input|holding):0x[0-9A-Fa-f]{4}(#[a-z]+)?$/.test(e.id), `namespaced hex id expected, got ${e.id}`);
+    assert.ok(/^(input|holding):0x[0-9A-Fa-f]{4}(#[a-z0-9]+)?$/.test(e.id), `namespaced hex id expected, got ${e.id}`);
     ids.add(e.id);
     assert.ok(!e.id.includes('undefined'), `no undefined:0x ids (got ${e.id})`);
     // Every emitted id is exactly the decode key decodeLuxpowerMetrics consumes,

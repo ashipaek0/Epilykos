@@ -81,8 +81,9 @@ async function sendToChannel(channel, message, opts = {}) {
 }
 
 /**
- * Deliver `message` ({ title, body, severity, tag, path?, url?, event?, thread?, resolves? }) to `channelIds` and
- * to the push devices the rule lists (rule.devices).
+ * Deliver `message` ({ title, body, shortBody?, severity, tag, path?, url?, event?, thread?, resolves? }) to `channelIds`
+ * and to the push devices the rule lists (rule.devices). `shortBody` is a shorter wording for phone notifications (web
+ * push and ntfy), which only show the first few lines; the dashboard list and the other channels get `body`.
  * `rule` is for the log. opts.force skips the enabled/quiet checks (tests);
  * opts.ignoreQuiet skips quiet hours only (reports scheduled for a set time).
  */
