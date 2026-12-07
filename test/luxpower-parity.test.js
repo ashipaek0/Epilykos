@@ -38,7 +38,7 @@ function fake(words = {}) {
 test('new controls are declared like the GETA ones: evidence, family, hardware-unverified, polled range', () => {
   assert.equal(generic.geta_controls.length, 56);   // 50, plus Take load together, AC coupling and its four limits
   assert.equal(added(generic).length, 44);
-  assert.equal(v24.geta_controls.length, 25);       // 24, plus Take load together
+  assert.equal(v24.geta_controls.length, 26);       // 24, plus Take load together and AC coupling
   for (const [p, family] of [[generic, 'luxpower'], [v24, 'geta']]) {
     for (const w of added(p)) {
       assert.ok(w.evidence && w.label && w.description, w.name);

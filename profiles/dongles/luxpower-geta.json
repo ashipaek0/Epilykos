@@ -4742,7 +4742,7 @@
       "geta_control": true,
       "family": "luxpower",
       "hardware_verified": false,
-      "description": "Treats the generator port as an input for AC-coupled solar (a grid-tied solar inverter wired to that port). It changes what the port does: turn it on only if one is connected there."
+      "description": "Treats the generator port as an input for AC-coupled solar (a grid-tied solar inverter wired to that port). Turning it on or off changes what that port does: change it only if you know what is connected there."
     },
     {
       "name": "ac_couple_start_soc_limit",

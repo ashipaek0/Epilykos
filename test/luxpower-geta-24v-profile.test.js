@@ -41,9 +41,9 @@ assert.equal(new Set(names).size, names.length, 'metric names are unique');
 // One entry per register, except entries that read part of one (a decode, or one bit: a key_suffix tells them apart).
 const slots = profile.metrics.map(m => `${m.register_type}:${m.register}:${m.decode || ''}${m.key_suffix || ''}`);
 assert.equal(new Set(slots).size, slots.length, 'one entry per register (and decode or bit)');
-assert.equal(profile.geta_controls.length, 25);
+assert.equal(profile.geta_controls.length, 26);
 assert.ok(profile.geta_controls.every(w => w.evidence && w.hardware_verified === false));
-console.log('ok - unique names, the twelve GETA app controls kept plus thirteen from its register table');
+console.log('ok - unique names, the twelve GETA app controls kept plus fourteen from its register table and the protocol');
 
 // Decode a frame the way the register table describes it.
 const words = {

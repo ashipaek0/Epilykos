@@ -4,8 +4,8 @@ const checks = require('./_checks');
  * LuxPower profiles: the two "function enable" registers (holding 110 and 179) as one on/off reading per flag, and
  * Take load together, AC coupling and the AC coupling limits as settings that can be changed.
  *
- * The 24 V GETA 3.6 kW profile only gets what its own register table lists: Take load together and the flags named
- * for registers 110 and 179 there. It has no AC coupling (docs/luxpower/README.md).
+ * The 24 V GETA 3.6 kW profile gets Take load together, the flags its register table names for registers 110 and 179,
+ * and AC coupling (179 bit 11, set on the owner's unit). It has no AC coupling limits (docs/luxpower/README.md).
  */
 const assert = require('assert');
 const path = require('path');
@@ -36,7 +36,7 @@ const GETA_WORD = 13 << 1;
 (async () => {
   const cases = [
     ['main', main, 24, [['take_load_together_enabled', 110, 10], ['ac_coupling_enabled', 179, 11]]],
-    ['3K6', small, 7, [['take_load_together_enabled', 110, 10]]],
+    ['3K6', small, 8, [['take_load_together_enabled', 110, 10], ['ac_coupling_enabled', 179, 11]]],
   ];
   for (const [label, profile, flagCount, switches] of cases) {
     // Every flag reading decodes its own bit of the word, under a unique key the picker can map.
@@ -48,12 +48,12 @@ const GETA_WORD = 13 << 1;
     assert.equal(metrics.take_load_together_flag, 1, `${label}: take load together on`);
     assert.equal(metrics.green_mode_flag, 1);
     assert.equal(metrics.eco_mode_flag, 0);
+    assert.equal(metrics.ac_coupling_flag, 1, `${label}: AC coupling on`);
     if (label === 'main') {
-      assert.equal(metrics.ac_coupling_flag, 1, 'AC coupling on');
       assert.equal(metrics.ac_ct_direction_reversed_flag, 1);
       assert.equal(metrics.on_grid_always_on_flag, 0);
     } else {
-      assert.equal(metrics.ac_coupling_flag, undefined, 'the 3K6 has no AC coupling');
+      assert.equal(metrics.ac_ct_direction_reversed_flag, undefined, 'the 3K6 shows only the bits its register table names');
       assert.equal(metrics.battery_charge_control_by_voltage_flag, 0);
     }
     const ids = dongleProfileEntities(profile).map(e => e.id);
@@ -75,9 +75,9 @@ const GETA_WORD = 13 << 1;
     }
   }
 
-  // The AC coupling limits (main profile only: the 3K6 profile doesn't read those registers).
+  // The AC coupling limits (main profile only: the 3K6 profile doesn't read those registers, and their voltage
+  // ranges are for 48 V batteries).
   const limit = name => main.geta_controls.find(c => c.name === name);
-  assert.ok(!small.geta_controls.some(c => c.name === 'ac_coupling_enabled'), 'no AC coupling switch on the 3K6');
   for (const name of ['ac_couple_start_soc_limit', 'ac_couple_end_soc_limit', 'ac_couple_start_voltage_limit', 'ac_couple_end_voltage_limit']) {
     assert.ok(limit(name), name);
     assert.ok(!small.geta_controls.some(c => c.name === name), `${name} not offered on the 3K6`);

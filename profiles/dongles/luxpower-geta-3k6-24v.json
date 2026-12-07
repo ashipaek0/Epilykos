@@ -1277,6 +1277,19 @@
       "key_suffix": "#b10",
       "label": "Battery Discharge Control by Voltage (off = by SOC) (1 = on)",
       "evidence": "H_FUNCTION_ENABLE_4 bit 10 (ubBatDischgControl)"
+    },
+    {
+      "name": "ac_coupling_flag",
+      "register": "0x00B3",
+      "register_type": "holding",
+      "count": 1,
+      "type": "uint16",
+      "bit": 11,
+      "scale": 1,
+      "unit": "",
+      "key_suffix": "#b11",
+      "label": "AC Coupling (1 = on)",
+      "evidence": "H_FUNCTION_ENABLE_4 bit 11 (ubACcoupling)"
     }
   ],
   "read_ranges": {
@@ -1766,6 +1779,19 @@
       "family": "geta",
       "hardware_verified": false,
       "description": "LuxPower's \"take load together\": the inverter and the grid supply the home's load together instead of one handing it all to the other. Check your inverter's manual for how your model uses it."
+    },
+    {
+      "name": "ac_coupling_enabled",
+      "register": "0x00B3",
+      "kind": "bitfield",
+      "mask": 2048,
+      "label": "AC coupling",
+      "evidence": "H_FUNCTION_ENABLE_4 bit 11 (ubACcoupling)",
+      "register_type": "holding",
+      "geta_control": true,
+      "family": "geta",
+      "hardware_verified": false,
+      "description": "Treats the generator port as an input for AC-coupled solar (a grid-tied solar inverter wired to that port). Turning it on or off changes what that port does: change it only if you know what is connected there."
     }
   ]
 }
