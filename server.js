@@ -236,6 +236,7 @@ const restoreLifecycle = {
     updateInverterMetrics();
     startExternalPolling(); startBmsPolling(); startBmsWiredPolling(); startDonglePolling();
     startMetricAutoFlush(); pvoutput.start(); notifications.init(); require('./modules/automations').start();
+    require('./modules/solar').startForecastRefresh();   // keeps the forecast readings current for automations
     require('./modules/updates').start();
     require('./routes/health').checkHealth();
     require('./modules/influx/service').start();

@@ -2,7 +2,7 @@
  * Automations API (/api/automations/*), for the signed-in Automations page.
  * Mounted behind isAuthenticated and the global CSRF check. Saving or
  * enabling an automation needs the password unlock (it will change devices
- * on its own from then on); turning things off, taking over, testing and
+ * on its own from then on); turning things off, suspending, testing and
  * deleting do not.
  *
  * @module routes/automations
@@ -113,7 +113,7 @@ router.post('/:id/disable', (req, res) => {
   res.json(view(a, Date.now()));
 });
 
-/** Take over: stop one automation for `hours` (1 by default, up to 72), or until resumed. */
+/** Suspend: stop one automation for `hours` (1 by default, up to 72), or until resumed. */
 router.post('/:id/takeover', (req, res) => {
   const id = idOf(req);
   if (!id || !store.get(id)) return res.status(404).json({ error: 'Not found' });
@@ -121,7 +121,7 @@ router.post('/:id/takeover', (req, res) => {
   const hours = Number(b.hours);
   const until = b.untilResumed === true ? -1 : Date.now() + (Number.isFinite(hours) && hours > 0 ? Math.min(hours, 72) : 1) * HOUR;
   const a = store.setPause(id, until);
-  audit(req, 'Automation taken over', a, until === -1 ? 'until resumed' : `for ${Math.round((until - Date.now()) / 60000)} min`);
+  audit(req, 'Automation suspended', a, until === -1 ? 'until resumed' : `for ${Math.round((until - Date.now()) / 60000)} min`);
   res.json(view(a, Date.now()));
 });
 router.post('/:id/resume', (req, res) => {

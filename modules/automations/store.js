@@ -37,7 +37,7 @@ function db() {
       detail TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_automation_runs_auto ON automation_runs (automation_id, id)`);
-    // paused_until: 0 = running, -1 = taken over until resumed, else the time (ms) it resumes by itself.
+    // paused_until: 0 = running, -1 = suspended until resumed, else the time (ms) it resumes by itself.
     if (!d.prepare('PRAGMA table_info(automations)').all().some(c => c.name === 'paused_until')) {
       d.exec('ALTER TABLE automations ADD COLUMN paused_until INTEGER NOT NULL DEFAULT 0');
     }
@@ -71,7 +71,7 @@ function setEnabled(id, enabled, by, nowMs = Date.now()) {
   const info = db().prepare('UPDATE automations SET enabled = ?, updated_at = ?, updated_by = ? WHERE id = ?').run(enabled ? 1 : 0, nowMs, by || null, id);
   return info.changes ? get(id) : null;
 }
-/** Take over (pause) one automation until `untilMs`, or until resumed (-1); 0 resumes it. Does not count as an edit. */
+/** Suspend one automation until `untilMs`, or until resumed (-1); 0 resumes it. Does not count as an edit. */
 function setPause(id, untilMs) {
   const info = db().prepare('UPDATE automations SET paused_until = ? WHERE id = ?').run(untilMs, id);
   return info.changes ? get(id) : null;
