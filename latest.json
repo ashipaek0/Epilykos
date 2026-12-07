@@ -1,27 +1,40 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "47785613399.1",
+    "buildId": "47828831852.1",
     "version": "1.3.16",
     "commit": "d2e3598e2683c90ce3b6abd197412f3770fca685",
-    "digest": "sha256:703608e9aec00623eaf7292d2bfeb5190f8fee2ac4b85c67f7aac0a3f51d98b1",
+    "digest": "sha256:8249705cd39d9fec75f6e4b1be75f76ebec3430d1161409482e221d8c3541656",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-07T09:00:41Z",
-    "kind": "release",
-    "notes": [
-      "Write the solar forecast notification in plain words, with a short form for phones",
-      "Add the AC coupling on/off control to the 24 V GETA profile",
-      "Add take load together and AC coupling controls and function enable bit readings to the LuxPower profiles"
-    ],
+    "builtAt": "2026-12-07T13:17:14Z",
+    "kind": "rebuild",
+    "notes": [],
     "attestation": {
-      "id": "77394530",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77394530",
+      "id": "77511226",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/77511226",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:703608e9aec00623eaf7292d2bfeb5190f8fee2ac4b85c67f7aac0a3f51d98b1"
+      "subject": "irunmole/epilykos@sha256:8249705cd39d9fec75f6e4b1be75f76ebec3430d1161409482e221d8c3541656"
     }
   },
   "history": [
+    {
+      "buildId": "47828831852.1",
+      "version": "1.3.16",
+      "commit": "d2e3598e2683c90ce3b6abd197412f3770fca685",
+      "digest": "sha256:8249705cd39d9fec75f6e4b1be75f76ebec3430d1161409482e221d8c3541656",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-07T13:17:14Z",
+      "kind": "rebuild",
+      "notes": [],
+      "attestation": {
+        "id": "77511226",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/77511226",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:8249705cd39d9fec75f6e4b1be75f76ebec3430d1161409482e221d8c3541656"
+      }
+    },
     {
       "buildId": "47785613399.1",
       "version": "1.3.16",
@@ -537,27 +550,6 @@
       "kind": "release",
       "notes": [
         "Combined metrics: Average per day, for any metric (#335)"
-      ]
-    },
-    {
-      "buildId": "43230508344.1",
-      "version": "1.2.5",
-      "commit": "260d9986131bd7b1b6ca6c2960141c0499c1dd4b",
-      "digest": "sha256:269c730351d9c874028a91aeb61a20e1a018beb223a046f75d5a243d27619f5c",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-12T13:46:52Z",
-      "kind": "release",
-      "notes": [
-        "Controls page cards honour transparent, glass, blur, frost and colours (#333)",
-        "Bluetooth: drop a stale BlueZ connection when a scan cannot find the device (#332)",
-        "Add Power flow card: Grid, Generator and Battery appear when active (#331)",
-        "Metric cards, Multi-value rows and Text metric can show an icon or image (#330)",
-        "Showcase: the Daily peak and Histogram cards, and the options added since (#329)",
-        "Solar forecast cards: the day tiles follow the card's transparency (#328)",
-        "Bar gauges: the bars scale with the card, in every variant (#327)",
-        "Sources: Bluetooth dongle is its own source type (#326)",
-        "Update contribution guidelines for commits and PRs",
-        "Update contribution guidelines for commits and PRs"
       ]
     }
   ]
