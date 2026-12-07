@@ -1,54 +1,48 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "47653231489.1",
-    "version": "1.3.15",
-    "commit": "e3e6cabeff8f5aead364f3fbe2d5fe9a7446b3ec",
-    "digest": "sha256:fa309f2292c8993333be0591267d8950c6aa039b6650519dfdae16d8ca15a6ac",
+    "buildId": "47785613399.1",
+    "version": "1.3.16",
+    "commit": "d2e3598e2683c90ce3b6abd197412f3770fca685",
+    "digest": "sha256:703608e9aec00623eaf7292d2bfeb5190f8fee2ac4b85c67f7aac0a3f51d98b1",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-06T13:08:59Z",
+    "builtAt": "2026-12-07T09:00:41Z",
     "kind": "release",
     "notes": [
-      "Fix a test that failed whenever it ran on a 5-minute boundary",
-      "Readable code: setup wizard laid out",
-      "Readable code: editor and settings page maps, plain comments instead of ticket codes",
-      "Readable code: settings sections (notifications, updates, InfluxDB, system, remote access, backup, security)",
-      "Readable code: chart, table, weather and value cards",
-      "Readable code: charts, notification bell, energy cards and tables",
-      "Readable code: system cards, prepaid and energy cards, and plain comments on the dashboard",
-      "Readable code: flow cards, configurable gauge and dual metric card",
-      "Readable code: Metric trend card",
-      "Fix the power chart statistics when a series has no readings",
-      "Readable code: updates, battery estimator, remaining forecast and notification routes",
-      "Readable code: dashboard layouts and switchable devices",
-      "Readable code: prepaid meter, combined metrics, recap and tunnel",
-      "Readable code: automations engine",
-      "Readable code: remote backup",
-      "Readable code: Home Assistant discovery",
-      "Readable code: device controls",
-      "Readable code: solar production and forecast",
-      "Readable code: InfluxDB import and export",
-      "Readable code: Bluetooth helper, recovery and LuxPower model",
-      "Readable code: REST source driver",
-      "Bump the minor-and-patch group with 2 updates",
-      "Readable code: LuxPower named controls",
-      "Readable code: Tuya driver",
-      "Readable code: Home Assistant driver",
-      "Readable code: dongle driver",
-      "Readable code: Phocos Bluetooth (GATT) transport",
-      "Readable code: RS232 driver",
-      "Readable code: Modbus, MQTT and Bluetooth BMS drivers",
-      "Readable code: notices, logger, metrics and helpers"
+      "Write the solar forecast notification in plain words, with a short form for phones",
+      "Add the AC coupling on/off control to the 24 V GETA profile",
+      "Add take load together and AC coupling controls and function enable bit readings to the LuxPower profiles"
     ],
     "attestation": {
-      "id": "77097786",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77097786",
+      "id": "77394530",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/77394530",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:fa309f2292c8993333be0591267d8950c6aa039b6650519dfdae16d8ca15a6ac"
+      "subject": "irunmole/epilykos@sha256:703608e9aec00623eaf7292d2bfeb5190f8fee2ac4b85c67f7aac0a3f51d98b1"
     }
   },
   "history": [
+    {
+      "buildId": "47785613399.1",
+      "version": "1.3.16",
+      "commit": "d2e3598e2683c90ce3b6abd197412f3770fca685",
+      "digest": "sha256:703608e9aec00623eaf7292d2bfeb5190f8fee2ac4b85c67f7aac0a3f51d98b1",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-07T09:00:41Z",
+      "kind": "release",
+      "notes": [
+        "Write the solar forecast notification in plain words, with a short form for phones",
+        "Add the AC coupling on/off control to the 24 V GETA profile",
+        "Add take load together and AC coupling controls and function enable bit readings to the LuxPower profiles"
+      ],
+      "attestation": {
+        "id": "77394530",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/77394530",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:703608e9aec00623eaf7292d2bfeb5190f8fee2ac4b85c67f7aac0a3f51d98b1"
+      }
+    },
     {
       "buildId": "47653231489.1",
       "version": "1.3.15",
@@ -564,29 +558,6 @@
         "Sources: Bluetooth dongle is its own source type (#326)",
         "Update contribution guidelines for commits and PRs",
         "Update contribution guidelines for commits and PRs"
-      ]
-    },
-    {
-      "buildId": "43039409592.1",
-      "version": "1.2.4",
-      "commit": "4f24eb63edaa4b81232ac355d294dc31864f455b",
-      "digest": "sha256:c09afeca8f6068b9218f99a72cdbf4b99b691d778bb43ba9d803b84b362e12b3",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-11T14:32:35Z",
-      "kind": "release",
-      "notes": [
-        "Scale to screen width, and the editor shows cards where they are saved (#324)",
-        "Every mapping row can create a metric: a \"+\" beside the dropdown (#323)",
-        "LuxPower profiles: say what Green mode and Eco mode do (#322)",
-        "Bar gauges: vertical bars, and rounded or square bar ends (#321)",
-        "Cards can set their own glass, blur and frost (#320)",
-        "Dashboard grid, step 3: the editor places cards on the dashboard's grid (#319)",
-        "Dashboard grid, step 2: the dashboard page uses the grid a dashboard sets (#318)",
-        "Dashboard grid, step 1: the placement of blocks moves to one module (#317)",
-        "Update contribution guidelines for commits and PRs",
-        "Update CONTRIBUTING.md to remove author attribution",
-        "Layout editor: the Dashboard style panel scrolls (#316)",
-        "Dashboard style: each dashboard can have its own background and blocks (#315)"
       ]
     }
   ]
