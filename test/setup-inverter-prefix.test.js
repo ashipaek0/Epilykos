@@ -36,4 +36,14 @@ console.log('ok - typing a prefix moves the first inverter\'s names (and roles) 
 
 assert.match(src, /var oldPrefix = field === 'sources\.dongle\.prefix' \? String\(state\.sources\.dongle\.prefix \|\| ''\) : null;/);
 assert.match(src, /if \(oldPrefix !== null\) reprefixDongle\(oldPrefix, String\(state\.sources\.dongle\.prefix \|\| ''\)\);/);
+
+// "Add / remove inverter" reads the kind from the clicked button: only the known kinds are used, and the kind is escaped
+// wherever it goes into HTML (CodeQL js/xss-through-dom: page text built back into HTML).
+assert.match(src, /var MORE_KINDS = \['dongle', 'modbusTcp', 'modbusSerial', 'rs232'\];/);
+assert.match(src, /var kind = el\.getAttribute\('data-source'\) \|\| 'dongle';\s*if \(MORE_KINDS\.indexOf\(kind\) === -1\) return;/);
+const more = fn('moreInvertersHtml');
+assert.doesNotMatch(more, /="'\s*\+\s*kind\b/, 'kind is never put into an attribute unescaped');
+for (const helper of ['inp', 'sel']) assert.match(fn(helper), /data-field="' \+\s*esc\(path\)/, `${helper}() escapes the field path (it can carry the kind)`);
+assert.equal((more.match(/esc\(kind\)/g) || []).length, 3, 'the card id and both buttons escape it');
+console.log('ok - adding or removing an inverter only uses the known kinds, escaped');
 checks.done();

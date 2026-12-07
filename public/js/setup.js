@@ -292,9 +292,9 @@
     o = o || {};
     return (
       '<input data-field="' +
-      path +
+      esc(path) +
       '"' +
-      (o.id ? ' id="' + o.id + '"' : '') +
+      (o.id ? ' id="' + esc(o.id) + '"' : '') +
       ' type="' +
       (o.type || 'text') +
       '"' +
@@ -311,9 +311,9 @@
     o = o || {};
     return (
       '<select data-field="' +
-      path +
+      esc(path) +
       '"' +
-      (o.id ? ' id="' + o.id + '"' : '') +
+      (o.id ? ' id="' + esc(o.id) + '"' : '') +
       '>' +
       options
         .map(function (x) {
@@ -1867,11 +1867,13 @@
       { hint: 'Each RS232 inverter needs its own port.' }
     );
   }
+  // The sources that can have "more inverters like this one".
+  var MORE_KINDS = ['dongle', 'modbusTcp', 'modbusSerial', 'rs232'];
   function moreInvertersHtml(kind) {
     var s = state.sources[kind],
       bt = kind === 'dongle' && s.link === 'bluetooth';
     var html =
-      '<div class="wz-more" id="' + kind + '-more"><h3 class="wz-more-title">More inverters like this one</h3>';
+      '<div class="wz-more" id="' + esc(kind) + '-more"><h3 class="wz-more-title">More inverters like this one</h3>';
     if (kind === 'dongle' && isLuxDongleProfile(currentDongleProfile()))
       return (
         html +
@@ -1899,7 +1901,7 @@
         '</div>' +
         moreConnFields(kind, s, m, base, i) +
         '<button class="wz-btn wz-btn-sm" type="button" data-action="remove-inverter" data-source="' +
-        kind +
+        esc(kind) +
         '" data-i="' +
         i +
         '">Remove</button></div>';
@@ -1923,7 +1925,7 @@
     return (
       html +
       '<button class="wz-btn wz-btn-sm" type="button" data-action="add-inverter" data-source="' +
-      kind +
+      esc(kind) +
       '">' +
       icon('plus', 16) +
       'Add another inverter</button></div>'
@@ -5079,8 +5081,10 @@
       else if (action === 'unselect-source') toggleSource(el.getAttribute('data-source'), false);
       else if (action === 'ble-scan') runBleScan(el.getAttribute('data-source'), el);
       else if (action === 'add-inverter' || action === 'remove-inverter') {
-        var kind = el.getAttribute('data-source') || 'dongle',
-          dg = state.sources[kind];
+        // The kind comes from the page: only the known ones are used (it is built into HTML and looked up in state).
+        var kind = el.getAttribute('data-source') || 'dongle';
+        if (MORE_KINDS.indexOf(kind) === -1) return;
+        var dg = state.sources[kind];
         dg.more = dg.more || [];
         if (action === 'add-inverter') {
           if (kind === 'dongle' && !(dg.prefix || '').trim()) dg.prefix = 'inv1_';
