@@ -17,7 +17,7 @@ const { logger } = require('./logger');
 const { getConfig, setConfig } = require('./database');
 
 // The counter's address (telemetry/README.md). Empty: nothing is sent.
-const PING_URL = '';
+const PING_URL = 'https://epilykos-installs.ashipaeko.workers.dev/ping';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FIRST_PING_MS = 5 * 60 * 1000;   // after start-up has settled
 const ID_KEY = 'install_id';
