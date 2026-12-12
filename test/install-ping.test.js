@@ -62,7 +62,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
     STATS_TOKEN: 'a-long-made-up-token',
     INSTALLS: {
       async put(key, value, opts) { puts.push([key, value, opts]); kv.set(key, { name: key, metadata: opts.metadata }); },
-      async list() { return { keys: [...kv.values()], list_complete: true }; },
+      async list({ prefix = '' } = {}) { return { keys: [...kv.values()].filter(k => k.name.startsWith(prefix)), list_complete: true }; },
     },
   };
   const post = body => worker.default.fetch(new Request('https://counter.example/ping', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), headers: { 'X-Forwarded-For': '203.0.113.9' } }), env);
@@ -85,6 +85,31 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
   assert.strictEqual((await stats('Bearer wrong')).status, 401);
   const s = await (await stats('Bearer a-long-made-up-token')).json();
   assert.deepStrictEqual([s.active_1d, s.active_7d, s.active_30d, s.by_kind], [1, 1, 1, { appliance: 1 }]);
+  const today = new Date().toISOString().slice(0, 10);
+  assert.deepStrictEqual(s.history, [{ date: today, active_1d: 1, active_7d: 1, active_30d: 1 }], 'looking saves today\'s point');
+  const hist = puts.find(x => x[0] === `history:${today}`);
+  assert.strictEqual(hist[2].expirationTtl, 400 * 24 * 3600, 'daily totals are kept for 400 days');
+  const again = await (await stats('Bearer a-long-made-up-token')).json();
+  assert.strictEqual(again.active_30d, 1, 'the saved totals are not counted as installs');
+  assert.strictEqual(again.history.length, 1, 'one point a day');
+
+  // The daily trigger saves the day's totals.
+  const waits = [];
+  kv.delete(`history:${today}`);
+  await worker.default.scheduled({}, env, { waitUntil: p => waits.push(p) });
+  await Promise.all(waits);
+  assert.ok(kv.has(`history:${today}`), 'the daily trigger saved today');
+
+  // The dashboard: a page that asks for the token once, locked down.
+  const page = await worker.default.fetch(new Request('https://counter.example/'), env);
+  assert.strictEqual(page.status, 200);
+  assert.match(page.headers.get('content-type'), /text\/html/);
+  assert.match(page.headers.get('content-security-policy'), /default-src 'none'.*connect-src 'self'.*frame-ancestors 'none'/);
+  const html = await page.text();
+  assert.match(html, /Enter your stats token/);
+  assert.match(html, /localStorage/, 'the browser remembers the token');
+  assert.doesNotMatch(html, /innerHTML/, 'figures are written as text, never as HTML');
+  assert.doesNotMatch(html, /a-long-made-up-token/, 'the page never carries the token');
   assert.strictEqual((await worker.default.fetch(new Request('https://counter.example/stats'), { INSTALLS: env.INSTALLS })).status, 401, 'no token set: no totals');
 
   // Totals over time.
@@ -95,6 +120,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
     { metadata: { version: '3.4.1', channel: 'stable', kind: 'appliance', seen: at(3) } },
     { metadata: { version: '3.4.0', channel: 'dev', kind: 'docker', seen: at(20) } },
     { metadata: null },
+    { name: 'history:2026-12-01', metadata: { a1: 9, a7: 9, a30: 9 } },
   ], now);
   assert.deepStrictEqual([t.active_1d, t.active_7d, t.active_30d], [1, 2, 3]);
   assert.deepStrictEqual(t.by_version, { '3.4.1': 2 }, 'breakdowns are of the last 7 days');
