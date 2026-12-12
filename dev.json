@@ -1,25 +1,48 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "48976071793.1",
-    "version": "1.3.18-dev+bca4ce2",
-    "commit": "bca4ce263e0fe4470de5c38fda1cf6e12673d2f4",
-    "digest": "sha256:ff8f7dadf32b9ab843e376ee80c43868149e6659dc82d85ae7953f92681b33a0",
+    "buildId": "48976408965.1",
+    "version": "1.3.18-dev+afdedf4",
+    "commit": "afdedf438e640c6a476c33915e682c8a9d0d69e8",
+    "digest": "sha256:ed757cb92a834412394f3504514486c4e0c208f3e262fae8f736b5008cee096e",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-12T12:48:25Z",
+    "builtAt": "2026-12-12T12:52:02Z",
     "kind": "release",
     "notes": [
-      "Bump chart.js from 4.6.2 to 4.6.3 in the minor-and-patch group"
+      "Point the install count at the project's counter",
+      "Add the install counter's setup steps",
+      "Count active installs anonymously"
     ],
     "attestation": {
-      "id": "80262877",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/80262877",
+      "id": "80263640",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/80263640",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:ff8f7dadf32b9ab843e376ee80c43868149e6659dc82d85ae7953f92681b33a0"
+      "subject": "irunmole/epilykos@sha256:ed757cb92a834412394f3504514486c4e0c208f3e262fae8f736b5008cee096e"
     }
   },
   "history": [
+    {
+      "buildId": "48976408965.1",
+      "version": "1.3.18-dev+afdedf4",
+      "commit": "afdedf438e640c6a476c33915e682c8a9d0d69e8",
+      "digest": "sha256:ed757cb92a834412394f3504514486c4e0c208f3e262fae8f736b5008cee096e",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-12T12:52:02Z",
+      "kind": "release",
+      "notes": [
+        "Point the install count at the project's counter",
+        "Add the install counter's setup steps",
+        "Count active installs anonymously"
+      ],
+      "attestation": {
+        "id": "80263640",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/80263640",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:ed757cb92a834412394f3504514486c4e0c208f3e262fae8f736b5008cee096e"
+      }
+    },
     {
       "buildId": "48976071793.1",
       "version": "1.3.18-dev+bca4ce2",
@@ -612,25 +635,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:f65b4b108316657a9b4da16ccc5a61a63899e77f1faab5849885abb4643db6e9"
-      }
-    },
-    {
-      "buildId": "45999928367.1",
-      "version": "1.3.13-dev+8eb8af0",
-      "commit": "8eb8af0e010bc5cdd3c79b59b77e297b78186feb",
-      "digest": "sha256:78aaabf3b936450df1eb3a8f285c96019f1f0576723f0f690080fbd3d46ea7e5",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-27T12:35:51Z",
-      "kind": "release",
-      "notes": [
-        "Solar forecast: the figures add up; Sign out link (#464)"
-      ],
-      "attestation": {
-        "id": "73103257",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/73103257",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:78aaabf3b936450df1eb3a8f285c96019f1f0576723f0f690080fbd3d46ea7e5"
       }
     }
   ]
