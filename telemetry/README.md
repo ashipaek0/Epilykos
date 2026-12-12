@@ -31,7 +31,6 @@ and source runs never do.
    `https://epilykos-installs.<your-subdomain>.workers.dev`.
 5. Set `PING_URL` in `modules/installPing.js` to that address followed by `/ping`, and release. Installs start counting
    from the build that has it.
-
 6. Add a daily trigger, so the chart gets a point every day: Settings → Trigger events → Add → Cron, `5 0 * * *`
    (00:05 UTC). In `wrangler.toml` it is the `[triggers]` section.
 
