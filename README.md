@@ -136,6 +136,22 @@ USB/IP and Bluetooth isn't available: see
 
 ---
 
+## Anonymous install count
+
+So the project knows how many installs are in use, official builds (Docker images, the appliance and the Windows
+installer) send one small anonymous message a day to the project's counter. It contains only:
+
+- a random id made when the install first starts (not derived from anything: no serial number, address, user or location),
+- the Epilykos version,
+- the channel (stable or dev),
+- the kind of install (Docker, appliance or Windows).
+
+Nothing else is sent: no readings, settings, devices, names or passwords. The counter keeps each id with those three
+values and the day it was last seen, deletes it after 30 days without a message, and does not store IP addresses.
+Builds you make yourself from source don't send it. The counter's code is in [`telemetry/`](telemetry/).
+
+---
+
 ## Development
 
 ```bash

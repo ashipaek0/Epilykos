@@ -237,6 +237,7 @@ const restoreLifecycle = {
     startExternalPolling(); startBmsPolling(); startBmsWiredPolling(); startDonglePolling();
     startMetricAutoFlush(); pvoutput.start(); notifications.init(); require('./modules/automations').start();
     require('./modules/solar').startForecastRefresh();   // keeps the forecast readings current for automations
+    require('./modules/installPing').start();   // anonymous daily install count, official builds only (README)
     require('./modules/updates').start();
     require('./routes/health').checkHealth();
     require('./modules/influx/service').start();

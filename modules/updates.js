@@ -12,7 +12,8 @@
  * bundled tools), not as a new release.
  *
  * Only a plain GET to GitHub's raw file host; nothing about this install is
- * sent. Set UPDATE_CHECK=off to never check.
+ * sent. Set UPDATE_CHECK=off to never check. (The anonymous daily install count
+ * is separate: installPing.js.)
  */
 const { appVersion } = require('./version');
 const { logger } = require('./logger');
