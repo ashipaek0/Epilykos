@@ -1,30 +1,52 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "47841707109.1",
-    "version": "1.3.17",
-    "commit": "ad4b8c0df69cbc061990c21b8a3682a624b4f1ef",
-    "digest": "sha256:c63bddf7ebdb7b5d9a0b55bdf9e7362c6cc93c0a542be9a0fc866b249a175b04",
+    "buildId": "48977801917.1",
+    "version": "1.3.18",
+    "commit": "fd16b26b86bef06d39269d07c1e8460b768c3472",
+    "digest": "sha256:1a3910c75c0cc32702f58382f13711b129155ae77a5a587734688e20fe4b7369",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-07T14:25:52Z",
+    "builtAt": "2026-12-12T13:06:54Z",
     "kind": "release",
     "notes": [
-      "Escape the inverter kind in the setup wizard's more-inverters card",
-      "Add grid peak shaving controls to the generic LuxPower profile",
-      "Add a keep-under automation action, and keep the forecast readings current",
-      "Say suspend instead of take over on the Automations page and in the activity log",
-      "Make the grid limit an ordinary automation with lower-by and raise-by actions",
-      "Add a grid draw limit automation and active hours for every automation"
+      "Point the install count at the project's counter",
+      "Add the install counter's setup steps",
+      "Count active installs anonymously",
+      "Bump chart.js from 4.6.2 to 4.6.3 in the minor-and-patch group",
+      "Call the forecast peak \"Peak solar output\" and say when it is expected"
     ],
     "attestation": {
-      "id": "77543438",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77543438",
+      "id": "80265958",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/80265958",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:c63bddf7ebdb7b5d9a0b55bdf9e7362c6cc93c0a542be9a0fc866b249a175b04"
+      "subject": "irunmole/epilykos@sha256:1a3910c75c0cc32702f58382f13711b129155ae77a5a587734688e20fe4b7369"
     }
   },
   "history": [
+    {
+      "buildId": "48977801917.1",
+      "version": "1.3.18",
+      "commit": "fd16b26b86bef06d39269d07c1e8460b768c3472",
+      "digest": "sha256:1a3910c75c0cc32702f58382f13711b129155ae77a5a587734688e20fe4b7369",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-12T13:06:54Z",
+      "kind": "release",
+      "notes": [
+        "Point the install count at the project's counter",
+        "Add the install counter's setup steps",
+        "Count active installs anonymously",
+        "Bump chart.js from 4.6.2 to 4.6.3 in the minor-and-patch group",
+        "Call the forecast peak \"Peak solar output\" and say when it is expected"
+      ],
+      "attestation": {
+        "id": "80265958",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/80265958",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:1a3910c75c0cc32702f58382f13711b129155ae77a5a587734688e20fe4b7369"
+      }
+    },
     {
       "buildId": "47841707109.1",
       "version": "1.3.17",
@@ -551,24 +573,6 @@
       "notes": [
         "Grid card: the prepaid balance is plain text at the top right, red from the low level (#347)",
         "Prepaid meter settings: one way to save, and a toast for the confirmation (#345)"
-      ]
-    },
-    {
-      "buildId": "43416769567.1",
-      "version": "1.2.7",
-      "commit": "515a8f20f9f5e03bd535fb25ca8f46809092930f",
-      "digest": "sha256:681025aad5a39e1a14fe5f5944c6238d87c9b252c6bd7497e4defb893551c9a5",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-13T11:24:22Z",
-      "kind": "release",
-      "notes": [
-        "Solcast test: drop a replace that replaced a string with itself (#344)",
-        "Prepaid meter: balance tracking, card, Grid card strip and its own settings page (#342)",
-        "Speedometer, Flow rows and System hero: follow the sample picture (#341)",
-        "New cards: System hero, Speedometer, Flow rows and Meter card (#340)",
-        "New cards: Ring gauge, Battery and Status list, and the remaining solar metric (#339)",
-        "Solcast: current API and response format, and every weather and irradiance value (#338)",
-        "Forecast notification: say why it was sent, and let the limit be kWh or a share of the 7-day average (#337)"
       ]
     }
   ]
