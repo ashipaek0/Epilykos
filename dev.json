@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "47852406795.1",
-    "version": "1.3.18-dev+a301127",
-    "commit": "a301127d720c4a0d5a6edef164f1a6ac71184bc3",
-    "digest": "sha256:daa42a78b884acac7fef9e63501407252a87cde2d3743ef8f8543ed09ad12fa5",
+    "buildId": "48976071793.1",
+    "version": "1.3.18-dev+bca4ce2",
+    "commit": "bca4ce263e0fe4470de5c38fda1cf6e12673d2f4",
+    "digest": "sha256:ff8f7dadf32b9ab843e376ee80c43868149e6659dc82d85ae7953f92681b33a0",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-07T15:18:40Z",
+    "builtAt": "2026-12-12T12:48:25Z",
     "kind": "release",
     "notes": [
-      "Call the forecast peak \"Peak solar output\" and say when it is expected"
+      "Bump chart.js from 4.6.2 to 4.6.3 in the minor-and-patch group"
     ],
     "attestation": {
-      "id": "77568484",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/77568484",
+      "id": "80262877",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/80262877",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:daa42a78b884acac7fef9e63501407252a87cde2d3743ef8f8543ed09ad12fa5"
+      "subject": "irunmole/epilykos@sha256:ff8f7dadf32b9ab843e376ee80c43868149e6659dc82d85ae7953f92681b33a0"
     }
   },
   "history": [
+    {
+      "buildId": "48976071793.1",
+      "version": "1.3.18-dev+bca4ce2",
+      "commit": "bca4ce263e0fe4470de5c38fda1cf6e12673d2f4",
+      "digest": "sha256:ff8f7dadf32b9ab843e376ee80c43868149e6659dc82d85ae7953f92681b33a0",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-12T12:48:25Z",
+      "kind": "release",
+      "notes": [
+        "Bump chart.js from 4.6.2 to 4.6.3 in the minor-and-patch group"
+      ],
+      "attestation": {
+        "id": "80262877",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/80262877",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:ff8f7dadf32b9ab843e376ee80c43868149e6659dc82d85ae7953f92681b33a0"
+      }
+    },
     {
       "buildId": "47852406795.1",
       "version": "1.3.18-dev+a301127",
@@ -612,25 +631,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:78aaabf3b936450df1eb3a8f285c96019f1f0576723f0f690080fbd3d46ea7e5"
-      }
-    },
-    {
-      "buildId": "45967257970.1",
-      "version": "1.3.12-dev+f9ab930",
-      "commit": "f9ab930fa63f905f13e80130e99a2e35836a8c62",
-      "digest": "sha256:20af0c168511e6201030c63d4fb775aed625f694084080f07988465c90e4d3fd",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-27T08:39:00Z",
-      "kind": "release",
-      "notes": [
-        "Test: set the session cookie flags in the InfluxDB route tests (#463)"
-      ],
-      "attestation": {
-        "id": "73005360",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/73005360",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:20af0c168511e6201030c63d4fb775aed625f694084080f07988465c90e4d3fd"
       }
     }
   ]
