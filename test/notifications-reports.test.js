@@ -133,7 +133,7 @@ test('scheduled forecast report honours "only below"', async () => {
   assert.strictEqual(sent.length, 1);
   assert.strictEqual(sent[0].msg.title, 'Low solar tomorrow', 'the rule name is the title');
   assert.match(sent[0].msg.body, /^Your panels are expected to make 3\.2 kWh tomorrow\.\nYou asked to be told when that's under 5 kWh\./, 'what is expected, for which day, and why it was sent come first');
-  assert.match(sent[0].msg.body, /\n\nBusiest moment: up to 1\.1 kW · Forecast from Open-Meteo$/, 'the details come last');
+  assert.match(sent[0].msg.body, /\n\nPeak solar output: up to 1\.1 kW · Forecast from Open-Meteo$/, 'the details come last (no periods in this forecast, so no time)');
   assert.strictEqual(sent[0].msg.shortBody, 'Solar tomorrow: about 3.2 kWh\nYou set this alert for days under 5 kWh\nForecast: Open-Meteo', 'a short form for phones');
   assert.strictEqual((await notifications.runSchedules(at(19, 2))).length, 0, 'once a day');
   assert.strictEqual(store.getState().schedule.sf, today, 'last run persisted');
@@ -210,7 +210,7 @@ test('a forecast limit can be a number of kWh or a share of the 7-day average so
 test('the forecast message reads plainly: the full form and the short one for phones', () => {
   const { forecastText, forecastLimit, dayString } = reports;
   // The example from the owner's screenshot: today, 17.5 kWh expected, 1.6 kWh so far, a 30 kWh limit.
-  const data = { date: dayString(0), kwh: 17.5, peak_kw: 2.9, average_kwh: 17.3, average_use_kwh: 26.5, so_far: 1.6, source: 'Solcast' };
+  const data = { date: dayString(0), kwh: 17.5, peak_kw: 2.9, peak_at: '12:15', average_kwh: 17.3, average_use_kwh: 26.5, so_far: 1.6, source: 'Solcast' };
   const { body, shortBody } = forecastText(data, forecastLimit({ below_kwh: 30 }, data));
   assert.strictEqual(body, [
     'Your panels are expected to make 17.5 kWh today.',
@@ -221,7 +221,7 @@ test('the forecast message reads plainly: the full form and the short one for ph
     '🔋 So about 9 kWh will need to come from your battery or the grid',
     '📊 This past week your panels averaged 17.3 kWh a day, so today is about normal',
     '',
-    'Busiest moment: up to 2.9 kW · Forecast from Solcast',
+    'Peak solar output: up to 2.9 kW around 12:15 · Forecast from Solcast',
   ].join('\n'));
   assert.strictEqual(shortBody, [
     'Solar today: about 17.5 kWh (1.6 kWh so far)',
@@ -235,6 +235,22 @@ test('the forecast message reads plainly: the full form and the short one for ph
   assert.strictEqual(bare.body, 'Your panels are expected to make 4 kWh tomorrow.');
   assert.strictEqual(bare.shortBody, 'Solar tomorrow: about 4 kWh');
   assert.match(forecastText({ ...data, kwh: 10 }).body, /so today is less than usual/);
+});
+
+test('the peak\'s time is the middle of the forecast period with the most solar, on that day', () => {
+  const { peakTime, dayString } = reports;
+  const [y, m, d] = dayString(1).split('-').map(Number);
+  const at = (h, min, dayOffset = 0) => new Date(y, m - 1, d + dayOffset, h, min).toISOString();
+  const periods = [
+    { period_end: at(12, 0), period: 'PT30M', pv_estimate: 2.5 },
+    { period_end: at(12, 30), period: 'PT30M', pv_estimate: 2.9 },
+    { period_end: at(13, 0), period: 'PT30M', pv_estimate: 2.9 },     // a tie: the first one wins
+    { period_end: at(12, 30, 1), period: 'PT30M', pv_estimate: 4 },   // the next day: not counted
+  ];
+  assert.strictEqual(peakTime(periods, dayString(1)), '12:15', 'the period ending 12:30 is 12:00 to 12:30');
+  assert.strictEqual(peakTime([{ period_end: at(14, 0), period: 'PT1H', pv_estimate: 1 }], dayString(1)), '13:30', 'an hour-long period');
+  assert.strictEqual(peakTime([], dayString(1)), null);
+  assert.strictEqual(peakTime(undefined, dayString(1)), null);
 });
 
 test('phone channels get the short form, the others the full one', () => {

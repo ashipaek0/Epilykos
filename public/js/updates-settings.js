@@ -243,6 +243,7 @@
       (state.autoLocked
         ? 'Turned off for this install with <code>UPDATE_CHECK=off</code>.'
         : 'Only downloads a small file listing the latest builds; nothing about this install is sent.' +
+          ' Separately, official builds send an anonymous daily install count (a random id, the version, channel and kind of install).' +
           (m.kind === 'epilykos-os'
             ? ' Installation is manual unless you turn on automatic installation below.'
             : '')) +

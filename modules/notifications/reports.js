@@ -126,12 +126,30 @@ async function forecastReport(which = 'tomorrow') {
     avg = mean('daily_solar'); avgUse = mean('daily_consumption');
   } catch (_) { /* no history yet */ }
   const data = {
-    date, kwh: day.total_kwh, peak_kw: day.peak_kw, average_kwh: avg, average_use_kwh: avgUse,
+    date, kwh: day.total_kwh, peak_kw: day.peak_kw, peak_at: peakTime(forecast.hourly, date), average_kwh: avg, average_use_kwh: avgUse,
     so_far: which === 'today' && day.actual_so_far != null ? day.actual_so_far : null,
     source: forecast.source_label || null,
   };
   const { body, shortBody } = forecastText(data);
   return { title: `${dayLabel(date)}'s solar forecast`, body, shortBody, data };
+}
+
+/**
+ * When the day's forecast peak is expected, as local HH:MM (the middle of the period with the highest pv_estimate), or
+ * null. The first such period wins a tie.
+ */
+function peakTime(periods, date) {
+  let best = null, bestPv = 0;
+  for (const p of Array.isArray(periods) ? periods : []) {
+    const end = new Date(p && p.period_end), pv = Number(p && p.pv_estimate);
+    if (isNaN(end.getTime()) || !Number.isFinite(pv) || pv <= bestPv) continue;
+    const m = /^PT(\d+(?:\.\d+)?)([HM])$/i.exec(String(p.period || ''));
+    const lenMs = m ? Number(m[1]) * (m[2].toUpperCase() === 'H' ? 3600000 : 60000) : 3600000;
+    const mid = new Date(end.getTime() - lenMs / 2);
+    if (dayString(0, mid) !== date) continue;
+    best = mid; bestPv = pv;
+  }
+  return best ? `${String(best.getHours()).padStart(2, '0')}:${String(best.getMinutes()).padStart(2, '0')}` : null;
 }
 
 /** "today" or "tomorrow", for the middle of a sentence. */
@@ -166,7 +184,7 @@ function forecastText(d, limit = {}) {
     const how = pct < 90 ? 'less than usual' : pct > 110 ? 'more than usual' : 'about normal';
     details.push(`📊 This past week your panels averaged ${kwh(d.average_kwh)} a day, so ${day} is ${how}`);
   }
-  const smallPrint = [d.peak_kw ? `Busiest moment: up to ${round(d.peak_kw, 1)} kW` : null, d.source ? `Forecast from ${d.source}` : null]
+  const smallPrint = [d.peak_kw ? `Peak solar output: up to ${round(d.peak_kw, 1)} kW${d.peak_at ? ` around ${d.peak_at}` : ''}` : null, d.source ? `Forecast from ${d.source}` : null]
     .filter(Boolean).join(' · ');
   const body = [opening.join('\n'), details.join('\n'), smallPrint].filter(Boolean).join('\n\n');
 
@@ -271,4 +289,4 @@ const REPORTS = {
   status: { label: 'Current status', days: [], build: () => statusReport() },
 };
 
-module.exports = { REPORTS, BELOW_MODES, forecastLimit, forecastText, daySummary, forecastReport, statusReport, gridOnSeconds, dayString, dayBounds, hm };
+module.exports = { REPORTS, BELOW_MODES, forecastLimit, forecastText, peakTime, daySummary, forecastReport, statusReport, gridOnSeconds, dayString, dayBounds, hm };
