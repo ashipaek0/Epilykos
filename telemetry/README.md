@@ -15,7 +15,8 @@ Each ping is `{ id, version, channel, kind }`:
 | `kind` | `docker`, `appliance` or `windows`. |
 
 The counter keeps one entry per id with those three values and the day it was last seen. An entry is deleted 30 days
-after its last ping. IP addresses, headers and request logs are not stored.
+after its last ping. It also keeps each day's totals (three numbers) for 400 days, for the chart. IP addresses, headers
+and request logs are not stored.
 
 Only official builds send it: Docker images and appliances built by CI, and the Windows installer. Development, test
 and source runs never do.
@@ -30,10 +31,19 @@ and source runs never do.
    `https://epilykos-installs.<your-subdomain>.workers.dev`.
 5. Set `PING_URL` in `modules/installPing.js` to that address followed by `/ping`, and release. Installs start counting
    from the build that has it.
+6. Add a daily trigger, so the chart gets a point every day: Settings → Trigger events → Add → Cron, `5 0 * * *`
+   (00:05 UTC). In `wrangler.toml` it is the `[triggers]` section.
 
 Workers logs are off unless you turn them on (Workers → your Worker → Logs); leave them off so no request is kept.
 
-## Read the totals
+## See the numbers
+
+Open the Worker's address in a browser (`https://epilykos-installs.<your-subdomain>.workers.dev`). The first time, enter
+the STATS_TOKEN; that browser remembers it ("Forget token" clears it). The page shows the installs active today, this
+week and this month, a chart of them over time (one point a day, from the daily trigger and each time you look), and the
+last week's installs by version, kind and channel.
+
+The same numbers as JSON:
 
 ```
 curl -H "Authorization: Bearer <STATS_TOKEN>" https://epilykos-installs.<your-subdomain>.workers.dev/stats
@@ -47,7 +57,8 @@ curl -H "Authorization: Bearer <STATS_TOKEN>" https://epilykos-installs.<your-su
   "by_version": { "3.4.1": 50, "3.4.0": 7 },
   "by_channel": { "stable": 52, "dev": 5 },
   "by_kind": { "docker": 30, "appliance": 22, "windows": 5 },
-  "as_of": "2026-12-12"
+  "as_of": "2026-12-12",
+  "history": [{ "date": "2026-12-11", "active_1d": 39, "active_7d": 55, "active_30d": 61 }]
 }
 ```
 

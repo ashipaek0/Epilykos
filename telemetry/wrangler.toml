@@ -6,3 +6,7 @@ compatibility_date = "2024-09-23"
 [[kv_namespaces]]
 binding = "INSTALLS"
 id = "REPLACE_WITH_THE_KV_NAMESPACE_ID"
+
+# The daily totals for the dashboard's chart (00:05 UTC).
+[triggers]
+crons = ["5 0 * * *"]
