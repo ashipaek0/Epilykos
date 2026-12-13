@@ -5,7 +5,8 @@
  *   data-space  the DATA partition is running out of room (appliance only)
  *   secrets     saved passwords or tokens this box can't decrypt (usually a backup restored onto a new box)
  *   database    the last database check found problems
- *   backup      no backup has been downloaded for 30 days (snapshots on the box don't replace an off-box backup)
+ *   backup      no backup has been downloaded, or sent by the cloud backup, for 30 days (snapshots on the box don't
+ *               replace an off-box backup)
  *   storage     the SD card is smaller than 32 GB (appliance only)
  *   clock       the clock isn't synchronised, so new readings may get the wrong time
  */
@@ -22,17 +23,28 @@ const HOST_STATUS_MS = 60000;   // ask the appliance for its status at most once
 let cachedHost = null;
 let cachedAt = 0;
 
+/** When the cloud backup (Settings → Backup → Cloud backup) last uploaded a copy successfully, as an ISO time, or null. */
+function lastCloudBackup() {
+  try {
+    const at = Number((JSON.parse(getConfig('cloud_backup_status') || 'null') || {}).lastOkAt);
+    return at > 0 ? new Date(at).toISOString() : null;
+  } catch (_) { return null; }
+}
+
 /**
- * Whether the "download a backup" reminder is due: 30 days after the last download (or after the reminder was first
- * checked, on a box that never had one), unless it was snoozed.
+ * Whether the off-box backup reminder is due: 30 days after the last off-box backup (a download, or an upload by the
+ * cloud backup, whichever is newer), or after the reminder was first checked on a box that never had one, unless it was
+ * snoozed. `last` is that newest backup; `lastDownload` and `lastCloud` each kind's own.
  */
 function backupState(now = Date.now()) {
   let first = Number(getConfig('backup_reminder_started'));
   if (!first) { first = now; setConfig('backup_reminder_started', String(first)); }
-  const last = getConfig('backup_downloaded_at') || null;
+  const lastDownload = getConfig('backup_downloaded_at') || null;
+  const lastCloud = lastCloudBackup();
+  const last = [lastDownload, lastCloud].filter(t => Date.parse(t)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null;
   const snoozed = Number(getConfig('backup_reminder_until')) || 0;
   const age = now - (Date.parse(last) || first);
-  return { last, due: now >= snoozed && age >= MONTH_MS };
+  return { last, lastDownload, lastCloud, due: now >= snoozed && age >= MONTH_MS };
 }
 
 /**
@@ -91,7 +103,7 @@ async function status(now = Date.now()) {
     notices.push({ id: 'database', message: 'The database check found problems. Download a backup and review restore options.', href: '/settings#backup' });
   }
   if (backup.due) {
-    notices.push({ id: 'backup', message: 'Save a backup somewhere outside this appliance. Your last download was over 30 days ago, or no download has been recorded.', href: '/settings#backup' });
+    notices.push({ id: 'backup', message: 'Save a backup somewhere outside this appliance. Your last download or cloud backup was over 30 days ago, or none has been recorded.', href: '/settings#backup' });
   }
   if (cachedHost && cachedHost.storage && cachedHost.storage.undersized) {
     notices.push({ id: 'storage', message: 'This SD card is smaller than 32 GB. Snapshots and restore space may not fit; use a 32 GB or larger card (64 GB recommended).', href: '/settings#system' });

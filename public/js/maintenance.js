@@ -52,7 +52,9 @@
 
   function renderCard(r) {
     var b = r.backup || {}, d = r.database || {}, last = d.last;
-    card.querySelector('[data-maint-backup]').textContent = 'Last backup download: ' + (b.last ? when(b.last) : 'none recorded') + '.';
+    var dl = b.lastDownload !== undefined ? b.lastDownload : b.last;
+    card.querySelector('[data-maint-backup]').textContent = 'Last backup download: ' + (dl ? when(dl) : 'none recorded') + '.' +
+      (b.lastCloud ? ' Last cloud backup: ' + when(b.lastCloud) + '.' : '');
     card.querySelector('[data-maint-db]').textContent = 'Database check: ' + (d.running ? 'checking now…'
       : last ? (last.ok ? 'no problems found' : 'found problems: ' + (last.problems || []).join('; ')) + ' (' + when(last.at) + ')'
         : 'not run yet') + '.';
