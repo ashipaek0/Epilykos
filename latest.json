@@ -1,29 +1,48 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "48977801917.1",
-    "version": "1.3.18",
-    "commit": "fd16b26b86bef06d39269d07c1e8460b768c3472",
-    "digest": "sha256:1a3910c75c0cc32702f58382f13711b129155ae77a5a587734688e20fe4b7369",
+    "buildId": "49100392931.1",
+    "version": "1.3.19",
+    "commit": "186c7efedcf55d51d78d65fa9276df68ff7f059c",
+    "digest": "sha256:2b08e7d335d91b925e8dfe57b314aa45bef2c7ad4858dcd64a28eb0c300d2129",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-12T13:06:54Z",
+    "builtAt": "2026-12-13T10:50:29Z",
     "kind": "release",
     "notes": [
-      "Point the install count at the project's counter",
-      "Add the install counter's setup steps",
-      "Count active installs anonymously",
-      "Bump chart.js from 4.6.2 to 4.6.3 in the minor-and-patch group",
-      "Call the forecast peak \"Peak solar output\" and say when it is expected"
+      "Count cloud backups as off-box backups for the backup reminder",
+      "Tidy the counter's setup list",
+      "Add a dashboard to the install counter"
     ],
     "attestation": {
-      "id": "80265958",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/80265958",
+      "id": "80537220",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/80537220",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:1a3910c75c0cc32702f58382f13711b129155ae77a5a587734688e20fe4b7369"
+      "subject": "irunmole/epilykos@sha256:2b08e7d335d91b925e8dfe57b314aa45bef2c7ad4858dcd64a28eb0c300d2129"
     }
   },
   "history": [
+    {
+      "buildId": "49100392931.1",
+      "version": "1.3.19",
+      "commit": "186c7efedcf55d51d78d65fa9276df68ff7f059c",
+      "digest": "sha256:2b08e7d335d91b925e8dfe57b314aa45bef2c7ad4858dcd64a28eb0c300d2129",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-13T10:50:29Z",
+      "kind": "release",
+      "notes": [
+        "Count cloud backups as off-box backups for the backup reminder",
+        "Tidy the counter's setup list",
+        "Add a dashboard to the install counter"
+      ],
+      "attestation": {
+        "id": "80537220",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/80537220",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:2b08e7d335d91b925e8dfe57b314aa45bef2c7ad4858dcd64a28eb0c300d2129"
+      }
+    },
     {
       "buildId": "48977801917.1",
       "version": "1.3.18",
@@ -560,19 +579,6 @@
         "Remote backup, step 1: encrypted weekly copy to a folder (#351)",
         "Settings: Virtual Battery on its own page (#349)",
         "LuxPower: inverter clock and clock skew (#348)"
-      ]
-    },
-    {
-      "buildId": "43435975226.1",
-      "version": "1.2.8",
-      "commit": "cbe5c43f266bd02f773f7e17e4e6bebbe9d7cf22",
-      "digest": "sha256:f657e9e59e812824fd1d42edb076f817af494219689180982fb5e9a82bbabb9d",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-13T13:42:34Z",
-      "kind": "release",
-      "notes": [
-        "Grid card: the prepaid balance is plain text at the top right, red from the low level (#347)",
-        "Prepaid meter settings: one way to save, and a toast for the confirmation (#345)"
       ]
     }
   ]
