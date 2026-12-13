@@ -1,27 +1,46 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "48976408965.1",
-    "version": "1.3.18-dev+afdedf4",
-    "commit": "afdedf438e640c6a476c33915e682c8a9d0d69e8",
-    "digest": "sha256:ed757cb92a834412394f3504514486c4e0c208f3e262fae8f736b5008cee096e",
+    "buildId": "49088779258.1",
+    "version": "1.3.19-dev+adb00fe",
+    "commit": "adb00feff186c29a4a50662dc25c7b85d9c9b7aa",
+    "digest": "sha256:19ee2cd9940f83ab8c84d514968b174a43db193a5feba89046e8ab21b6dd6e7c",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-12T12:52:02Z",
+    "builtAt": "2026-12-13T08:45:35Z",
     "kind": "release",
     "notes": [
-      "Point the install count at the project's counter",
-      "Add the install counter's setup steps",
-      "Count active installs anonymously"
+      "Tidy the counter's setup list",
+      "Add a dashboard to the install counter"
     ],
     "attestation": {
-      "id": "80263640",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/80263640",
+      "id": "80515502",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/80515502",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:ed757cb92a834412394f3504514486c4e0c208f3e262fae8f736b5008cee096e"
+      "subject": "irunmole/epilykos@sha256:19ee2cd9940f83ab8c84d514968b174a43db193a5feba89046e8ab21b6dd6e7c"
     }
   },
   "history": [
+    {
+      "buildId": "49088779258.1",
+      "version": "1.3.19-dev+adb00fe",
+      "commit": "adb00feff186c29a4a50662dc25c7b85d9c9b7aa",
+      "digest": "sha256:19ee2cd9940f83ab8c84d514968b174a43db193a5feba89046e8ab21b6dd6e7c",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-13T08:45:35Z",
+      "kind": "release",
+      "notes": [
+        "Tidy the counter's setup list",
+        "Add a dashboard to the install counter"
+      ],
+      "attestation": {
+        "id": "80515502",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/80515502",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:19ee2cd9940f83ab8c84d514968b174a43db193a5feba89046e8ab21b6dd6e7c"
+      }
+    },
     {
       "buildId": "48976408965.1",
       "version": "1.3.18-dev+afdedf4",
@@ -616,25 +635,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:c33d5b3d5e653ed17d48f516fd5da81dafc15170d0d4872d4f5a2b41f623da4b"
-      }
-    },
-    {
-      "buildId": "46034174840.1",
-      "version": "1.3.13-dev+c28411f",
-      "commit": "c28411fbc78cd3d7e4ee32f05d201b9323644d1c",
-      "digest": "sha256:f65b4b108316657a9b4da16ccc5a61a63899e77f1faab5849885abb4643db6e9",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-11-27T16:30:44Z",
-      "kind": "release",
-      "notes": [
-        "Phocos Any-Grid: grid power over RS232; findable over Bluetooth (#465)"
-      ],
-      "attestation": {
-        "id": "73202564",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/73202564",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:f65b4b108316657a9b4da16ccc5a61a63899e77f1faab5849885abb4643db6e9"
       }
     }
   ]
