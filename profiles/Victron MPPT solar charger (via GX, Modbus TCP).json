@@ -1,0 +1,25 @@
+{
+  "name": "Victron MPPT solar charger (via GX, Modbus TCP)",
+  "connection": "tcp",
+  "defaultUnitId": 226,
+  "status": "unverified",
+  "source": "Victron's Modbus TCP register list for the GX (Cerbo GX, CCGX, Venus OS), as published in victronenergy/dbus_modbustcp attributes.csv. One MPPT's own service on the GX (com.victronenergy.solarcharger). Each MPPT has its own unit ID, shown on the GX under Settings > Services > Modbus TCP > Available services (226 is usual for the first VE.Direct port of a Cerbo). Add one Modbus TCP source per MPPT, each with its own metric prefix, next to the system profile (unit 100). Read only: no setting is written.",
+  "registers": [
+    {"metric": "mppt_battery_voltage", "address": 771, "type": "uint16", "scale": 0.01, "unit": "V", "label": "Battery Voltage (at the MPPT)"},
+    {"metric": "mppt_charge_current", "address": 772, "type": "int16", "scale": 0.1, "unit": "A", "label": "Charge Current"},
+    {"metric": "mppt_battery_temperature", "address": 773, "type": "int16", "scale": 0.1, "unit": "°C", "label": "Battery Temperature (MPPT sensor)"},
+    {"metric": "mppt_state", "address": 775, "type": "uint16", "scale": 1, "unit": "", "label": "Charger State (0 off, 2 fault, 3 bulk, 4 absorption, 5 float, 6 storage, 7 equalise, 11 other (Hub-1), 245 wake-up, 252 external control)"},
+    {"metric": "pv_voltage", "address": 776, "type": "uint16", "scale": 0.01, "unit": "V", "label": "PV Voltage"},
+    {"metric": "mppt_relay", "address": 780, "type": "uint16", "scale": 1, "unit": "", "label": "Relay (0 open, 1 closed)"},
+    {"metric": "mppt_alarm", "address": 781, "type": "uint16", "scale": 1, "unit": "", "label": "Alarm (0 no alarm, 2 alarm)"},
+    {"metric": "daily_solar_yield", "address": 784, "type": "uint16", "scale": 0.1, "unit": "kWh", "label": "Solar Yield Today"},
+    {"metric": "daily_max_pv_power", "address": 785, "type": "uint16", "scale": 1, "unit": "W", "label": "Highest PV Power Today"},
+    {"metric": "yesterday_solar_yield", "address": 786, "type": "uint16", "scale": 0.1, "unit": "kWh", "label": "Solar Yield Yesterday"},
+    {"metric": "yesterday_max_pv_power", "address": 787, "type": "uint16", "scale": 1, "unit": "W", "label": "Highest PV Power Yesterday"},
+    {"metric": "mppt_error", "address": 788, "type": "uint16", "scale": 1, "unit": "", "label": "Error Code (0 = none; other numbers are Victron's charger error codes)"},
+    {"metric": "pv_power", "address": 789, "type": "uint16", "scale": 0.1, "unit": "W", "label": "PV Power"},
+    {"metric": "total_solar_yield", "address": 790, "type": "uint16", "scale": 0.1, "unit": "kWh", "label": "Solar Yield (total since reset)"},
+    {"metric": "mppt_operation_mode", "address": 791, "type": "uint16", "scale": 1, "unit": "", "label": "Tracker Mode (0 off, 1 voltage/current limited, 2 MPPT active, 255 not available)"},
+    {"metric": "mppt_load_current", "address": 794, "type": "int16", "scale": 0.1, "unit": "A", "label": "Load Output Current (models with a load output)"}
+  ]
+}
