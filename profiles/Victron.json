@@ -2,7 +2,8 @@
   "name": "Victron CCGX / Venus OS (Modbus TCP)",
   "connection": "tcp",
   "defaultUnitId": 100,
-  "notes": "The GX device's system service (unit 100), from Victron's Modbus TCP register list (dbus_modbustcp attributes.csv). Turn on Settings > Services > Modbus TCP on the GX. Inverter AC voltage and frequency, and each MPPT's daily yield, are in other services with their own unit IDs (listed on the GX under Modbus TCP > Available services).",
+  "status": "unverified",
+  "source": "Victron's Modbus TCP register list for the GX (Cerbo GX, CCGX, Venus OS), as published in victronenergy/dbus_modbustcp attributes.csv. The GX device's system service (unit 100). Turn on Settings > Services > Modbus TCP on the GX. Inverter AC voltage and frequency, and each MPPT's daily yield, are in other services with their own unit IDs (listed on the GX under Modbus TCP > Available services): read them with the Victron VE.Bus inverter/charger and Victron MPPT solar charger profiles, as further Modbus TCP sources.",
   "registers": [
     {"metric": "ac_pv_output_power", "address": 808, "type": "uint16", "scale": 1, "unit": "W", "label": "AC-coupled PV on the inverter output (L1)"},
     {"metric": "ac_pv_output_power_l2", "address": 809, "type": "uint16", "scale": 1, "unit": "W", "label": "AC-coupled PV on the inverter output (L2)"},
