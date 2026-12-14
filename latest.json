@@ -1,27 +1,40 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "49100392931.1",
+    "buildId": "49368349212.1",
     "version": "1.3.19",
     "commit": "186c7efedcf55d51d78d65fa9276df68ff7f059c",
-    "digest": "sha256:2b08e7d335d91b925e8dfe57b314aa45bef2c7ad4858dcd64a28eb0c300d2129",
+    "digest": "sha256:f1b321acc8fd0547955c2433bc3d33c6573041510856647a0a455ce7306a43a6",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-13T10:50:29Z",
-    "kind": "release",
-    "notes": [
-      "Count cloud backups as off-box backups for the backup reminder",
-      "Tidy the counter's setup list",
-      "Add a dashboard to the install counter"
-    ],
+    "builtAt": "2026-12-14T19:06:31Z",
+    "kind": "rebuild",
+    "notes": [],
     "attestation": {
-      "id": "80537220",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/80537220",
+      "id": "81188915",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/81188915",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:2b08e7d335d91b925e8dfe57b314aa45bef2c7ad4858dcd64a28eb0c300d2129"
+      "subject": "irunmole/epilykos@sha256:f1b321acc8fd0547955c2433bc3d33c6573041510856647a0a455ce7306a43a6"
     }
   },
   "history": [
+    {
+      "buildId": "49368349212.1",
+      "version": "1.3.19",
+      "commit": "186c7efedcf55d51d78d65fa9276df68ff7f059c",
+      "digest": "sha256:f1b321acc8fd0547955c2433bc3d33c6573041510856647a0a455ce7306a43a6",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-14T19:06:31Z",
+      "kind": "rebuild",
+      "notes": [],
+      "attestation": {
+        "id": "81188915",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/81188915",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:f1b321acc8fd0547955c2433bc3d33c6573041510856647a0a455ce7306a43a6"
+      }
+    },
     {
       "buildId": "49100392931.1",
       "version": "1.3.19",
@@ -559,26 +572,6 @@
       "notes": [
         "Settings: green switches and status pills when on (#359)",
         "Settings: new look (cardless bands, Inter), shorter text, label fixes (#358)"
-      ]
-    },
-    {
-      "buildId": "43588316872.1",
-      "version": "1.2.9",
-      "commit": "09ef9a392d148ee0514d69653fd50a3ceb7e3113",
-      "digest": "sha256:24f0f3586883225f28750bdf3be21a557b94a64b8c566582ea6840b36b39d864",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-14T11:05:23Z",
-      "kind": "release",
-      "notes": [
-        "WebDAV: trust a pasted certificate instead of switching validation off (#357)",
-        "Bump web-push from 3.6.7 to 4.0.0 (#354)",
-        "Bump the minor-and-patch group with 4 updates (#353)",
-        "Remote backup, step 3: Google Drive destination (#356)",
-        "Remote backup, step 2: WebDAV destination (#355)",
-        "Point the Help links and README at epilykos.ashipaek0.com.ng (#352)",
-        "Remote backup, step 1: encrypted weekly copy to a folder (#351)",
-        "Settings: Virtual Battery on its own page (#349)",
-        "LuxPower: inverter clock and clock skew (#348)"
       ]
     }
   ]
