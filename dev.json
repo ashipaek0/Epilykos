@@ -1,25 +1,46 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "49089597859.2",
-    "version": "1.3.19-dev+614bedf",
-    "commit": "614bedf94a154cec96cabd4272a832d9dc3118df",
-    "digest": "sha256:b8935e4415d3d2fd29e55efb3d2c1e3121fae7f6f06bcaabfbcd7e83403f78ac",
+    "buildId": "49305761884.1",
+    "version": "1.3.20-dev+57aa48d",
+    "commit": "57aa48d536250cb4aa3a701f8c56bcb85cced3ce",
+    "digest": "sha256:0e5a6dd96d7873850429be608a70a1750c66935876aa81dccac5c253aa88cf62",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-13T10:32:32Z",
+    "builtAt": "2026-12-14T14:11:59Z",
     "kind": "release",
     "notes": [
-      "Count cloud backups as off-box backups for the backup reminder"
+      "Add Victron VE.Bus inverter/charger and MPPT profiles",
+      "Fix the Victron GX Modbus TCP profile against Victron's register list"
     ],
     "attestation": {
-      "id": "80533942",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/80533942",
+      "id": "81029537",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/81029537",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:b8935e4415d3d2fd29e55efb3d2c1e3121fae7f6f06bcaabfbcd7e83403f78ac"
+      "subject": "irunmole/epilykos@sha256:0e5a6dd96d7873850429be608a70a1750c66935876aa81dccac5c253aa88cf62"
     }
   },
   "history": [
+    {
+      "buildId": "49305761884.1",
+      "version": "1.3.20-dev+57aa48d",
+      "commit": "57aa48d536250cb4aa3a701f8c56bcb85cced3ce",
+      "digest": "sha256:0e5a6dd96d7873850429be608a70a1750c66935876aa81dccac5c253aa88cf62",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-14T14:11:59Z",
+      "kind": "release",
+      "notes": [
+        "Add Victron VE.Bus inverter/charger and MPPT profiles",
+        "Fix the Victron GX Modbus TCP profile against Victron's register list"
+      ],
+      "attestation": {
+        "id": "81029537",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/81029537",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:0e5a6dd96d7873850429be608a70a1750c66935876aa81dccac5c253aa88cf62"
+      }
+    },
     {
       "buildId": "49089597859.2",
       "version": "1.3.19-dev+614bedf",
@@ -615,25 +636,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:4f7367154b61123fcbfc021d4c980938c11c33a6d919da73b47323203fdbb6fe"
-      }
-    },
-    {
-      "buildId": "46665608771.1",
-      "version": "1.3.14-dev+07c5534",
-      "commit": "07c55348412bc07b33022901c8abc45ad623d074",
-      "digest": "sha256:f67e4fdced2d65ef0ee263a0ed21070c11cba56b4fcbcf53e98967e388046dcf",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-01T14:17:31Z",
-      "kind": "release",
-      "notes": [
-        "Prepaid meter: midnight, glitches, days left from power (#468)"
-      ],
-      "attestation": {
-        "id": "74662765",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/74662765",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:f67e4fdced2d65ef0ee263a0ed21070c11cba56b4fcbcf53e98967e388046dcf"
       }
     }
   ]
