@@ -1,23 +1,46 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "49368349212.1",
-    "version": "1.3.19",
-    "commit": "186c7efedcf55d51d78d65fa9276df68ff7f059c",
-    "digest": "sha256:f1b321acc8fd0547955c2433bc3d33c6573041510856647a0a455ce7306a43a6",
+    "buildId": "49522706667.1",
+    "version": "1.3.20",
+    "commit": "7db10226d666f45c7487878e44551dde823a610c",
+    "digest": "sha256:6d5fd459c023cbd7749135125d3f58877c19039707d7913919011256c21cbe24",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-14T19:06:31Z",
-    "kind": "rebuild",
-    "notes": [],
+    "builtAt": "2026-12-15T10:50:10Z",
+    "kind": "release",
+    "notes": [
+      "Add Victron VE.Bus inverter/charger and MPPT profiles",
+      "Fix the Victron GX Modbus TCP profile against Victron's register list"
+    ],
     "attestation": {
-      "id": "81188915",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/81188915",
+      "id": "81559640",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/81559640",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:f1b321acc8fd0547955c2433bc3d33c6573041510856647a0a455ce7306a43a6"
+      "subject": "irunmole/epilykos@sha256:6d5fd459c023cbd7749135125d3f58877c19039707d7913919011256c21cbe24"
     }
   },
   "history": [
+    {
+      "buildId": "49522706667.1",
+      "version": "1.3.20",
+      "commit": "7db10226d666f45c7487878e44551dde823a610c",
+      "digest": "sha256:6d5fd459c023cbd7749135125d3f58877c19039707d7913919011256c21cbe24",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-15T10:50:10Z",
+      "kind": "release",
+      "notes": [
+        "Add Victron VE.Bus inverter/charger and MPPT profiles",
+        "Fix the Victron GX Modbus TCP profile against Victron's register list"
+      ],
+      "attestation": {
+        "id": "81559640",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/81559640",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:6d5fd459c023cbd7749135125d3f58877c19039707d7913919011256c21cbe24"
+      }
+    },
     {
       "buildId": "49368349212.1",
       "version": "1.3.19",
@@ -559,19 +582,6 @@
       "kind": "release",
       "notes": [
         "Google Drive backup: retry when the connection drops while an answer is being read (#361)"
-      ]
-    },
-    {
-      "buildId": "43603311213.1",
-      "version": "1.2.10",
-      "commit": "32b18d09638c20a043e8258d6c9d2f257fe49a8c",
-      "digest": "sha256:6188dc7d002585c755e0fb112e1ee976431a532e2445d0bde71caf5e59d47758",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-14T14:08:58Z",
-      "kind": "release",
-      "notes": [
-        "Settings: green switches and status pills when on (#359)",
-        "Settings: new look (cardless bands, Inter), shorter text, label fixes (#358)"
       ]
     }
   ]
