@@ -3,8 +3,8 @@
  *
  * Each device uses a profile from profiles/rs232/, and the profile's `protocol` says how it is read:
  *
- *   ASCII query and reply   Voltronic / Axpert (QPIGS...), Phocos (with a CRC): send each command, split the reply
- *                           into fields
+ *   ASCII query and reply   Voltronic / Axpert (QPIGS...) and Phocos: send each command with its CRC, accept a
+ *                           reply only when its CRC checks out, split it into fields
  *   binary                  SolaX AA55, through a decoder in modules/rs232-decoders/
  *   modbus-rtu              read register ranges (function 03)
  *   vedirect-streaming      Victron VE.Direct: the device talks on its own; the port stays open and every complete
@@ -20,6 +20,7 @@ const { ReadlineParser } = require('@serialport/parser-readline');
 const { defaultSerialPath } = require('./serialDefaults');
 const { getConfig, queueMetricValue } = require('./database');
 const phocosAscii = require('./rs232-decoders/phocos-ascii');
+const voltronicAscii = require('./rs232-decoders/voltronic-ascii');
 const { logger } = require('./logger');
 const databaseWork = require('./databaseWork');
 const { createBackoff } = require('./pollBackoff');
@@ -41,6 +42,15 @@ const failCounts = new Map();
 // tie up the poll (code scanning flags it as CWE-400).
 const QUERY_TIMEOUT_MS = 3000;
 const MODBUS_RT_TIMEOUT_MS = 5000;
+
+// Voltronic and Phocos replies carry a CRC. For them a reply is used only when it is whole and its CRC checks out:
+// what is left in the port is cleared before each command, a reply cut off by the time-out is not read, and a command
+// that gets no good reply is asked once more. A USB-serial adapter can glitch the line when the port opens, so the
+// first command waits a moment.
+const CHECKED_ASCII = new Set(['phocos-ascii', 'voltronic-qpigs']);
+const SETTLE_AFTER_OPEN_MS = 200;
+const RETRY_PAUSE_MS = 300;
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Reads every profile in profiles/rs232/ (made on first start if missing). */
 function loadRs232Profiles() {
@@ -148,8 +158,10 @@ function defaultFrameDetect(buffer, profile) {
   if (buffer.length < 4) return false;
   // Phocos ASCII: "(" … CRC CR, complete only when the CRC checks out
   if (profile.protocol === 'phocos-ascii') return phocosAscii.isCompleteFrame(buffer);
-  // Voltronic ASCII: response ends with \r
-  if (profile.protocol === 'voltronic-qpigs' || profile.protocol === 'voltronic-ascii') {
+  // Voltronic / Axpert: "(" … CRC CR, possibly after stray bytes; complete only when the CRC checks out
+  if (profile.protocol === 'voltronic-qpigs') return voltronicAscii.isCompleteFrame(buffer);
+  // Other Voltronic-style ASCII: response ends with \r
+  if (profile.protocol === 'voltronic-ascii') {
     const text = buffer.toString('utf8');
     return text.endsWith('\r');
   }
@@ -166,19 +178,32 @@ function defaultFrameDetect(buffer, profile) {
 
 // ── Query/Response Cycle (Poll-Based Protocols) ─────────────────────────
 
+/** Drops whatever is waiting in the port (a late reply, noise), so it can't be read as part of the next reply. */
+function clearPort(port) {
+  return new Promise(resolve => {
+    if (!port || typeof port.flush !== 'function') return resolve();
+    try { port.flush(() => resolve()); } catch (_) { resolve(); }
+  });
+}
+
 /**
- * Sends one query and collects the reply until it is complete. Each chunk that arrives restarts the wait; on a
- * time-out, whatever arrived is returned (an error only if nothing did).
+ * Sends one query and collects the reply until it is complete. Each chunk that arrives restarts the wait. On a
+ * time-out, whatever arrived is returned (an error only if nothing did), except for replies that carry a CRC
+ * (CHECKED_ASCII): a cut-off one is an error, never data. Those ports are cleared before the query goes out.
  * `timeoutMs` is ignored: the wait is always QUERY_TIMEOUT_MS (see above).
  */
 async function queryDevice(port, query, profile, timeoutMs = 3000) {
   const safeTimeout = QUERY_TIMEOUT_MS;
+  const checked = CHECKED_ASCII.has(profile.protocol);
+  if (checked) await clearPort(port);
   return new Promise((resolve, reject) => {
     let buffer = Buffer.alloc(0);
     const timer = setTimeout(() => {
       port.removeAllListeners('data');
-      if (buffer.length > 0) {
+      if (buffer.length > 0 && !checked) {
         resolve(buffer); // return partial buffer on timeout
+      } else if (buffer.length > 0) {
+        reject(new Error(`RS232 reply incomplete or its CRC did not match (${buffer.length} bytes)`));
       } else {
         reject(new Error('RS232 read timeout'));
       }
@@ -214,7 +239,8 @@ async function queryDevice(port, query, profile, timeoutMs = 3000) {
  * unique mapping key) and may use: `strip` (drop a leading label), `slice`
  * ([from, to) of the token), `bit` (the character of a status string such as
  * "00010110", counted from the right as b0; `invert` flips it), `lookup`
- * (token → label), `rest` (every token from `source` on, joined), `datetime` (YYYYMMDDHHMMSS →
+ * (token → label), `char` (like `bit`, but counted from the left as 0, for a warning string such as Voltronic's
+ * QPIWS "a0a1…a35"), `rest` (every token from `source` on, joined), `datetime` (YYYYMMDDHHMMSS →
  * "YYYY-MM-DD HH:MM:SS") and `type: 'text'`. Returns undefined when there is no value.
  */
 function decodeAsciiResponse(buffer, cmd, mappings) {
@@ -226,8 +252,8 @@ function decodeAsciiResponse(buffer, cmd, mappings) {
       const m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/.exec(t);
       return m ? `${m[1]}-${m[2]}-${m[3]} ${m[4]}:${m[5]}:${m[6]}` : undefined;
     }
-    if (fieldDef.bit !== undefined) {
-      const ch = t[t.length - 1 - fieldDef.bit];
+    if (fieldDef.bit !== undefined || fieldDef.char !== undefined) {
+      const ch = fieldDef.char !== undefined ? t[fieldDef.char] : t[t.length - 1 - fieldDef.bit];
       if (ch !== '0' && ch !== '1') return undefined;
       return (ch === '1') !== (fieldDef.invert === true) ? 1 : 0;
     }
@@ -332,9 +358,12 @@ function decodeResponse(rawResponse, cmd, profile, mappings) {
       return {};
     }
   }
-  // Phocos: check the CRC, then read the fields like any other ASCII reply
+  // Phocos and Voltronic: check the CRC, then read the fields like any other ASCII reply
   if (profile.protocol === 'phocos-ascii') {
     return decodeAsciiResponse(Buffer.from('(' + phocosAscii.unwrap(rawResponse) + '\r'), cmd, mappings);
+  }
+  if (profile.protocol === 'voltronic-qpigs') {
+    return decodeAsciiResponse(Buffer.from('(' + voltronicAscii.unwrap(rawResponse) + '\r'), cmd, mappings);
   }
   // Default: ASCII field-index decoder (Voltronic, Infinisolar, etc.)
   return decodeAsciiResponse(rawResponse, cmd, mappings);
@@ -351,7 +380,9 @@ function encodeQuery(cmd, device, profile) {
     }
   }
   if (profile.protocol === 'phocos-ascii') return phocosAscii.encodeQuery(cmd);
-  // Default: send command string as-is (Voltronic ASCII)
+  // Voltronic / Axpert: the command, its CRC and CR (a trailing CR or LF in the profile's query is dropped)
+  if (profile.protocol === 'voltronic-qpigs') return voltronicAscii.encodeQuery(cmd);
+  // Default: send command string as-is
   return Buffer.from(cmd.query || '');
 }
 
@@ -471,7 +502,9 @@ function backOff(cmd, count, state) {
 /** Query-and-reply devices: sends each command that is due, in the profile's order, and saves what came back. */
 async function pollQueryDevice(device, profile) {
   const port = await openSerialPort(device);
+  const checked = CHECKED_ASCII.has(profile.protocol);
   try {
+    if (checked) { await pause(SETTLE_AFTER_OPEN_MS); await clearPort(port); }   // a USB-serial adapter can glitch the line on open
     const results = {};
     const hasComputed = (profile.commands || []).some(c => c.computed);
     const raw = {};   // profile field name → value, every reply of this poll (computed fields work from these)
@@ -491,8 +524,21 @@ async function pollQueryDevice(device, profile) {
       if (queryBuffer.length === 0) continue;
       let parsed;
       try {
-        const rawResponse = await queryDevice(port, queryBuffer, profile, parseInt(device.timeout) || 5000);
-        parsed = decodeResponse(rawResponse, cmd, profile, device.mappings);
+        // A reply with a CRC that doesn't come, or doesn't check out, is asked for once more (not a NAK: the inverter
+        // answered, and would answer the same again).
+        const ask = async () => {
+          const rawResponse = await queryDevice(port, queryBuffer, profile, parseInt(device.timeout) || 5000);
+          return { rawResponse, value: decodeResponse(rawResponse, cmd, profile, device.mappings) };
+        };
+        let got;
+        try { got = await ask(); } catch (err) {
+          if (!checked || err.code === 'VOLTRONIC_NAK') throw err;
+          logger.debug(`RS232 ${device.name}: ${cmd.name} ${err.message}; asking again`);
+          await pause(RETRY_PAUSE_MS);
+          got = await ask();
+        }
+        const rawResponse = got.rawResponse;
+        parsed = got.value;
         // Computed fields need the profile's names for every field, mapped or not.
         if (hasComputed) Object.assign(raw, decodeResponse(rawResponse, cmd, profile, null));
       } catch (err) {
@@ -781,7 +827,9 @@ async function detectBaudRate(serialPath, profile) {
       });
       const cmd = profile.commands[0];
       if (!cmd) { await closeSerialPort(port); continue; }
-      const query = typeof cmd.query === 'string' ? Buffer.from(cmd.query) : Buffer.from(cmd.query);
+      const query = encodeQuery(cmd, {}, profile);   // with its CRC, as a poll sends it
+      if (!query.length) { await closeSerialPort(port); continue; }
+      if (CHECKED_ASCII.has(profile.protocol)) await pause(SETTLE_AFTER_OPEN_MS);
       const response = await queryDevice(port, query, profile, 2000);
       await closeSerialPort(port);
       const parsed = decodeResponse(response, cmd, profile);
@@ -836,6 +884,7 @@ async function testRs232Connection(device) {
     const cmd = profile.commands[0];
     if (!cmd) throw new Error('No commands defined in profile');
     const query = encodeQuery(cmd, device, profile);
+    if (CHECKED_ASCII.has(profile.protocol)) await pause(SETTLE_AFTER_OPEN_MS);   // as a poll does
     const raw = await queryDevice(port, query, profile, parseInt(device.timeout) || 5000);
     const parsed = decodeResponse(raw, cmd, profile);
     return { success: true, metrics: parsed };

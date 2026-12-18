@@ -20,20 +20,39 @@ console.log(`PTY: ${ptyPath}`);
 
 // ── Protocol Handlers ───────────────────────────────────────────────────
 
+/**
+ * A Voltronic / Axpert unit: each command arrives as text + two CRC bytes + CR, and each reply is "(" + fields + CRC +
+ * CR, as in Voltronic's protocol documents. Self-contained (it runs in its own process). The command is the longest
+ * known one the line starts with: CRC bytes can be ordinary letters (QMOD's CRC starts with "I").
+ */
 function voltronicHandler(input) {
-  const cmd = input.toString('utf8').trim();
-  switch (cmd) {
-    case 'QPIGS':
-      return '(230.1 50.00 230.1 50.00 1200 950 25.6 0010 85 0035 0000 200.0 25.6 0000\r\n';
-    case 'QMOD':
-      return '(P\r\n';
-    case 'QID':
-      return '(EPILYKOS-SIM\r\n';
-    case 'QPIWS':
-      return '(00000000\r\n';
-    default:
-      return '(NAK\r\n';
-  }
+  const crc16 = buf => {
+    let crc = 0;
+    for (const byte of buf) {
+      crc ^= byte << 8;
+      for (let i = 0; i < 8; i++) crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+    return crc;
+  };
+  const adjust = b => ([0x28, 0x0d, 0x0a].includes(b) ? b + 1 : b);
+  const frame = text => {
+    const body = Buffer.from('(' + text, 'latin1');
+    const crc = crc16(body);
+    return Buffer.concat([body, Buffer.from([adjust(crc >> 8), adjust(crc & 0xff), 0x0d])]);
+  };
+  const replies = {
+    QPIGS: '230.1 50.0 230.1 50.0 1200 0950 025 410 51.20 010 085 0035 0008 200.0 51.25 00000 00010110 00 00 00850 010',
+    QPIGS2: 'NAK',
+    QMOD: 'L',
+    QPIWS: '000000000000000000000000000000000000',
+    QPIRI: '230.0 27.0 230.0 50.0 27.0 6200 6200 48.0 46.0 42.0 56.4 54.0 2 30 120 0 2 1 9 01 0 0 52.0 0 1',
+    QPI: 'PI30',
+    QVFW: 'VERFW:00072.70',
+    QID: '92932105100000',
+  };
+  const line = Buffer.isBuffer(input) ? input.toString('latin1') : String(input);
+  const cmd = Object.keys(replies).sort((a, b) => b.length - a.length).find(c => line.startsWith(c));
+  return frame(cmd ? replies[cmd] : 'NAK');
 }
 
 function vedirectHandler(input) {
