@@ -2,50 +2,821 @@
   "name": "Voltronic / Axpert (QPIGS ASCII)",
   "protocol": "voltronic-qpigs",
   "transport": "rs232",
+  "description": "Voltronic-family inverters (Axpert, MPP Solar, Infinisolar and rebadges such as the SMS GS) over the RS-232 port (RJ45 cable) at 2400 baud: live readings and status bits, mode, warnings and faults, settings, PV2 on dual-MPPT models, firmware. Read-only.",
+  "notes": "Built from Voltronic's protocol documents (Axpert MAX Communication Protocol for HV7.2kW & LV5kW, and the PI30 family). Each request and reply carries a CRC-16/XMODEM; a reply is used only when its CRC checks out. QPIGS fields 17 to 23 come only from newer firmwares; a field the unit does not send is left out. QPIGS2 is for dual-MPPT models: a single-MPPT unit answers NAK and it is not asked again for a while. QPIWS bit meanings follow the MAX document; older firmwares leave some of them reserved.",
   "defaults": {
     "baud": 2400,
     "dataBits": 8,
     "stopBits": 1,
     "parity": "none"
   },
+  "call_order": [
+    "QPIGS",
+    "QMOD",
+    "QPIWS",
+    "QPIGS2",
+    "QPIRI",
+    "QPI",
+    "QVFW",
+    "CALC"
+  ],
   "commands": [
     {
       "name": "QPIGS",
-      "query": "QPIGS\r\n",
+      "query": "QPIGS",
       "response": {
         "type": "ascii-line",
         "prefix": "(",
         "delimiter": " "
       },
       "fields": [
-        {"index": 0, "metric": "grid_voltage", "scale": 1, "unit": "V", "label": "Grid Voltage"},
-        {"index": 1, "metric": "grid_frequency", "scale": 1, "unit": "Hz", "label": "Grid Frequency"},
-        {"index": 2, "metric": "output_voltage", "scale": 1, "unit": "V", "label": "AC Output Voltage"},
-        {"index": 3, "metric": "output_frequency", "scale": 1, "unit": "Hz", "label": "AC Output Frequency"},
-        {"index": 4, "metric": "output_va", "scale": 1, "unit": "VA", "label": "AC Output Apparent Power"},
-        {"index": 5, "metric": "output_power", "scale": 1, "unit": "W", "label": "AC Output Active Power"},
-        {"index": 6, "metric": "load_percent", "scale": 1, "unit": "%", "label": "Output Load Percent"},
-        {"index": 7, "metric": "bus_voltage", "scale": 1, "unit": "V", "label": "DC Bus Voltage"},
-        {"index": 8, "metric": "battery_voltage", "scale": 1, "unit": "V", "label": "Battery Voltage"},
-        {"index": 9, "metric": "battery_charge_current", "scale": 1, "unit": "A", "label": "Battery Charging Current"},
-        {"index": 10, "metric": "battery_soc", "scale": 1, "unit": "%", "label": "Battery SOC"},
-        {"index": 11, "metric": "inverter_temp", "scale": 1, "unit": "°C", "label": "Inverter Heatsink Temperature"},
-        {"index": 12, "metric": "pv_current", "scale": 1, "unit": "A", "label": "PV Input Current"},
-        {"index": 13, "metric": "pv_voltage", "scale": 1, "unit": "V", "label": "PV Input Voltage"},
-        {"index": 14, "metric": "battery_scc_voltage", "scale": 1, "unit": "V", "label": "Battery Voltage (SCC)"},
-        {"index": 15, "metric": "battery_discharge_current", "scale": 1, "unit": "A", "label": "Battery Discharge Current"},
-        {"index": 16, "metric": "device_status", "scale": 1, "unit": "", "label": "Device Status Flags"}
+        {
+          "index": 0,
+          "metric": "grid_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Grid Voltage"
+        },
+        {
+          "index": 1,
+          "metric": "grid_frequency",
+          "scale": 1,
+          "unit": "Hz",
+          "label": "Grid Frequency"
+        },
+        {
+          "index": 2,
+          "metric": "output_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "AC Output Voltage"
+        },
+        {
+          "index": 3,
+          "metric": "output_frequency",
+          "scale": 1,
+          "unit": "Hz",
+          "label": "AC Output Frequency"
+        },
+        {
+          "index": 4,
+          "metric": "output_va",
+          "scale": 1,
+          "unit": "VA",
+          "label": "AC Output Apparent Power"
+        },
+        {
+          "index": 5,
+          "metric": "output_power",
+          "scale": 1,
+          "unit": "W",
+          "label": "AC Output Active Power"
+        },
+        {
+          "index": 6,
+          "metric": "load_percent",
+          "scale": 1,
+          "unit": "%",
+          "label": "Output Load Percent"
+        },
+        {
+          "index": 7,
+          "metric": "bus_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "DC Bus Voltage"
+        },
+        {
+          "index": 8,
+          "metric": "battery_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Battery Voltage"
+        },
+        {
+          "index": 9,
+          "metric": "battery_charge_current",
+          "scale": 1,
+          "unit": "A",
+          "label": "Battery Charging Current"
+        },
+        {
+          "index": 10,
+          "metric": "battery_soc",
+          "scale": 1,
+          "unit": "%",
+          "label": "Battery SOC"
+        },
+        {
+          "index": 11,
+          "metric": "inverter_temp",
+          "scale": 1,
+          "unit": "°C",
+          "label": "Inverter Heatsink Temperature"
+        },
+        {
+          "index": 12,
+          "metric": "pv_current",
+          "scale": 1,
+          "unit": "A",
+          "label": "PV Input Current"
+        },
+        {
+          "index": 13,
+          "metric": "pv_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "PV Input Voltage"
+        },
+        {
+          "index": 14,
+          "metric": "battery_scc_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Battery Voltage (SCC)"
+        },
+        {
+          "index": 15,
+          "metric": "battery_discharge_current",
+          "scale": 1,
+          "unit": "A",
+          "label": "Battery Discharge Current"
+        },
+        {
+          "index": 16,
+          "metric": "device_status",
+          "scale": 1,
+          "unit": "",
+          "label": "Device Status Flags (raw b7-b0)"
+        },
+        {
+          "index": 17,
+          "metric": "battery_voltage_offset_fans",
+          "scale": 1,
+          "unit": "",
+          "label": "Battery Voltage Offset for Fans (in 10 mV steps)"
+        },
+        {
+          "index": 18,
+          "metric": "eeprom_version",
+          "unit": "",
+          "label": "EEPROM Version",
+          "type": "text"
+        },
+        {
+          "index": 19,
+          "metric": "pv_power",
+          "scale": 1,
+          "unit": "W",
+          "label": "PV Charging Power"
+        },
+        {
+          "index": 20,
+          "metric": "device_status_2",
+          "scale": 1,
+          "unit": "",
+          "label": "Device Status Flags 2 (raw b10-b8)"
+        },
+        {
+          "index": 21,
+          "metric": "solar_feed_to_grid",
+          "scale": 1,
+          "unit": "",
+          "label": "Solar Feeding the Grid (1 = yes; grid-tie models)"
+        },
+        {
+          "index": 23,
+          "metric": "solar_feed_to_grid_power",
+          "scale": 1,
+          "unit": "W",
+          "label": "Solar Feed-to-Grid Power (grid-tie models)"
+        },
+        {
+          "index": 100,
+          "metric": "ac_load_on",
+          "unit": "",
+          "label": "AC Load On",
+          "source": 16,
+          "bit": 4
+        },
+        {
+          "index": 101,
+          "metric": "battery_charging",
+          "unit": "",
+          "label": "Battery Currently Charging",
+          "source": 16,
+          "bit": 2
+        },
+        {
+          "index": 102,
+          "metric": "solar_charging",
+          "unit": "",
+          "label": "Solar Charging",
+          "source": 16,
+          "bit": 1
+        },
+        {
+          "index": 103,
+          "metric": "ac_charging",
+          "unit": "",
+          "label": "AC Charging",
+          "source": 16,
+          "bit": 0
+        },
+        {
+          "index": 106,
+          "metric": "battery_voltage_steady",
+          "unit": "",
+          "label": "Battery Voltage Steady While Charging",
+          "source": 16,
+          "bit": 3
+        },
+        {
+          "index": 104,
+          "metric": "float_charging",
+          "unit": "",
+          "label": "Charging To Float",
+          "source": 20,
+          "bit": 2
+        },
+        {
+          "index": 105,
+          "metric": "unit_powered_on",
+          "unit": "",
+          "label": "Unit Powered On",
+          "source": 20,
+          "bit": 1
+        }
       ]
     },
     {
       "name": "QMOD",
-      "query": "QMOD\r\n",
+      "query": "QMOD",
       "response": {
         "type": "ascii-char",
         "prefix": "("
       },
       "fields": [
-        {"index": 0, "metric": "inverter_mode", "scale": 1, "unit": "", "type": "mode-char", "label": "Inverter Mode"}
+        {
+          "index": 0,
+          "metric": "inverter_mode",
+          "unit": "",
+          "label": "Inverter Mode",
+          "type": "text",
+          "lookup": {
+            "P": "Power on",
+            "S": "Standby",
+            "L": "Line",
+            "B": "Battery",
+            "F": "Fault",
+            "D": "Shutdown",
+            "H": "Power saving",
+            "Y": "Bypass"
+          }
+        }
+      ]
+    },
+    {
+      "name": "QPIWS",
+      "query": "QPIWS",
+      "optional": true,
+      "retry_every": 20,
+      "response": {
+        "type": "ascii-line",
+        "prefix": "(",
+        "delimiter": " "
+      },
+      "fields": [
+        {
+          "index": 0,
+          "metric": "warning_bits",
+          "unit": "",
+          "label": "Warning and Fault Bits (raw, a0 first)",
+          "type": "text"
+        },
+        {
+          "index": 100,
+          "metric": "warning_pv_loss",
+          "unit": "",
+          "label": "PV Loss (warning)",
+          "source": 0,
+          "char": 0
+        },
+        {
+          "index": 101,
+          "metric": "fault_inverter",
+          "unit": "",
+          "label": "Inverter Fault",
+          "source": 0,
+          "char": 1
+        },
+        {
+          "index": 102,
+          "metric": "fault_bus_over",
+          "unit": "",
+          "label": "Bus Over (fault)",
+          "source": 0,
+          "char": 2
+        },
+        {
+          "index": 103,
+          "metric": "fault_bus_under",
+          "unit": "",
+          "label": "Bus Under (fault)",
+          "source": 0,
+          "char": 3
+        },
+        {
+          "index": 104,
+          "metric": "fault_bus_soft_fail",
+          "unit": "",
+          "label": "Bus Soft Start Failed (fault)",
+          "source": 0,
+          "char": 4
+        },
+        {
+          "index": 105,
+          "metric": "warning_line_fail",
+          "unit": "",
+          "label": "Line Fail (warning)",
+          "source": 0,
+          "char": 5
+        },
+        {
+          "index": 106,
+          "metric": "fault_output_short",
+          "unit": "",
+          "label": "Output Short Circuit (fault)",
+          "source": 0,
+          "char": 6
+        },
+        {
+          "index": 107,
+          "metric": "fault_inverter_voltage_low",
+          "unit": "",
+          "label": "Inverter Voltage Too Low (fault)",
+          "source": 0,
+          "char": 7
+        },
+        {
+          "index": 108,
+          "metric": "fault_inverter_voltage_high",
+          "unit": "",
+          "label": "Inverter Voltage Too High (fault)",
+          "source": 0,
+          "char": 8
+        },
+        {
+          "index": 109,
+          "metric": "warning_over_temperature",
+          "unit": "",
+          "label": "Over Temperature (fault with Inverter Fault, else warning)",
+          "source": 0,
+          "char": 9
+        },
+        {
+          "index": 110,
+          "metric": "warning_fan_locked",
+          "unit": "",
+          "label": "Fan Locked (fault with Inverter Fault, else warning)",
+          "source": 0,
+          "char": 10
+        },
+        {
+          "index": 111,
+          "metric": "warning_battery_voltage_high",
+          "unit": "",
+          "label": "Battery Voltage High (fault with Inverter Fault, else warning)",
+          "source": 0,
+          "char": 11
+        },
+        {
+          "index": 112,
+          "metric": "warning_battery_low",
+          "unit": "",
+          "label": "Battery Low Alarm (warning)",
+          "source": 0,
+          "char": 12
+        },
+        {
+          "index": 114,
+          "metric": "warning_battery_under_shutdown",
+          "unit": "",
+          "label": "Battery Under Shutdown (warning)",
+          "source": 0,
+          "char": 14
+        },
+        {
+          "index": 115,
+          "metric": "warning_battery_derating",
+          "unit": "",
+          "label": "Battery Derating (warning)",
+          "source": 0,
+          "char": 15
+        },
+        {
+          "index": 116,
+          "metric": "warning_overload",
+          "unit": "",
+          "label": "Overload (fault with Inverter Fault, else warning)",
+          "source": 0,
+          "char": 16
+        },
+        {
+          "index": 117,
+          "metric": "warning_eeprom_fault",
+          "unit": "",
+          "label": "EEPROM Fault (warning)",
+          "source": 0,
+          "char": 17
+        },
+        {
+          "index": 118,
+          "metric": "fault_inverter_over_current",
+          "unit": "",
+          "label": "Inverter Over Current (fault)",
+          "source": 0,
+          "char": 18
+        },
+        {
+          "index": 119,
+          "metric": "fault_inverter_soft_fail",
+          "unit": "",
+          "label": "Inverter Soft Start Failed (fault)",
+          "source": 0,
+          "char": 19
+        },
+        {
+          "index": 120,
+          "metric": "fault_self_test",
+          "unit": "",
+          "label": "Self Test Failed (fault)",
+          "source": 0,
+          "char": 20
+        },
+        {
+          "index": 121,
+          "metric": "fault_output_dc_voltage",
+          "unit": "",
+          "label": "DC Voltage on AC Output (fault)",
+          "source": 0,
+          "char": 21
+        },
+        {
+          "index": 122,
+          "metric": "warning_battery_open",
+          "unit": "",
+          "label": "Battery Open (warning)",
+          "source": 0,
+          "char": 22
+        },
+        {
+          "index": 123,
+          "metric": "fault_current_sensor",
+          "unit": "",
+          "label": "Current Sensor Failed (fault)",
+          "source": 0,
+          "char": 23
+        },
+        {
+          "index": 131,
+          "metric": "warning_battery_weak",
+          "unit": "",
+          "label": "Battery Weak (warning)",
+          "source": 0,
+          "char": 31
+        },
+        {
+          "index": 135,
+          "metric": "warning_battery_equalisation",
+          "unit": "",
+          "label": "Battery Equalisation (warning)",
+          "source": 0,
+          "char": 35
+        }
+      ]
+    },
+    {
+      "name": "QPIGS2",
+      "query": "QPIGS2",
+      "optional": true,
+      "retry_every": 100,
+      "response": {
+        "type": "ascii-line",
+        "prefix": "(",
+        "delimiter": " "
+      },
+      "fields": [
+        {
+          "index": 0,
+          "metric": "pv2_current",
+          "scale": 1,
+          "unit": "A",
+          "label": "PV2 Input Current"
+        },
+        {
+          "index": 1,
+          "metric": "pv2_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "PV2 Input Voltage"
+        },
+        {
+          "index": 2,
+          "metric": "pv2_power",
+          "scale": 1,
+          "unit": "W",
+          "label": "PV2 Charging Power"
+        }
+      ]
+    },
+    {
+      "name": "QPIRI",
+      "query": "QPIRI",
+      "optional": true,
+      "every": 20,
+      "response": {
+        "type": "ascii-line",
+        "prefix": "(",
+        "delimiter": " "
+      },
+      "fields": [
+        {
+          "index": 0,
+          "metric": "rating_grid_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Grid Rating Voltage"
+        },
+        {
+          "index": 1,
+          "metric": "rating_grid_current",
+          "scale": 1,
+          "unit": "A",
+          "label": "Grid Rating Current"
+        },
+        {
+          "index": 2,
+          "metric": "rating_output_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "AC Output Rating Voltage"
+        },
+        {
+          "index": 3,
+          "metric": "rating_output_frequency",
+          "scale": 1,
+          "unit": "Hz",
+          "label": "AC Output Rating Frequency"
+        },
+        {
+          "index": 4,
+          "metric": "rating_output_current",
+          "scale": 1,
+          "unit": "A",
+          "label": "AC Output Rating Current"
+        },
+        {
+          "index": 5,
+          "metric": "rating_output_va",
+          "scale": 1,
+          "unit": "VA",
+          "label": "AC Output Rating Apparent Power"
+        },
+        {
+          "index": 6,
+          "metric": "rating_output_power",
+          "scale": 1,
+          "unit": "W",
+          "label": "AC Output Rating Active Power"
+        },
+        {
+          "index": 7,
+          "metric": "rating_battery_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Battery Rating Voltage"
+        },
+        {
+          "index": 8,
+          "metric": "setting_battery_recharge_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Battery Re-charge Voltage"
+        },
+        {
+          "index": 9,
+          "metric": "setting_battery_under_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Battery Under Voltage (cut-off)"
+        },
+        {
+          "index": 10,
+          "metric": "setting_battery_bulk_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Battery Bulk (C.V.) Voltage"
+        },
+        {
+          "index": 11,
+          "metric": "setting_battery_float_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Battery Float Voltage"
+        },
+        {
+          "index": 12,
+          "metric": "setting_battery_type",
+          "scale": 1,
+          "unit": "",
+          "label": "Battery Type (0 AGM, 1 flooded, 2 user, 3 Pylontech)"
+        },
+        {
+          "index": 13,
+          "metric": "setting_max_ac_charging_current",
+          "scale": 1,
+          "unit": "A",
+          "label": "Max AC (Grid) Charging Current"
+        },
+        {
+          "index": 14,
+          "metric": "setting_max_charging_current",
+          "scale": 1,
+          "unit": "A",
+          "label": "Max Charging Current"
+        },
+        {
+          "index": 15,
+          "metric": "setting_input_voltage_range",
+          "scale": 1,
+          "unit": "",
+          "label": "AC Input Range (0 appliance, 1 UPS)"
+        },
+        {
+          "index": 16,
+          "metric": "setting_output_priority",
+          "scale": 1,
+          "unit": "",
+          "label": "Output Source Priority (0 utility-solar-battery, 1 solar-utility-battery, 2 solar-battery-utility)"
+        },
+        {
+          "index": 17,
+          "metric": "setting_charger_priority",
+          "scale": 1,
+          "unit": "",
+          "label": "Charger Source Priority (0 utility first, 1 solar first, 2 solar and utility, 3 solar only)"
+        },
+        {
+          "index": 18,
+          "metric": "rating_parallel_max",
+          "scale": 1,
+          "unit": "",
+          "label": "Parallel Max Number"
+        },
+        {
+          "index": 22,
+          "metric": "setting_battery_redischarge_voltage",
+          "scale": 1,
+          "unit": "V",
+          "label": "Battery Re-discharge Voltage"
+        },
+        {
+          "index": 112,
+          "metric": "setting_battery_type_label",
+          "unit": "",
+          "label": "Battery Type",
+          "source": 12,
+          "type": "text",
+          "lookup": {
+            "0": "AGM",
+            "1": "Flooded",
+            "2": "User defined",
+            "3": "Pylontech"
+          }
+        },
+        {
+          "index": 116,
+          "metric": "setting_output_priority_label",
+          "unit": "",
+          "label": "Output Source Priority",
+          "source": 16,
+          "type": "text",
+          "lookup": {
+            "0": "Utility first (USB)",
+            "1": "Solar first (SUB)",
+            "2": "Solar, battery, utility (SBU)"
+          }
+        },
+        {
+          "index": 117,
+          "metric": "setting_charger_priority_label",
+          "unit": "",
+          "label": "Charger Source Priority",
+          "source": 17,
+          "type": "text",
+          "lookup": {
+            "0": "Utility first",
+            "1": "Solar first",
+            "2": "Solar and utility",
+            "3": "Solar only"
+          }
+        }
+      ]
+    },
+    {
+      "name": "QPI",
+      "query": "QPI",
+      "optional": true,
+      "every": 100,
+      "response": {
+        "type": "ascii-line",
+        "prefix": "(",
+        "delimiter": " "
+      },
+      "fields": [
+        {
+          "index": 0,
+          "metric": "protocol_id",
+          "unit": "",
+          "label": "Protocol ID",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "QVFW",
+      "query": "QVFW",
+      "optional": true,
+      "every": 100,
+      "response": {
+        "type": "ascii-line",
+        "prefix": "(",
+        "delimiter": " "
+      },
+      "fields": [
+        {
+          "index": 0,
+          "metric": "firmware_version",
+          "unit": "",
+          "label": "Main CPU Firmware Version (as the inverter reports it, e.g. VERFW:00072.70)",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "name": "CALC",
+      "computed": true,
+      "description": "Worked out from QPIGS: the unit reports no grid power. Estimates: conversion losses are not counted.",
+      "fields": [
+        {
+          "index": 0,
+          "metric": "battery_net_power",
+          "label": "Battery Net Power (+ charging)",
+          "unit": "W",
+          "terms": [
+            {
+              "sign": 1,
+              "of": [
+                "battery_voltage",
+                "battery_charge_current"
+              ]
+            },
+            {
+              "sign": -1,
+              "of": [
+                "battery_voltage",
+                "battery_discharge_current"
+              ]
+            }
+          ]
+        },
+        {
+          "index": 1,
+          "metric": "estimated_grid_power",
+          "label": "Grid Power (estimated, + import)",
+          "unit": "W",
+          "terms": [
+            {
+              "sign": 1,
+              "of": [
+                "output_power"
+              ]
+            },
+            {
+              "sign": 1,
+              "of": [
+                "battery_net_power"
+              ]
+            },
+            {
+              "sign": -1,
+              "of": [
+                "pv_power"
+              ]
+            }
+          ]
+        }
       ]
     }
   ]
