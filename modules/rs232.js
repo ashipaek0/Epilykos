@@ -52,6 +52,18 @@ const SETTLE_AFTER_OPEN_MS = 200;
 const RETRY_PAUSE_MS = 300;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+// Some Voltronic units (clones, old firmware) send replies without a CRC. A port is read that way only once it has
+// sent NO_CRC_AFTER of them in a row, each one line of plain text, and none with a CRC in between; from then on until
+// a restart. The Settings test and baud detection read such a reply at once, since they store nothing.
+const NO_CRC_AFTER = 3;
+const noCrcPorts = new Map();   // serial path → { strikes, plain }
+function noCrcState(key) {
+  if (!noCrcPorts.has(key)) noCrcPorts.set(key, { strikes: 0, plain: false });
+  return noCrcPorts.get(key);
+}
+/** Whether replies without a CRC are read from this serial path. */
+const readsWithoutCrc = key => !!(key && noCrcPorts.get(key) && noCrcPorts.get(key).plain);
+
 /** Reads every profile in profiles/rs232/ (made on first start if missing). */
 function loadRs232Profiles() {
   const profilesDir = path.join(__dirname, '../profiles/rs232');
@@ -191,10 +203,16 @@ function clearPort(port) {
  * time-out, whatever arrived is returned (an error only if nothing did), except for replies that carry a CRC
  * (CHECKED_ASCII): a cut-off one is an error, never data. Those ports are cleared before the query goes out.
  * `timeoutMs` is ignored: the wait is always QUERY_TIMEOUT_MS (see above).
+ *
+ * Voltronic replies without a CRC (see NO_CRC_AFTER): `key` is the serial path the port's history is kept under, and
+ * `trial` takes such a reply at once (a one-off read that stores nothing). A port that is read that way gets its reply
+ * as soon as the CR arrives; until then, such a reply only counts towards switching over.
  */
-async function queryDevice(port, query, profile, timeoutMs = 3000) {
+async function queryDevice(port, query, profile, timeoutMs = 3000, { key = null, trial = false } = {}) {
   const safeTimeout = QUERY_TIMEOUT_MS;
   const checked = CHECKED_ASCII.has(profile.protocol);
+  const voltronic = profile.protocol === 'voltronic-qpigs' && !profile.isCompleteFrame;
+  const plainOk = voltronic && (trial || readsWithoutCrc(key));
   if (checked) await clearPort(port);
   return new Promise((resolve, reject) => {
     let buffer = Buffer.alloc(0);
@@ -202,7 +220,22 @@ async function queryDevice(port, query, profile, timeoutMs = 3000) {
       port.removeAllListeners('data');
       if (buffer.length > 0 && !checked) {
         resolve(buffer); // return partial buffer on timeout
+      } else if (buffer.length > 0 && voltronic && key && voltronicAscii.plainFrameStart(buffer) !== -1) {
+        // A whole line of text, but no CRC: one more towards reading this port without one.
+        const state = noCrcState(key);
+        state.strikes++;
+        if (state.strikes >= NO_CRC_AFTER) {
+          state.plain = true;
+          logger.warn(`RS232 ${key}: the inverter sends its replies without a checksum (CRC), so they are now read without one. ` +
+            'A damaged reply from a bad cable or adapter can no longer be told from a good one: if readings jump about, check the cable.');
+          resolve(buffer);
+        } else {
+          const err = new Error(`RS232 reply had no CRC (${state.strikes} of ${NO_CRC_AFTER} before reading such replies)`);
+          err.code = 'VOLTRONIC_NO_CRC';
+          reject(err);
+        }
       } else if (buffer.length > 0) {
+        if (voltronic && key) noCrcState(key).strikes = 0;
         reject(new Error(`RS232 reply incomplete or its CRC did not match (${buffer.length} bytes)`));
       } else {
         reject(new Error('RS232 read timeout'));
@@ -212,7 +245,9 @@ async function queryDevice(port, query, profile, timeoutMs = 3000) {
     port.on('data', chunk => {
       buffer = Buffer.concat([buffer, chunk]);
       const detectFn = profile.isCompleteFrame || defaultFrameDetect;
-      if (detectFn(buffer, profile)) {
+      const done = detectFn(buffer, profile) || (plainOk && voltronicAscii.plainFrameStart(buffer) !== -1);
+      if (done && voltronic && key && voltronicAscii.isCompleteFrame(buffer) && !readsWithoutCrc(key)) noCrcState(key).strikes = 0;
+      if (done) {
         clearTimeout(timer);
         port.removeAllListeners('data');
         resolve(buffer);
@@ -345,7 +380,7 @@ function decoderOf(profile) {
 }
 
 /** A reply as { metric: value }, decoded the way the profile's protocol needs. */
-function decodeResponse(rawResponse, cmd, profile, mappings) {
+function decodeResponse(rawResponse, cmd, profile, mappings, { allowPlain = false } = {}) {
   if (profile.protocol === 'vedirect-streaming') {
     return decodeVedirectFrame(rawResponse, profile, mappings);
   }
@@ -363,7 +398,7 @@ function decodeResponse(rawResponse, cmd, profile, mappings) {
     return decodeAsciiResponse(Buffer.from('(' + phocosAscii.unwrap(rawResponse) + '\r'), cmd, mappings);
   }
   if (profile.protocol === 'voltronic-qpigs') {
-    return decodeAsciiResponse(Buffer.from('(' + voltronicAscii.unwrap(rawResponse) + '\r'), cmd, mappings);
+    return decodeAsciiResponse(Buffer.from('(' + voltronicAscii.unwrap(rawResponse, { allowPlain }) + '\r'), cmd, mappings);
   }
   // Default: ASCII field-index decoder (Voltronic, Infinisolar, etc.)
   return decodeAsciiResponse(rawResponse, cmd, mappings);
@@ -526,9 +561,10 @@ async function pollQueryDevice(device, profile) {
       try {
         // A reply with a CRC that doesn't come, or doesn't check out, is asked for once more (not a NAK: the inverter
         // answered, and would answer the same again).
+        const key = device.serial_path;
         const ask = async () => {
-          const rawResponse = await queryDevice(port, queryBuffer, profile, parseInt(device.timeout) || 5000);
-          return { rawResponse, value: decodeResponse(rawResponse, cmd, profile, device.mappings) };
+          const rawResponse = await queryDevice(port, queryBuffer, profile, parseInt(device.timeout) || 5000, { key });
+          return { rawResponse, value: decodeResponse(rawResponse, cmd, profile, device.mappings, { allowPlain: readsWithoutCrc(key) }) };
         };
         let got;
         try { got = await ask(); } catch (err) {
@@ -540,7 +576,7 @@ async function pollQueryDevice(device, profile) {
         const rawResponse = got.rawResponse;
         parsed = got.value;
         // Computed fields need the profile's names for every field, mapped or not.
-        if (hasComputed) Object.assign(raw, decodeResponse(rawResponse, cmd, profile, null));
+        if (hasComputed) Object.assign(raw, decodeResponse(rawResponse, cmd, profile, null, { allowPlain: readsWithoutCrc(device.serial_path) }));
       } catch (err) {
         if (!cmd.optional) throw err;
         backOff(cmd, count, state);
@@ -830,9 +866,9 @@ async function detectBaudRate(serialPath, profile) {
       const query = encodeQuery(cmd, {}, profile);   // with its CRC, as a poll sends it
       if (!query.length) { await closeSerialPort(port); continue; }
       if (CHECKED_ASCII.has(profile.protocol)) await pause(SETTLE_AFTER_OPEN_MS);
-      const response = await queryDevice(port, query, profile, 2000);
+      const response = await queryDevice(port, query, profile, 2000, { trial: true });
       await closeSerialPort(port);
-      const parsed = decodeResponse(response, cmd, profile);
+      const parsed = decodeResponse(response, cmd, profile, undefined, { allowPlain: true });
       if (Object.keys(parsed).length > 0) {
         return baud;
       }
@@ -885,9 +921,11 @@ async function testRs232Connection(device) {
     if (!cmd) throw new Error('No commands defined in profile');
     const query = encodeQuery(cmd, device, profile);
     if (CHECKED_ASCII.has(profile.protocol)) await pause(SETTLE_AFTER_OPEN_MS);   // as a poll does
-    const raw = await queryDevice(port, query, profile, parseInt(device.timeout) || 5000);
-    const parsed = decodeResponse(raw, cmd, profile);
-    return { success: true, metrics: parsed };
+    const raw = await queryDevice(port, query, profile, parseInt(device.timeout) || 5000, { trial: true });
+    const parsed = decodeResponse(raw, cmd, profile, undefined, { allowPlain: true });
+    // A Voltronic unit that sends no CRC: say so, since a poll then needs a few replies before it reads them.
+    const noCrc = profile.protocol === 'voltronic-qpigs' && voltronicAscii.frameStart(raw) === -1;
+    return { success: true, metrics: parsed, ...(noCrc ? { note: 'This inverter sends its replies without a checksum (CRC). Polling reads them after the first few, and logs a warning when it does.' } : {}) };
   } finally {
     await closeSerialPort(port);
   }
@@ -1048,6 +1086,7 @@ function executeRs232Action(deviceId, commandBytes) {
 const executeRs232ProfileAction = executeRS232Action;
 
 module.exports = {
+  readsWithoutCrc,
   loadRs232Profiles,
   computeFields,
   pollRs232,
