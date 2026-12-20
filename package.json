@@ -9,6 +9,7 @@
     "check:profile": "node scripts/check-profile.js"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "better-sqlite3": "^13.2.0",
     "chart.js": "^4.6.3",
     "chartjs-adapter-date-fns": "^3.0.0",
@@ -28,6 +29,7 @@
     "web-push": "^4.0.0",
     "winston": "^3.17.0",
     "winston-daily-rotate-file": "^5.0.0",
-    "ws": "^8.23.1"
+    "ws": "^8.23.1",
+    "zod": "^3.25.76"
   }
 }
