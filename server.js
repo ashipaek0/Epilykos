@@ -200,10 +200,14 @@ const sessionMiddleware = session({
   // depth next to the X-Requested-With check in csrfProtection).
   cookie: { secure: 'auto', httpOnly: true, sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000 }
 });
-app.use(sessionMiddleware);
+// API tokens (modules/apiTokens.js) come first: a request with `Authorization: Bearer ekt_…` on /api/*
+// is let in or refused by its token alone, and never gets a session cookie or the CSRF checks.
+const apiTokens = require('./modules/apiTokens');
+app.use(apiTokens.middleware);
+app.use(apiTokens.unlessToken(sessionMiddleware));
 
 // Guard every unsafe request after sessions and before any route.
-app.use(csrfProtection);
+app.use(apiTokens.unlessToken(csrfProtection));
 
 // ── 2. Database and background jobs ────────────────────────────────────
 
@@ -546,6 +550,7 @@ require('./modules/twoStep').applyEnvReset();   // RESET_TWO_STEP=true (Docker's
 const authRoutes = require('./routes/auth');
 app.use('/api', authRoutes);
 app.use('/api/two-step', isAuthenticated, require('./routes/twoStep'));
+app.use('/api/tokens', isAuthenticated, require('./routes/apiTokens'));   // Settings → Security → API tokens
 
 // Public page (pre-auth; setup.js gates sources behind login)
 app.get('/setup', (req, res) => {
@@ -620,6 +625,10 @@ const deviceControls = require('./modules/deviceControls');
 const deviceActions = require('./modules/deviceActions');
 app.use('/api/controls', isAuthenticated, require('./routes/controls'));
 app.use('/api/automations', isAuthenticated, require('./routes/automations'));
+// The public API, version 1: stable shapes for scripts and agents (routes/v1.js, /api/v1/openapi.json).
+app.use('/api/v1', require('./routes/v1'));
+// The MCP server: API v1 as tools for AI agents, API tokens only (modules/mcpServer.js).
+app.all('/api/mcp', require('./modules/mcpServer').handle);
 app.post('/api/action', isAuthenticated, deviceControls.requireUnlocked, async (req, res) => {
   const { status, body } = await deviceActions.performAction(req.body || {}, { req });
   res.status(status).json(body);
