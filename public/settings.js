@@ -1859,7 +1859,9 @@ function renderRs232Device(device, idx) {
         body: JSON.stringify(dev),
       });
       const data = await res.json();
-      if (res.ok) showStatus(statusEl, `OK: ${Object.keys(data.metrics || {}).length} metrics`, 'success');
+      const found = `OK: ${Object.keys(data.metrics || {}).length} metrics`;
+      // A note (a Voltronic unit that sends no CRC) stays on screen: a success message clears itself.
+      if (res.ok) showStatus(statusEl, data.note ? `${found}. ${data.note}` : found, data.note ? 'warning' : 'success');
       else showStatus(statusEl, data.error, 'error');
     } catch (err) {
       showStatus(statusEl, err.message, 'error');
