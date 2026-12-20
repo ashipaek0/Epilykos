@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "50626740209.1",
-    "version": "1.3.23-dev+49ebeb1",
-    "commit": "49ebeb1807902059c56791e8e5b911dbd45ba089",
-    "digest": "sha256:f9c8ca0f2900325500748236c6d4d99c2cf0aa36f349d02994e4ec28ca791c72",
+    "buildId": "50626766198.1",
+    "version": "1.3.23-dev+20f54ce",
+    "commit": "20f54cec749325f54dafc789cf9db916bff7e25c",
+    "digest": "sha256:a040cee40a3bbf8b9e40294305f7385b1ef1f2eeaaae589ddc484196fec50144",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-20T12:44:18Z",
+    "builtAt": "2026-12-20T12:44:39Z",
     "kind": "release",
     "notes": [
-      "Update zod to 4.6.7 (GHSA-mrhx-c7xc-m3w5)"
+      "Read Voltronic replies without a CRC from units that never send one"
     ],
     "attestation": {
-      "id": "84185773",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/84185773",
+      "id": "84185853",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84185853",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:f9c8ca0f2900325500748236c6d4d99c2cf0aa36f349d02994e4ec28ca791c72"
+      "subject": "irunmole/epilykos@sha256:a040cee40a3bbf8b9e40294305f7385b1ef1f2eeaaae589ddc484196fec50144"
     }
   },
   "history": [
+    {
+      "buildId": "50626766198.1",
+      "version": "1.3.23-dev+20f54ce",
+      "commit": "20f54cec749325f54dafc789cf9db916bff7e25c",
+      "digest": "sha256:a040cee40a3bbf8b9e40294305f7385b1ef1f2eeaaae589ddc484196fec50144",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-20T12:44:39Z",
+      "kind": "release",
+      "notes": [
+        "Read Voltronic replies without a CRC from units that never send one"
+      ],
+      "attestation": {
+        "id": "84185853",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84185853",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:a040cee40a3bbf8b9e40294305f7385b1ef1f2eeaaae589ddc484196fec50144"
+      }
+    },
     {
       "buildId": "50626740209.1",
       "version": "1.3.23-dev+49ebeb1",
@@ -615,25 +634,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:bf243a183ea210bda17863a4ed66e21a78d94fb9ccbcd78a05014d02dc2037d6"
-      }
-    },
-    {
-      "buildId": "47094717110.1",
-      "version": "1.3.14-dev+3007ab3",
-      "commit": "3007ab32d6a315c64df63e31cdd83a7004349973",
-      "digest": "sha256:f6e9b099fa8e0cbb89574d61d5351727cce5c479bf26e249a5c0deb34dbb8a8b",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-03T11:19:29Z",
-      "kind": "release",
-      "notes": [
-        "Prepaid meter test: the power readings on recent days (#478)"
-      ],
-      "attestation": {
-        "id": "75741797",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/75741797",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:f6e9b099fa8e0cbb89574d61d5351727cce5c479bf26e249a5c0deb34dbb8a8b"
       }
     }
   ]
