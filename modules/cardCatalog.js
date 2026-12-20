@@ -15,7 +15,8 @@
  *
  * A block on a dashboard: { id, type, gridX, gridY, gridW, gridH, enabled, config: { …options } }. metric-cards
  * keeps its list in block.cards. Sizes are in grid cells: the default ones are for the standard 12-column grid with
- * 50 px rows, and a dashboard on a finer grid (24 or 60 columns) scales them (dashboardGrid.js).
+ * 50 px rows, and a dashboard on a finer grid (24 or 60 columns) scales them (dashboardGrid.js). Each type also has a
+ * minimum and a recommended size, measured in a browser (see Sizes below).
  *
  * @module modules/cardCatalog
  */
@@ -201,6 +202,35 @@ function schemaFor(type) {
   return schema;
 }
 
+// ── Sizes ─────────────────────────────────────────────────────────────────────
+// Measured by scripts/measure-card-sizes.js in a browser (modules/cardSizes.json): for each type the smallest size
+// it can be drawn at on a computer screen before something is cut off, squeezed, overlaps or is hidden, and a
+// recommended size (the default, taller when the default cuts something off). In cells of the standard grid.
+
+let measured = null;
+function sizes() {
+  if (!measured) {
+    try { measured = require('./cardSizes.json'); } catch (_) { measured = { types: {} }; }
+  }
+  return measured;
+}
+
+/** Cells on the standard grid (12 columns, 50 px rows) as cells on `grid`, rounded up so a card never gets smaller. */
+function onGrid(size, grid) {
+  const cols = (grid && grid.columns) || 12, row = (grid && grid.rowHeight) || 50;
+  return { w: Math.ceil(size.w * cols / 12), h: Math.ceil(size.h * 50 / row) };
+}
+
+function sizesOf(type, b) {
+  const m = sizes().types[type] || {};
+  const min = m.min && Number.isInteger(m.min.w) && Number.isInteger(m.min.h) ? m.min : null;
+  return {
+    defaultSize: { w: b.w, h: b.h },
+    ...(min ? { minSize: min } : {}),
+    recommendedSize: m.recommended || { w: b.w, h: b.h },
+  };
+}
+
 /** Every card type, in the editor's order and groups. */
 async function listTypes() {
   const { blocks, groups } = await loadEditorBlocks();
@@ -214,7 +244,7 @@ async function listTypes() {
       group: groupName[b.group] || b.group,
       placement: o.placement || 'dashboard',
       agents: o.agents !== false,
-      defaultSize: { w: b.w, h: b.h },
+      ...sizesOf(type, b),
       config: schemaFor(type),
       ...(o.block ? { blockFields: { type: 'object', properties: o.block } } : {}),
       example: { type, config: o.example || {}, ...(o.blockExample || {}) },
@@ -275,7 +305,7 @@ function check(schema, value, at, errors, metricRefs) {
  * Returns { ok, errors: [{ path, problem }], warnings: [...], readings: [names it uses] }. Warnings don't stop a
  * save: an option the catalog doesn't know is kept as it is.
  */
-async function checkBlock(block, { readings = null, placement = 'dashboard', byAgent = false } = {}) {
+async function checkBlock(block, { readings = null, placement = 'dashboard', byAgent = false, grid = null } = {}) {
   const errors = [], warnings = [], metricRefs = [];
   if (!block || typeof block !== 'object' || Array.isArray(block)) return { ok: false, errors: [{ path: '', problem: 'a card must be an object' }], warnings, readings: [] };
   const entry = OPTIONS[block.type];
@@ -304,6 +334,23 @@ async function checkBlock(block, { readings = null, placement = 'dashboard', byA
     const v = block[s === 'w' ? 'gridW' : 'gridH'];
     if (v !== undefined && (!Number.isInteger(v) || v < 1 || v > 200)) errors.push({ path: s === 'w' ? 'gridW' : 'gridH', problem: 'must be a whole number of grid cells from 1 to 200' });
   }
+  // Smaller than it was measured to need: a warning, since the measuring used made-up readings. Each minimum holds at
+  // the size it was measured at: a card wider than that may need fewer rows (its parts sit side by side), and one
+  // taller than that may manage with fewer columns.
+  const m = sizes().types[block.type];
+  if (m && m.min) {
+    const min = onGrid({ w: m.min.w || 1, h: m.min.h || 1 }, grid);
+    const at = m.measuredAt || {};
+    const atW = Number.isInteger(at.heightAtWidth) ? onGrid({ w: at.heightAtWidth, h: 1 }, grid).w : Infinity;
+    const atH = Number.isInteger(at.widthAtHeight) ? onGrid({ w: 1, h: at.widthAtHeight }, grid).h : Infinity;
+    const w = block.gridW, h = block.gridH;
+    if (Number.isInteger(w) && Number.isInteger(m.min.w) && w < min.w && (!Number.isInteger(h) || h <= atH)) {
+      warnings.push({ path: 'gridW', problem: `at ${w} cells it is too narrow: this card needs at least ${min.w} columns to show everything on a computer screen` });
+    }
+    if (Number.isInteger(h) && Number.isInteger(m.min.h) && h < min.h && (!Number.isInteger(w) || w <= atW)) {
+      warnings.push({ path: 'gridH', problem: `at ${h} cells it is too short: this card needs at least ${min.h} rows to show everything on a computer screen` });
+    }
+  }
   if (readings) {
     for (const ref of metricRefs) {
       if (!ROLE.test(ref.name) && !readings.has(ref.name)) errors.push({ path: ref.path, problem: `there is no reading named ${JSON.stringify(ref.name)}` });
@@ -315,4 +362,4 @@ async function checkBlock(block, { readings = null, placement = 'dashboard', byA
 // Appearance options every card has, set on the editor's Style tab (dashboardAppearance.js keeps them valid).
 const LOOK_KEYS = new Set(['enabled', 'transparent', 'bgColor', 'fontColor', 'fontSize', 'glass', 'glassBlur', 'glassFrost', 'appearance', 'style', 'title', 'breakdown_depth', 'metrics_legacy']);
 
-module.exports = { OPTIONS, listTypes, getType, checkBlock, loadEditorBlocks };
+module.exports = { OPTIONS, listTypes, getType, checkBlock, loadEditorBlocks, sizes, onGrid };

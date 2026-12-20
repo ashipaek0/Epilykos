@@ -1,0 +1,899 @@
+{
+  "note": "Written by scripts/measure-card-sizes.js: the smallest size each card can be drawn at on a computer screen (12-column grid, 50 px rows, at 1,400 px) before something is cut off. Re-run it after changing a card's look.",
+  "measuredAt": "2026-12-20",
+  "grid": {
+    "columns": 12,
+    "rowHeight": 50,
+    "width": 1400
+  },
+  "types": {
+    "flow-card-2": {
+      "min": {
+        "w": 3,
+        "h": 6
+      },
+      "measuredAt": {
+        "heightAtWidth": 8,
+        "widthAtHeight": 7
+      },
+      "recommended": {
+        "w": 8,
+        "h": 7
+      },
+      "defaultFits": true
+    },
+    "system-overview": {
+      "min": {
+        "w": 6,
+        "h": 6
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 7
+      },
+      "recommended": {
+        "w": 12,
+        "h": 7
+      },
+      "defaultFits": true
+    },
+    "ring-gauge": {
+      "min": {
+        "w": 3,
+        "h": 7
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 7
+      },
+      "recommended": {
+        "w": 4,
+        "h": 7
+      },
+      "defaultFits": false,
+      "atDefault": [
+        "too small to read: span.rg-label"
+      ]
+    },
+    "battery-card": {
+      "min": {
+        "w": 1,
+        "h": 6
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 4,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "system-hero": {
+      "min": {
+        "w": 2,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 6,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "speedometer": {
+      "min": {
+        "w": 2,
+        "h": 5
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 5
+      },
+      "recommended": {
+        "w": 4,
+        "h": 5
+      },
+      "defaultFits": true
+    },
+    "flow-rows": {
+      "min": {
+        "w": 1,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 4,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "meter-card": {
+      "min": {
+        "w": 1,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 3,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 3,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "device-card": {
+      "min": {
+        "w": 3,
+        "h": 7
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 7
+      },
+      "recommended": {
+        "w": 4,
+        "h": 7
+      },
+      "defaultFits": false,
+      "atDefault": [
+        "cut: span.dv-row-label",
+        "cut: span.dv-row-value"
+      ]
+    },
+    "prepaid-meter": {
+      "min": {
+        "w": 2,
+        "h": 6
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 4,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "status-list": {
+      "min": {
+        "w": 2,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 3,
+        "widthAtHeight": 5
+      },
+      "recommended": {
+        "w": 3,
+        "h": 5
+      },
+      "defaultFits": true
+    },
+    "power-flow": {
+      "min": {
+        "w": 3,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 6,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "flow-card": {
+      "min": {
+        "w": 4,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 6,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "flow-card-square": {
+      "min": {
+        "w": 2,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 4,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "flow-card-square-2": {
+      "min": {
+        "w": 2,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 4,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "metric-cards": {
+      "min": {
+        "w": 7,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 12,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "metric-trend": {
+      "min": {
+        "w": 2,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 4,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "dual-metric": {
+      "min": {
+        "w": 1,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 4,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "multi-value": {
+      "min": {
+        "w": 9,
+        "h": null
+      },
+      "measuredAt": {
+        "heightAtWidth": null,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 9,
+        "h": 4
+      },
+      "defaultFits": false,
+      "atDefault": [
+        "squeezed: div.stat-label",
+        "squeezed: span.ep-num"
+      ]
+    },
+    "text-metric": {
+      "min": {
+        "w": 2,
+        "h": 1
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 2
+      },
+      "recommended": {
+        "w": 4,
+        "h": 2
+      },
+      "defaultFits": true
+    },
+    "generator-card": {
+      "min": {
+        "w": 5,
+        "h": 6
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 6,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "grid-card": {
+      "min": {
+        "w": 5,
+        "h": 7
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 7
+      },
+      "recommended": {
+        "w": 6,
+        "h": 7
+      },
+      "defaultFits": false,
+      "atDefault": [
+        "cut: span.tl-date"
+      ]
+    },
+    "energy-totals": {
+      "min": {
+        "w": 6,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 12,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "savings-summary": {
+      "min": {
+        "w": 2,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 4,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "gauge-card": {
+      "min": {
+        "w": 1,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 3,
+        "widthAtHeight": 5
+      },
+      "recommended": {
+        "w": 3,
+        "h": 5
+      },
+      "defaultFits": true
+    },
+    "configurable-gauge": {
+      "min": {
+        "w": 2,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 5
+      },
+      "recommended": {
+        "w": 4,
+        "h": 5
+      },
+      "defaultFits": true
+    },
+    "half-gauge": {
+      "min": {
+        "w": 2,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 3,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 3,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "half-gauge-2": {
+      "min": {
+        "w": 2,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 3,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 3,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "bar-gauge": {
+      "min": {
+        "w": 1,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 4,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "bar-gauge-retro": {
+      "min": {
+        "w": 1,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 4,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "bar-single": {
+      "min": {
+        "w": 1,
+        "h": 1
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 6,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "bar-stacked": {
+      "min": {
+        "w": 1,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 6,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "bar-threshold": {
+      "min": {
+        "w": 1,
+        "h": 1
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 2
+      },
+      "recommended": {
+        "w": 4,
+        "h": 2
+      },
+      "defaultFits": true
+    },
+    "chart-power": {
+      "min": {
+        "w": 2,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 12,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "chart-energy": {
+      "min": {
+        "w": 3,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 12,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "energy-day": {
+      "min": {
+        "w": 2,
+        "h": 6
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 7
+      },
+      "recommended": {
+        "w": 12,
+        "h": 7
+      },
+      "defaultFits": true
+    },
+    "peak-bars": {
+      "min": {
+        "w": 2,
+        "h": 5
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 12,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "peak-histogram": {
+      "min": {
+        "w": 2,
+        "h": 5
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 6,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "energy-flows": {
+      "min": {
+        "w": 2,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 12,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "energy-costs": {
+      "min": {
+        "w": 3,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 8
+      },
+      "recommended": {
+        "w": 12,
+        "h": 8
+      },
+      "defaultFits": true
+    },
+    "energy-tabs": {
+      "min": {
+        "w": 2,
+        "h": 6
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 9
+      },
+      "recommended": {
+        "w": 12,
+        "h": 9
+      },
+      "defaultFits": true
+    },
+    "chart-metric": {
+      "min": {
+        "w": 2,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 12,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "data-table-daily": {
+      "min": {
+        "w": 2,
+        "h": 5
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 12,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "data-table-monthly": {
+      "min": {
+        "w": 2,
+        "h": 5
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 12,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "forecast-banner": {
+      "min": {
+        "w": 11,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 12,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 12,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "forecast-info": {
+      "min": {
+        "w": 4,
+        "h": 5
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 5
+      },
+      "recommended": {
+        "w": 6,
+        "h": 5
+      },
+      "defaultFits": false,
+      "atDefault": [
+        "cut: span.fc-day-temp",
+        "cut: small",
+        "cut: span.fc-day-rain",
+        "the whole card has to scroll"
+      ]
+    },
+    "forecast-sparkline": {
+      "min": {
+        "w": 2,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 6,
+        "h": 4
+      },
+      "defaultFits": false,
+      "atDefault": [
+        "cut: canvas",
+        "the whole card has to scroll"
+      ]
+    },
+    "forecast-pvtoday": {
+      "min": {
+        "w": 2,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 6,
+        "h": 6
+      },
+      "defaultFits": true
+    },
+    "weather-block": {
+      "min": {
+        "w": 5,
+        "h": 11
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 11
+      },
+      "recommended": {
+        "w": 6,
+        "h": 11
+      },
+      "defaultFits": false,
+      "atDefault": [
+        "cut: span.wx-day-name",
+        "cut: span.wx-day-lo",
+        "cut: span.wx-day-hi",
+        "cut: span.wx-day-rain",
+        "cut: div.wx-hourly",
+        "cut: canvas.weather-canvas",
+        "the whole card has to scroll"
+      ]
+    },
+    "switch-block": {
+      "min": {
+        "w": 1,
+        "h": 1
+      },
+      "measuredAt": {
+        "heightAtWidth": 3,
+        "widthAtHeight": 2
+      },
+      "recommended": {
+        "w": 3,
+        "h": 2
+      },
+      "defaultFits": true
+    },
+    "button-card": {
+      "min": {
+        "w": 1,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 3,
+        "widthAtHeight": 4
+      },
+      "recommended": {
+        "w": 3,
+        "h": 4
+      },
+      "defaultFits": true
+    },
+    "quick-actions": {
+      "min": {
+        "w": 2,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 2
+      },
+      "recommended": {
+        "w": 6,
+        "h": 2
+      },
+      "defaultFits": true
+    },
+    "state-select": {
+      "min": {
+        "w": 3,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 4,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "slider-card": {
+      "min": {
+        "w": 2,
+        "h": 3
+      },
+      "measuredAt": {
+        "heightAtWidth": 4,
+        "widthAtHeight": 3
+      },
+      "recommended": {
+        "w": 4,
+        "h": 3
+      },
+      "defaultFits": true
+    },
+    "rotary-card": {
+      "min": {
+        "w": 1,
+        "h": 4
+      },
+      "measuredAt": {
+        "heightAtWidth": 3,
+        "widthAtHeight": 5
+      },
+      "recommended": {
+        "w": 3,
+        "h": 5
+      },
+      "defaultFits": true
+    },
+    "text-card": {
+      "min": {
+        "w": 2,
+        "h": 2
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 2
+      },
+      "recommended": {
+        "w": 6,
+        "h": 2
+      },
+      "defaultFits": true
+    },
+    "iframe-card": {
+      "min": {
+        "w": 1,
+        "h": 1
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 6
+      },
+      "recommended": {
+        "w": 6,
+        "h": 6
+      },
+      "defaultFits": true
+    }
+  }
+}

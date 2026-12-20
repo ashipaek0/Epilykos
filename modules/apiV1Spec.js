@@ -152,7 +152,7 @@ function spec() {
       '/card-types': {
         get: op('Dashboard card types: what each shows, where it goes and its default size', {
           parameters: [query('group', 'Only one group, such as "Gauges and bars"', { type: 'string' })],
-          responses: { 200: ok(obj({ cardTypes: { type: 'array', items: obj({ type: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, group: { type: 'string' }, placement: { enum: ['dashboard', 'controls'] }, agents: { type: 'boolean', description: 'false: add it in the layout editor' }, defaultSize: obj({ w: { type: 'integer' }, h: { type: 'integer' } }) }) }, grid: { type: 'string' } })) },
+          responses: { 200: ok(obj({ cardTypes: { type: 'array', items: obj({ type: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, group: { type: 'string' }, placement: { enum: ['dashboard', 'controls'] }, agents: { type: 'boolean', description: 'false: add it in the layout editor' }, defaultSize: obj({ w: { type: 'integer' }, h: { type: 'integer' } }), recommendedSize: obj({ w: { type: 'integer' }, h: { type: 'integer' } }), minSize: obj({ w: { type: ['integer', 'null'] }, h: { type: ['integer', 'null'] } }, 'Smallest size, measured in a browser, at which the card shows everything (warned below)') }) }, grid: { type: 'string' }, sizes: { type: 'string' } })) },
         }),
       },
       '/card-types/{type}': {
@@ -178,7 +178,7 @@ function spec() {
       },
       '/dashboard-drafts': {
         get: op('Dashboard drafts waiting for a person to publish them', { responses: { 200: ok(obj({ drafts: { type: 'array', items: { type: 'object' } } })) } }),
-        post: op('Make a dashboard draft. Every card is checked against the card catalog and the readings; cards without a place are laid out in order at their default sizes', {
+        post: op('Make a dashboard draft. Every card is checked against the card catalog and the readings; cards without a place are laid out in order at their recommended sizes', {
           requestBody: { required: true, ...json(ref('DraftInput')) },
           responses: { 201: ok(ref('DraftReply')), 400: err('A card is wrong (errors lists each one with its card index)'), 409: err('Too many drafts (code too_many)') },
         }),
