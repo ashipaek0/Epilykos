@@ -301,6 +301,32 @@ function setAutomationsPaused(req, { paused }) {
   return ok({ paused: !!paused });
 }
 
+// ── Dashboard cards (modules/cardCatalog.js) ─────────────────────────────────
+
+async function listCardTypes(req, { group } = {}) {
+  const all = await require('./cardCatalog').listTypes();
+  const g = typeof group === 'string' && group.trim() ? group.trim().toLowerCase() : null;
+  return ok({
+    cardTypes: all.filter(t => !g || t.group.toLowerCase() === g).map(t => ({
+      type: t.type, name: t.name, description: t.description, group: t.group, placement: t.placement, agents: t.agents, defaultSize: t.defaultSize,
+    })),
+    grid: 'Sizes are in cells of the standard grid: 12 columns, 50 px rows. On a 24-column grid double them (rows 25 px); on a 60-column grid multiply by 5 (rows 10 px).',
+  });
+}
+
+async function getCardType(req, { type }) {
+  const t = await require('./cardCatalog').getType(String(type || ''));
+  return t ? ok({ cardType: t }) : fail(404, 'not_found', 'There is no card type with that name. List them with the card types endpoint.');
+}
+
+/** Checks a card against the catalog and the readings there are. Saves nothing. */
+async function checkCard(req, { card, placement }) {
+  if (placement !== undefined && placement !== 'dashboard' && placement !== 'controls') return fail(400, 'invalid', 'placement is dashboard or controls.');
+  const readings = new Set(Object.keys(metrics.getCurrentMetrics()));
+  const r = await require('./cardCatalog').checkBlock(obj(card) === card ? card : null, { readings, placement: placement || 'dashboard', byAgent: !!req.apiToken });
+  return ok(r);
+}
+
 async function notices() {
   return ok({ notices: await noticesList() });
 }
@@ -330,5 +356,6 @@ module.exports = {
   createAutomation, getAutomation, replaceAutomation, deleteAutomation, setAutomationEnabled,
   suspendAutomation, resumeAutomation, setAutomationsPaused,
   notices, health,
+  listCardTypes, getCardType, checkCard,
   fail,
 };
