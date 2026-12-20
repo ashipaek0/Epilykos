@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "50621593195.1",
-    "version": "1.3.21-dev+45dbdc7",
-    "commit": "45dbdc79d2145df67ed0ae32f41bf0bc5775df04",
-    "digest": "sha256:33dead7e81d44f086ae027977b6535d35283569a942b70e49a8f5cd2ad156025",
+    "buildId": "50626740209.1",
+    "version": "1.3.23-dev+49ebeb1",
+    "commit": "49ebeb1807902059c56791e8e5b911dbd45ba089",
+    "digest": "sha256:f9c8ca0f2900325500748236c6d4d99c2cf0aa36f349d02994e4ec28ca791c72",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-20T11:53:37Z",
+    "builtAt": "2026-12-20T12:44:18Z",
     "kind": "release",
     "notes": [
-      "Bump the minor-and-patch group across 1 directory with 3 updates"
+      "Update zod to 4.6.7 (GHSA-mrhx-c7xc-m3w5)"
     ],
     "attestation": {
-      "id": "84174008",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/84174008",
+      "id": "84185773",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84185773",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:33dead7e81d44f086ae027977b6535d35283569a942b70e49a8f5cd2ad156025"
+      "subject": "irunmole/epilykos@sha256:f9c8ca0f2900325500748236c6d4d99c2cf0aa36f349d02994e4ec28ca791c72"
     }
   },
   "history": [
+    {
+      "buildId": "50626740209.1",
+      "version": "1.3.23-dev+49ebeb1",
+      "commit": "49ebeb1807902059c56791e8e5b911dbd45ba089",
+      "digest": "sha256:f9c8ca0f2900325500748236c6d4d99c2cf0aa36f349d02994e4ec28ca791c72",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-20T12:44:18Z",
+      "kind": "release",
+      "notes": [
+        "Update zod to 4.6.7 (GHSA-mrhx-c7xc-m3w5)"
+      ],
+      "attestation": {
+        "id": "84185773",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84185773",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:f9c8ca0f2900325500748236c6d4d99c2cf0aa36f349d02994e4ec28ca791c72"
+      }
+    },
     {
       "buildId": "50621593195.1",
       "version": "1.3.21-dev+45dbdc7",
@@ -615,26 +634,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:f6e9b099fa8e0cbb89574d61d5351727cce5c479bf26e249a5c0deb34dbb8a8b"
-      }
-    },
-    {
-      "buildId": "47029434353.1",
-      "version": "1.3.14-dev+1202332",
-      "commit": "1202332b16607f469d8e38b9fe6c7e0254351bec",
-      "digest": "sha256:7713b11d32ba52ecbcc6425bcd6c1616eb41a98567c3389ca3cdf021e914b0df",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-03T03:40:44Z",
-      "kind": "release",
-      "notes": [
-        "Annual recap: open the year's recap on 1 December (#476)",
-        "Annual recap 6/7: Settings and the 1 January notification (#475)"
-      ],
-      "attestation": {
-        "id": "75576119",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/75576119",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:7713b11d32ba52ecbcc6425bcd6c1616eb41a98567c3389ca3cdf021e914b0df"
       }
     }
   ]
