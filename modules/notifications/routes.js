@@ -450,7 +450,7 @@ function createRouter() {
  * and in total, and only the push services browsers use are accepted.
  */
 function createPublicRouter({ limit = 10 } = {}) {
-  const rateLimit = require('express-rate-limit');
+  const { rateLimit } = require('express-rate-limit');
   const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit, message: { error: 'Too many requests, try again later' } });
   const r = express.Router();
   r.get('/key', (req, res) => res.json({ publicKey: store.getVapid().publicKey }));
