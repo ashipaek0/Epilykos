@@ -200,6 +200,21 @@ function spec() {
       '/dashboard-history/{id}/restore': {
         post: op('Put an earlier version back: a person signed in only', { parameters: [pathParam('id', 'Version id')], responses: { 200: ok(obj({ dashboardId: { type: 'string' } })), 404: err('No such version') } }),
       },
+      '/card-looks': {
+        get: op('The colour palette (each colour checked on a light and a dark card), the rules for colours, and the look options of cards and dashboards', { responses: { 200: ok(obj({ palette: { type: 'array', items: obj({ name: { type: 'string' }, hex: { type: 'string' }, use: { type: 'string' }, contrast: obj({ light: { type: 'number' }, dark: { type: 'number' } }) }) }, cardBackground: { type: 'object' }, rules: { type: 'array', items: { type: 'string' } }, cardOptions: { type: 'object' }, dashboardOptions: { type: 'object' } })) } }),
+      },
+      '/dashboards/{id}/sketch': {
+        get: op('A sketch of a dashboard\'s layout: a map in characters with a legend (format=text, the default) or a picture (format=svg), and its problems', {
+          parameters: [pathParam('id', 'Dashboard id'), query('format', 'text or svg', { enum: ['text', 'svg'] })],
+          responses: { 200: { description: 'The sketch', content: { 'application/json': { schema: obj({ sketch: { type: 'string' }, problems: { type: 'array', items: { type: 'object' } } }) }, 'image/svg+xml': { schema: { type: 'string' } } } }, 404: err('No such dashboard') },
+        }),
+      },
+      '/dashboard-drafts/{id}/sketch': {
+        get: op('A sketch of a draft\'s layout, the same as for a dashboard: overlaps, cards past the edge, cards too small, holes', {
+          parameters: [pathParam('id', 'Draft id'), query('format', 'text or svg', { enum: ['text', 'svg'] })],
+          responses: { 200: { description: 'The sketch', content: { 'application/json': { schema: obj({ sketch: { type: 'string' }, problems: { type: 'array', items: { type: 'object' } } }) }, 'image/svg+xml': { schema: { type: 'string' } } } }, 404: err('No such draft') },
+        }),
+      },
       '/notices': { get: op('Warnings the box is showing', { responses: { 200: ok(obj({ notices: { type: 'array', items: ref('Notice') } })) } }) },
       '/health': {
         get: op('Setup checks, notices and how fresh the readings are', {
@@ -245,6 +260,7 @@ function spec() {
           name: { type: 'string', maxLength: 60 },
           cards: { type: 'array', maxItems: 60, items: obj({ type: { type: 'string' }, config: { type: 'object' }, gridX: { type: 'integer' }, gridY: { type: 'integer' }, gridW: { type: 'integer' }, gridH: { type: 'integer' } }, ['type']), description: 'Cards, in reading order. Types and options from /card-types.' },
           grid: obj({ columns: { enum: [12, 24, 60] }, gap: { type: 'integer', minimum: 0, maximum: 24 } }),
+          appearance: { type: 'object', description: 'The dashboard\'s own look: see dashboardOptions in /card-looks' },
           replaces: { type: 'string', description: 'Id of the dashboard this draft is meant to replace when published' },
           note: { type: 'string', maxLength: 500, description: 'For the person who will publish it' },
         }, ['name', 'cards']),

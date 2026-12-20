@@ -470,7 +470,7 @@ async function loadDraftPreview(id) {
   }
   const draft = data.draft;
   previewing = draft;
-  dashboardConfig = { dashboards: [{ id: '__draft__', name: draft.name, layout: draft.cards || [], ...(draft.grid ? { grid: draft.grid } : {}) }], activeDashboard: '__draft__' };
+  dashboardConfig = { dashboards: [{ id: '__draft__', name: draft.name, layout: draft.cards || [], ...(draft.grid ? { grid: draft.grid } : {}), ...(draft.appearance ? { appearance: draft.appearance } : {}) }], activeDashboard: '__draft__' };
   const cfg = await fetchPublicConfig();
   defaultLook = globalAppearance(cfg);
   tabsSetting = cfg.tabs_position;

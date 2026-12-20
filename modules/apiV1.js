@@ -395,6 +395,43 @@ function restoreDashboard(req, { id }) {
   try { return ok(drafts().restore(id, { by: by(req) })); } catch (e) { return draftError(e); }
 }
 
+// ── Card looks and layout sketches (modules/cardLooks.js, modules/layoutSketch.js) ──
+
+function cardLooks() {
+  const looks = require('./cardLooks');
+  return ok({
+    palette: looks.palette(),
+    cardBackground: looks.CARD,
+    rules: [
+      'Leave colours empty where you can: the card then follows the theme in light and dark mode.',
+      `A colour you set stays the same in both modes. Use a palette name ("color": "solar"): each stands out on a light and a dark card (at least ${looks.MIN_GRAPHIC}:1).`,
+      `Don't set text colours (fontColor): no single text colour reads well (${looks.MIN_TEXT}:1) on both a light and a dark card. If a card needs its own background (bgColor), set fontColor with it; the pair is checked.`,
+      'Cards take colours, not CSS variables or expressions. Palette names are turned into their colours when a draft is saved.',
+    ],
+    cardOptions: looks.LOOK,
+    dashboardOptions: looks.DASHBOARD_LOOK,
+  });
+}
+
+async function sketchOf(dashboard, format) {
+  const sketch = require('./layoutSketch');
+  if (format === 'svg') { const r = await sketch.svg(dashboard); return { status: 200, body: r.svg, type: 'image/svg+xml' }; }
+  const r = await sketch.text(dashboard);
+  return ok({ sketch: r.text, problems: r.problems });
+}
+
+async function sketchDraft(req, { id, format }) {
+  const d = drafts().get(id);
+  if (!d) return fail(404, 'not_found', 'There is no draft with that id.');
+  return sketchOf(d, format);
+}
+
+async function sketchDashboard(req, { id, format }) {
+  const d = require('./dashboard-config').getDashboardConfig().dashboards.find(x => x.id === String(id));
+  if (!d) return fail(404, 'not_found', 'There is no dashboard with that id.');
+  return sketchOf(d, format);
+}
+
 async function notices() {
   return ok({ notices: await noticesList() });
 }
@@ -426,5 +463,6 @@ module.exports = {
   notices, health,
   listCardTypes, getCardType, checkCard,
   listDashboards, getDashboard, listDrafts, getDraft, createDraft, updateDraft, deleteDraft, publishDraft, dashboardHistory, restoreDashboard,
+  cardLooks, sketchDraft, sketchDashboard,
   fail,
 };

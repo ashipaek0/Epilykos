@@ -18,6 +18,8 @@ const { getConfig, setConfig } = require('./database');
 const catalog = require('./cardCatalog');
 const { getDashboardConfig, saveDashboardConfig } = require('./dashboard-config');
 const { sanitizeGrid } = require('./dashboardGrid');
+const { sanitizeAppearance } = require('./dashboardAppearance');
+const looks = require('./cardLooks');
 const { logger } = require('./logger');
 
 const DRAFTS_KEY = 'dashboard_drafts';
@@ -75,6 +77,16 @@ async function prepare(input, { readings, byAgent }) {
     if (!getDashboardConfig().dashboards.some(d => d.id === replaces)) throw problem(400, 'invalid', 'replaces must be the id of a dashboard there is.');
   }
   const grid = body.grid === undefined ? undefined : sanitizeGrid(body.grid);
+  // The dashboard's own look, kept only when every part of it is valid (the editor's rules: dashboardAppearance.js).
+  let appearance;
+  if (body.appearance !== undefined && body.appearance !== null) {
+    appearance = sanitizeAppearance(body.appearance);
+    const sent = body.appearance && typeof body.appearance === 'object' ? Object.keys(body.appearance).filter(k => body.appearance[k] !== undefined) : ['?'];
+    const dropped = sent.filter(k => !appearance || !(k in appearance));
+    if (dropped.length) throw problem(400, 'invalid', `appearance: ${dropped.join(', ')} not valid. It takes bgLight and bgDark (#rrggbb), bgImage, transparentBlocks, squareCorners, glassCards, glassBlur (0-40) and glassFrost (20-200).`);
+    // A background picture is fetched by every visitor's browser: an https address or a path on this box only.
+    if (appearance.bgImage && !/^(https:\/\/\S+|\/(?!\/)\S*)$/i.test(appearance.bgImage)) throw problem(400, 'invalid', 'appearance.bgImage must be an https:// address or a path starting with /.');
+  }
   if (body.grid !== undefined && body.grid !== null && !grid) throw problem(400, 'invalid', 'grid: columns is 12, 24 or 60; gap 0 to 24.');
 
   const errors = [], warnings = [], cards = [];
@@ -84,7 +96,11 @@ async function prepare(input, { readings, byAgent }) {
     r.errors.forEach(e => errors.push({ card: i, path: e.path, problem: e.problem }));
     r.warnings.forEach(w => warnings.push({ card: i, path: w.path, problem: w.problem }));
     if (!r.ok) continue;
-    const card = { id: newId('b'), type: raw.type, enabled: raw.enabled !== false, config: { ...(raw.config || {}) } };
+    // Palette names become their colours (cards take colours), and the look is also kept on the block, where the
+    // dashboard reads it, as the editor does.
+    const config = looks.resolvePalette({ ...(raw.config || {}) }, catalog.colourPaths(raw.type));
+    const card = { id: newId('b'), type: raw.type, enabled: raw.enabled !== false, config };
+    for (const k of looks.LOOK_KEYS) if (config[k] !== undefined && config[k] !== '') card[k] = config[k];
     for (const k of ['gridX', 'gridY', 'gridW', 'gridH']) if (Number.isInteger(raw[k]) && raw[k] >= 0) card[k] = raw[k];
     if (raw.type === 'metric-cards') card.cards = Array.isArray(raw.cards) ? raw.cards : [];
     cards.push(card);
@@ -93,7 +109,7 @@ async function prepare(input, { readings, byAgent }) {
   // Cards without a size get their recommended one (measured: modules/cardSizes.json).
   const sizes = Object.fromEntries((await catalog.listTypes()).map(t => [t.type, t.recommendedSize]));
   layOut(cards, { ...STANDARD, ...(grid || {}) }, sizes);
-  return { fields: { name, note, replaces, ...(grid ? { grid } : {}), layout: cards }, warnings };
+  return { fields: { name, note, replaces, ...(grid ? { grid } : {}), ...(appearance ? { appearance } : {}), layout: cards }, warnings };
 }
 
 const summary = d => ({ id: d.id, name: d.name, note: d.note || '', replaces: d.replaces || null, cards: d.layout.length, createdBy: d.createdBy, createdAt: d.createdAt, updatedAt: d.updatedAt });
@@ -117,7 +133,7 @@ async function update(id, input, { readings, byAgent, by }) {
   const i = drafts.findIndex(d => d.id === String(id));
   if (i === -1) throw problem(404, 'not_found', 'There is no draft with that id.');
   const { fields, warnings } = await prepare(input, { readings, byAgent });
-  drafts[i] = { ...drafts[i], ...fields, ...(fields.grid ? {} : { grid: undefined }), updatedBy: by, updatedAt: Date.now() };
+  drafts[i] = { ...drafts[i], ...fields, ...(fields.grid ? {} : { grid: undefined }), ...(fields.appearance ? {} : { appearance: undefined }), updatedBy: by, updatedAt: Date.now() };
   writeList(DRAFTS_KEY, drafts);
   return { draft: drafts[i], warnings };
 }
@@ -157,7 +173,8 @@ async function publish(id, { by }) {
   }
   const replacing = draft.replaces && getDashboardConfig().dashboards.find(d => d.id === draft.replaces);
   const dashboard = { id: replacing ? replacing.id : newId('db'), name: draft.name, layout: draft.layout, ...(draft.grid ? { grid: draft.grid } : {}) };
-  if (replacing && replacing.appearance) dashboard.appearance = replacing.appearance;
+  if (draft.appearance) dashboard.appearance = draft.appearance;
+  else if (replacing && replacing.appearance) dashboard.appearance = replacing.appearance;
   putDashboard(dashboard, `replaced by the draft "${draft.name}"`);
   discard(draft.id);
   logger.info(`Dashboard draft "${draft.name}" published by ${by}${replacing ? ` in place of "${replacing.name}"` : ''}`);
