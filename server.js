@@ -625,6 +625,8 @@ const deviceControls = require('./modules/deviceControls');
 const deviceActions = require('./modules/deviceActions');
 app.use('/api/controls', isAuthenticated, require('./routes/controls'));
 app.use('/api/automations', isAuthenticated, require('./routes/automations'));
+// The public API, version 1: stable shapes for scripts and agents (routes/v1.js, /api/v1/openapi.json).
+app.use('/api/v1', require('./routes/v1'));
 app.post('/api/action', isAuthenticated, deviceControls.requireUnlocked, async (req, res) => {
   const { status, body } = await deviceActions.performAction(req.body || {}, { req });
   res.status(status).json(body);

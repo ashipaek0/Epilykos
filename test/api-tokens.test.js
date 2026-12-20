@@ -55,6 +55,10 @@ const controls = require('../modules/deviceControls');
   }
   assert.strictEqual(r('admin', 'GET', '/remote'), null, 'reading remote access status is fine');
   assert.strictEqual(r('read', 'GET', '/updates'), null);
+  assert.strictEqual(r('read', 'POST', '/v1/automations/dry-run'), null, 'checking and testing change nothing');
+  assert.strictEqual(r('read', 'POST', '/v1/automations/validate'), null);
+  assert.ok(r('read', 'POST', '/automations/dry-run'), 'only in v1');
+  assert.ok(r('read', 'POST', '/v1/automations'));
   console.log('ok - each scope may do its part, and no token may touch passwords, tokens, backups, SSH or remote access');
 
   // ── Storage ──

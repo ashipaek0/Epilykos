@@ -81,3 +81,4 @@ router.post('/dismiss', (req, res) => {
 });
 
 module.exports = router;
+module.exports.view = view;   // for GET /api/v1/health (routes/v1.js)
