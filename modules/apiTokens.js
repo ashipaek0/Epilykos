@@ -8,10 +8,11 @@
  * never sends this header by itself. A bad or revoked token gets 401 and is never treated as signed out.
  *
  * Each token has one scope:
- *   read      GET and HEAD only.
+ *   read      GET and HEAD, and checking or dry-running an automation in API v1 (they change nothing).
  *   control   read, plus automations, device settings through their profile limits, switch and
- *             selector actions, and dismissing notices. Counts as the Controls unlock, so changing
- *             devices still needs "Allow device changes" on the Controls page.
+ *             selector actions, and dismissing notices (in API v1: automations and device settings).
+ *             Counts as the Controls unlock, so changing devices still needs "Allow device changes"
+ *             on the Controls page.
  *   admin     everything a signed-in session can do, except the list below.
  * Never allowed with any token: managing tokens, the admin password, two-step sign-in, signing in or
  * out, the setup wizard, downloading a backup, restoring, the Controls switches and unlock, raw
@@ -49,12 +50,17 @@ const NEVER = [
 ];
 // Read-only for every token: writes here stay with the password.
 const READ_ONLY = [/^\/remote(\/|$)/, /^\/cloud-backup(\/|$)/, /^\/updates(\/|$)/];
+// Writes that change nothing (checking and testing an automation): any token, read included.
+const READ_WRITES = [/^\/v1\/automations\/(validate|dry-run)$/];
 // What a control token may change.
 const CONTROL_WRITES = [
   /^\/automations(\/|$)/,
   /^\/controls\/(change|read|luxpower-verification)$/,
   /^\/action$/,
-  /^\/notices(\/|$)/
+  /^\/notices(\/|$)/,
+  // API v1 (routes/v1.js): automations and device settings.
+  /^\/v1\/automations(\/|$)/,
+  /^\/v1\/devices\/[^/]+\/settings\/[^/]+$/
 ];
 
 function hash(token) { return crypto.createHash('sha256').update(token).digest('hex'); }
@@ -164,6 +170,7 @@ function refusal(scope, method, apiPath) {
   if (any(NEVER)) return 'API tokens cannot do this. Sign in to Epilykos with the password instead.';
   const reading = method === 'GET' || method === 'HEAD';
   if (reading) return null;
+  if (any(READ_WRITES)) return null;
   if (any(READ_ONLY)) return 'API tokens can read this but not change it. Sign in to Epilykos with the password instead.';
   if (scope === 'admin') return null;
   if (scope === 'control' && any(CONTROL_WRITES)) return null;
@@ -194,13 +201,13 @@ function middleware(req, res, next) {
   const record = token ? verify(token) : null;
   if (!record) {
     logger.warn(`Refused an unknown or revoked API token from ${req.ip}`);
-    return res.status(401).json({ error: 'This API token is not valid. It may have been revoked.' });
+    return res.status(401).json({ error: 'This API token is not valid. It may have been revoked.', code: 'invalid_token' });
   }
   const apiPath = url.replace(/^\/api/i, '') || '/';
   const why = refusal(record.scope, req.method, apiPath);
   if (why) {
     logger.warn(`API token "${record.name}" refused: ${req.method} ${url.split('?')[0]}`);
-    return res.status(403).json({ error: why, scope: record.scope });
+    return res.status(403).json({ error: why, code: 'forbidden', scope: record.scope });
   }
   touch(record, req.ip);
   req.apiToken = record;
