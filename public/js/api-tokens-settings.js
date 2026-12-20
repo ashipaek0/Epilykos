@@ -237,6 +237,11 @@
     var ex = el('pre', { class: 'st-code', style: 'white-space: pre-wrap; word-break: break-all;' });
     ex.textContent = example;
     body.appendChild(ex);
+    // The same token connects an AI agent over MCP (modules/mcpServer.js).
+    body.appendChild(el('p', { class: 'st-help' }, 'Connect an AI agent over MCP (Claude Code shown; other agents take the same address and header):'));
+    var mcp = el('pre', { class: 'st-code', style: 'white-space: pre-wrap; word-break: break-all;' });
+    mcp.textContent = 'claude mcp add --transport http epilykos ' + base + '/api/mcp --header "Authorization: Bearer YOUR_TOKEN"';
+    body.appendChild(mcp);
     shell.openDialog({
       title: 'Token for "' + (record && record.name) + '"',
       body: body,

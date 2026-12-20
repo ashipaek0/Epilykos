@@ -51,7 +51,9 @@ const NEVER = [
 // Read-only for every token: writes here stay with the password.
 const READ_ONLY = [/^\/remote(\/|$)/, /^\/cloud-backup(\/|$)/, /^\/updates(\/|$)/];
 // Writes that change nothing (checking and testing an automation): any token, read included.
-const READ_WRITES = [/^\/v1\/automations\/(validate|dry-run)$/];
+// The MCP server (modules/mcpServer.js) takes every message as a POST and offers each token only the tools its
+// scope allows, so any token may post to it.
+const READ_WRITES = [/^\/v1\/automations\/(validate|dry-run)$/, /^\/mcp$/];
 // What a control token may change.
 const CONTROL_WRITES = [
   /^\/automations(\/|$)/,
