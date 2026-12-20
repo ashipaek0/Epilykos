@@ -1,26 +1,52 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "49522706667.1",
-    "version": "1.3.20",
-    "commit": "7db10226d666f45c7487878e44551dde823a610c",
-    "digest": "sha256:6d5fd459c023cbd7749135125d3f58877c19039707d7913919011256c21cbe24",
+    "buildId": "50621570123.1",
+    "version": "1.3.21",
+    "commit": "f1b2ebbd9ac5b82fbe9d68c2217c0363a96645be",
+    "digest": "sha256:61d3e3f05470e4df79273d1a49e42d86fe51a05d49ba1f2690268561e8e168df",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-15T10:50:10Z",
+    "builtAt": "2026-12-20T11:53:29Z",
     "kind": "release",
     "notes": [
-      "Add Victron VE.Bus inverter/charger and MPPT profiles",
-      "Fix the Victron GX Modbus TCP profile against Victron's register list"
+      "Add an MCP server for AI agents, on API v1 and API tokens",
+      "Rate-limit the token test servers and mark their cookie Secure on HTTPS",
+      "Add API v1: a stable, documented API for scripts and agents",
+      "Add scoped API tokens for scripts and agents",
+      "Read Voltronic / Axpert inverters reliably, and read what they report"
     ],
     "attestation": {
-      "id": "81559640",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/81559640",
+      "id": "84174263",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84174263",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:6d5fd459c023cbd7749135125d3f58877c19039707d7913919011256c21cbe24"
+      "subject": "irunmole/epilykos@sha256:61d3e3f05470e4df79273d1a49e42d86fe51a05d49ba1f2690268561e8e168df"
     }
   },
   "history": [
+    {
+      "buildId": "50621570123.1",
+      "version": "1.3.21",
+      "commit": "f1b2ebbd9ac5b82fbe9d68c2217c0363a96645be",
+      "digest": "sha256:61d3e3f05470e4df79273d1a49e42d86fe51a05d49ba1f2690268561e8e168df",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-20T11:53:29Z",
+      "kind": "release",
+      "notes": [
+        "Add an MCP server for AI agents, on API v1 and API tokens",
+        "Rate-limit the token test servers and mark their cookie Secure on HTTPS",
+        "Add API v1: a stable, documented API for scripts and agents",
+        "Add scoped API tokens for scripts and agents",
+        "Read Voltronic / Axpert inverters reliably, and read what they report"
+      ],
+      "attestation": {
+        "id": "84174263",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84174263",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:61d3e3f05470e4df79273d1a49e42d86fe51a05d49ba1f2690268561e8e168df"
+      }
+    },
     {
       "buildId": "49522706667.1",
       "version": "1.3.20",
@@ -570,18 +596,6 @@
       "notes": [
         "Settings: a faint amber wash marks the current section in the menu (#364)",
         "Settings: more room between sections and a short faint divider (#363)"
-      ]
-    },
-    {
-      "buildId": "43604937754.1",
-      "version": "1.2.11",
-      "commit": "9c56272865f6a353fedf701673de2c0c91f1e784",
-      "digest": "sha256:eb88f4cd41df29ce3c4417997ae7d36a911e8b8c1e426043d1d94a0e45205564",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-14T14:27:36Z",
-      "kind": "release",
-      "notes": [
-        "Google Drive backup: retry when the connection drops while an answer is being read (#361)"
       ]
     }
   ]
