@@ -327,6 +327,72 @@ async function checkCard(req, { card, placement }) {
   return ok(r);
 }
 
+// ── Dashboards and drafts (modules/dashboardDrafts.js) ───────────────────────
+
+const PERSON_ONLY = () => fail(403, 'person_required', 'Only a person signed in to Epilykos can do this: open the draft on the dashboard page (?draft=<id>) and publish it there.');
+const drafts = () => require('./dashboardDrafts');
+const readingNames = () => new Set(Object.keys(metrics.getCurrentMetrics()));
+const by = req => (req.apiToken ? `token:${req.apiToken.name}` : 'admin');
+/** A drafts error ({ status, code, extra }) as a reply; anything else is thrown on. */
+function draftError(e) {
+  if (e && e.status && e.code) return fail(e.status, e.code, e.message, e.extra);
+  throw e;
+}
+const draftView = (d, warnings) => ({ draft: { ...d, cards: d.layout, layout: undefined }, previewUrl: `/?draft=${encodeURIComponent(d.id)}`, ...(warnings ? { warnings } : {}) });
+
+function listDashboards() {
+  const config = require('./dashboard-config').getDashboardConfig();
+  const visible = require('./dashboardVisibility').visibleIds(config, {
+    desktop: require('./database').getConfig('desktop_dashboard'), mobile: require('./database').getConfig('mobile_dashboard'), extra: require('./database').getConfig('public_dashboards'),
+  });
+  return ok({
+    dashboards: config.dashboards.map(d => ({ id: d.id, name: d.name, cards: (d.layout || []).length, visibleToVisitors: visible.has ? visible.has(d.id) : visible.includes(d.id), ...(d.grid ? { grid: d.grid } : {}) })),
+  });
+}
+
+function getDashboard(req, { id }) {
+  const d = require('./dashboard-config').getDashboardConfig().dashboards.find(x => x.id === String(id));
+  if (!d) return fail(404, 'not_found', 'There is no dashboard with that id.');
+  return ok({ dashboard: { id: d.id, name: d.name, ...(d.grid ? { grid: d.grid } : {}), cards: d.layout || [] } });
+}
+
+const listDrafts = () => ok({ drafts: drafts().list() });
+
+function getDraft(req, { id }) {
+  const d = drafts().get(id);
+  return d ? ok(draftView(d)) : fail(404, 'not_found', 'There is no draft with that id.');
+}
+
+async function createDraft(req, { draft }) {
+  try {
+    const r = await drafts().create(draft, { readings: readingNames(), byAgent: !!req.apiToken, by: by(req) });
+    return ok(draftView(r.draft, r.warnings), 201);
+  } catch (e) { return draftError(e); }
+}
+
+async function updateDraft(req, { id, draft }) {
+  try {
+    const r = await drafts().update(id, draft, { readings: readingNames(), byAgent: !!req.apiToken, by: by(req) });
+    return ok(draftView(r.draft, r.warnings));
+  } catch (e) { return draftError(e); }
+}
+
+function deleteDraft(req, { id }) {
+  return drafts().discard(id) ? ok({ deleted: true, id: String(id) }) : fail(404, 'not_found', 'There is no draft with that id.');
+}
+
+async function publishDraft(req, { id }) {
+  if (req.apiToken) return PERSON_ONLY();
+  try { return ok(await drafts().publish(id, { by: by(req) })); } catch (e) { return draftError(e); }
+}
+
+const dashboardHistory = () => ok({ versions: drafts().history().map(h => ({ ...h, savedAt: iso(h.savedAt) })) });
+
+function restoreDashboard(req, { id }) {
+  if (req.apiToken) return PERSON_ONLY();
+  try { return ok(drafts().restore(id, { by: by(req) })); } catch (e) { return draftError(e); }
+}
+
 async function notices() {
   return ok({ notices: await noticesList() });
 }
@@ -357,5 +423,6 @@ module.exports = {
   suspendAutomation, resumeAutomation, setAutomationsPaused,
   notices, health,
   listCardTypes, getCardType, checkCard,
+  listDashboards, getDashboard, listDrafts, getDraft, createDraft, updateDraft, deleteDraft, publishDraft, dashboardHistory, restoreDashboard,
   fail,
 };

@@ -170,6 +170,36 @@ function spec() {
           },
         }),
       },
+      '/dashboards': {
+        get: op('The dashboards: id, name, how many cards, and whether visitors can see it', { responses: { 200: ok(obj({ dashboards: { type: 'array', items: obj({ id: { type: 'string' }, name: { type: 'string' }, cards: { type: 'integer' }, visibleToVisitors: { type: 'boolean' }, grid: { type: 'object' } }) } })) } }),
+      },
+      '/dashboards/{id}': {
+        get: op('One dashboard with its cards, to base a draft on', { parameters: [pathParam('id', 'Dashboard id')], responses: { 200: ok(obj({ dashboard: { type: 'object' } })), 404: err('No such dashboard') } }),
+      },
+      '/dashboard-drafts': {
+        get: op('Dashboard drafts waiting for a person to publish them', { responses: { 200: ok(obj({ drafts: { type: 'array', items: { type: 'object' } } })) } }),
+        post: op('Make a dashboard draft. Every card is checked against the card catalog and the readings; cards without a place are laid out in order at their default sizes', {
+          requestBody: { required: true, ...json(ref('DraftInput')) },
+          responses: { 201: ok(ref('DraftReply')), 400: err('A card is wrong (errors lists each one with its card index)'), 409: err('Too many drafts (code too_many)') },
+        }),
+      },
+      '/dashboard-drafts/{id}': {
+        get: op('One draft', { parameters: [pathParam('id', 'Draft id')], responses: { 200: ok(ref('DraftReply')), 404: err('No such draft') } }),
+        put: op('Replace a draft', { parameters: [pathParam('id', 'Draft id')], requestBody: { required: true, ...json(ref('DraftInput')) }, responses: { 200: ok(ref('DraftReply')), 400: err('A card is wrong'), 404: err('No such draft') } }),
+        delete: op('Discard a draft', { parameters: [pathParam('id', 'Draft id')], responses: { 200: ok(obj({ deleted: { type: 'boolean' }, id: { type: 'string' } })), 404: err('No such draft') } }),
+      },
+      '/dashboard-drafts/{id}/publish': {
+        post: op('Publish a draft: a person signed in only, never an API token. Adds it as a dashboard (hidden from visitors until Settings shows it), or puts it in place of the one it replaces, which is kept', {
+          parameters: [pathParam('id', 'Draft id')],
+          responses: { 200: ok(obj({ dashboardId: { type: 'string' }, replaced: { type: 'boolean' } })), 404: err('No such draft'), 409: err('A card is no longer valid') },
+        }),
+      },
+      '/dashboard-history': {
+        get: op('Dashboards that publishing replaced, newest first, to put back', { responses: { 200: ok(obj({ versions: { type: 'array', items: obj({ id: { type: 'string' }, savedAt: { type: 'string', format: 'date-time' }, reason: { type: 'string' }, dashboardId: { type: 'string' }, name: { type: 'string' }, cards: { type: 'integer' } }) } })) } }),
+      },
+      '/dashboard-history/{id}/restore': {
+        post: op('Put an earlier version back: a person signed in only', { parameters: [pathParam('id', 'Version id')], responses: { 200: ok(obj({ dashboardId: { type: 'string' } })), 404: err('No such version') } }),
+      },
       '/notices': { get: op('Warnings the box is showing', { responses: { 200: ok(obj({ notices: { type: 'array', items: ref('Notice') } })) } }) },
       '/health': {
         get: op('Setup checks, notices and how fresh the readings are', {
@@ -211,6 +241,14 @@ function spec() {
           label: { type: ['string', 'null'] }, from: { type: ['string', 'null'] }, to: { type: ['string', 'null'] }, outcome: { type: 'string' }, detail: { type: ['string', 'null'] },
         }),
         Notice: obj({ id: { type: 'string' }, severity: { type: 'string' }, message: { type: 'string' } }),
+        DraftInput: obj({
+          name: { type: 'string', maxLength: 60 },
+          cards: { type: 'array', maxItems: 60, items: obj({ type: { type: 'string' }, config: { type: 'object' }, gridX: { type: 'integer' }, gridY: { type: 'integer' }, gridW: { type: 'integer' }, gridH: { type: 'integer' } }, ['type']), description: 'Cards, in reading order. Types and options from /card-types.' },
+          grid: obj({ columns: { enum: [12, 24, 60] }, gap: { type: 'integer', minimum: 0, maximum: 24 } }),
+          replaces: { type: 'string', description: 'Id of the dashboard this draft is meant to replace when published' },
+          note: { type: 'string', maxLength: 500, description: 'For the person who will publish it' },
+        }, ['name', 'cards']),
+        DraftReply: obj({ draft: { type: 'object' }, previewUrl: { type: 'string', description: 'Where a signed-in person sees and publishes it' }, warnings: { type: 'array', items: { type: 'object' } } }),
         AutomationDefinition: {
           type: 'object',
           description: 'name, enabled, join (all|any), for_s, max_age_s, window {from,to,days}, when [conditions], then [steps], else [steps]. ' +

@@ -72,6 +72,17 @@ router.get('/card-types', run(api.listCardTypes, req => ({ group: req.query.grou
 router.get('/card-types/:type', run(api.getCardType, req => ({ type: req.params.type })));
 router.post('/cards/check', run(api.checkCard, req => ({ card: body(req).card, placement: body(req).placement })));
 
+router.get('/dashboards', run(api.listDashboards));
+router.get('/dashboards/:id', run(api.getDashboard, req => ({ id: req.params.id })));
+router.get('/dashboard-drafts', run(api.listDrafts));
+router.post('/dashboard-drafts', run(api.createDraft, req => ({ draft: body(req) })));
+router.get('/dashboard-drafts/:id', run(api.getDraft, req => ({ id: req.params.id })));
+router.put('/dashboard-drafts/:id', run(api.updateDraft, req => ({ id: req.params.id, draft: body(req) })));
+router.delete('/dashboard-drafts/:id', run(api.deleteDraft, req => ({ id: req.params.id })));
+router.post('/dashboard-drafts/:id/publish', run(api.publishDraft, req => ({ id: req.params.id })));
+router.get('/dashboard-history', run(api.dashboardHistory));
+router.post('/dashboard-history/:id/restore', run(api.restoreDashboard, req => ({ id: req.params.id })));
+
 router.get('/notices', run(api.notices));
 router.get('/health', run(api.health));
 
