@@ -67,8 +67,10 @@ const { spec } = require('../modules/apiV1Spec');
   for (const scope of apiTokens.SCOPES) tokens[scope] = apiTokens.create({ name: `t-${scope}`, scope }).token;
 
   const app = express();
+  // As server.js: a rate limit on every request, and a cookie that is Secure whenever the request is HTTPS.
+  app.use(require('express-rate-limit')({ windowMs: 60 * 1000, limit: 10000, standardHeaders: 'draft-6', legacyHeaders: false }));
   app.use(apiTokens.middleware);
-  app.use(apiTokens.unlessToken(session({ secret: 'test-only', resave: false, saveUninitialized: false })));
+  app.use(apiTokens.unlessToken(session({ secret: 'test-only', resave: false, saveUninitialized: false, cookie: { secure: 'auto', httpOnly: true, sameSite: 'lax' } })));
   app.use(apiTokens.unlessToken(csrfProtection));
   app.use(express.json());
   app.get('/signin', (q, s) => { q.session.authenticated = true; s.send('ok'); });
