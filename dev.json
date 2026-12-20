@@ -1,26 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "50647580376.1",
-    "version": "1.3.24-dev+3932281",
-    "commit": "3932281b28e96579ee466e9c07df54cf5c38627b",
-    "digest": "sha256:c8b093955c83b5689715a4f7d88e9fd46ecbeb02e54fa712b8614d3bc41e5a07",
+    "buildId": "50652638787.1",
+    "version": "1.3.24-dev+fd44e8c",
+    "commit": "fd44e8c57e0265a5f066810fa732e88fa65ade93",
+    "digest": "sha256:7efb5714010075916ce83b1c6a3bf6f9834372f5dc086fa083f1861dab457077",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-20T16:03:00Z",
+    "builtAt": "2026-12-20T16:49:45Z",
     "kind": "release",
     "notes": [
-      "Use express-rate-limit's named export",
-      "Add a dashboard card catalog for agents, in API v1 and MCP"
+      "Add dashboard drafts: agents draft, a person publishes"
     ],
     "attestation": {
-      "id": "84229563",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/84229563",
+      "id": "84239604",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84239604",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:c8b093955c83b5689715a4f7d88e9fd46ecbeb02e54fa712b8614d3bc41e5a07"
+      "subject": "irunmole/epilykos@sha256:7efb5714010075916ce83b1c6a3bf6f9834372f5dc086fa083f1861dab457077"
     }
   },
   "history": [
+    {
+      "buildId": "50652638787.1",
+      "version": "1.3.24-dev+fd44e8c",
+      "commit": "fd44e8c57e0265a5f066810fa732e88fa65ade93",
+      "digest": "sha256:7efb5714010075916ce83b1c6a3bf6f9834372f5dc086fa083f1861dab457077",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-20T16:49:45Z",
+      "kind": "release",
+      "notes": [
+        "Add dashboard drafts: agents draft, a person publishes"
+      ],
+      "attestation": {
+        "id": "84239604",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84239604",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:7efb5714010075916ce83b1c6a3bf6f9834372f5dc086fa083f1861dab457077"
+      }
+    },
     {
       "buildId": "50647580376.1",
       "version": "1.3.24-dev+3932281",
@@ -617,25 +635,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:7375f7b51713fbb229b2955360648d1040076cf6e8ccfe4608d961990b8c5485"
-      }
-    },
-    {
-      "buildId": "47103508515.1",
-      "version": "1.3.15-dev+831c732",
-      "commit": "831c732542513c3fbcb379b4f87df4bd23ca6868",
-      "digest": "sha256:00635237646df4c5a45966881d75ba258b4a5f636e6958bab0e834427fc3babc",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-03T12:13:49Z",
-      "kind": "release",
-      "notes": [
-        "Rules for AI assistants: no attribution, ever"
-      ],
-      "attestation": {
-        "id": "75767140",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/75767140",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:00635237646df4c5a45966881d75ba258b4a5f636e6958bab0e834427fc3babc"
       }
     }
   ]
