@@ -34,7 +34,7 @@ const writeList = (key, list) => setConfig(key, JSON.stringify(list));
 const newId = prefix => `${prefix}_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
 const problem = (status, code, error, extra) => Object.assign(new Error(error), { status, code, extra });
 
-/** Default sizes are for the standard grid; a finer grid scales them. */
+/** Sizes are for the standard grid; a finer grid scales them. */
 function scaled(size, grid) {
   const cols = grid.columns || STANDARD.columns, row = grid.rowHeight || STANDARD.rowHeight;
   return { w: Math.max(1, Math.min(cols, Math.round(size.w * cols / STANDARD.columns))), h: Math.max(1, Math.round(size.h * STANDARD.rowHeight / row)) };
@@ -80,7 +80,7 @@ async function prepare(input, { readings, byAgent }) {
   const errors = [], warnings = [], cards = [];
   for (let i = 0; i < body.cards.length; i++) {
     const raw = body.cards[i];
-    const r = await catalog.checkBlock(raw, { readings, placement: 'dashboard', byAgent });
+    const r = await catalog.checkBlock(raw, { readings, placement: 'dashboard', byAgent, grid: { ...STANDARD, ...(grid || {}) } });
     r.errors.forEach(e => errors.push({ card: i, path: e.path, problem: e.problem }));
     r.warnings.forEach(w => warnings.push({ card: i, path: w.path, problem: w.problem }));
     if (!r.ok) continue;
@@ -90,7 +90,8 @@ async function prepare(input, { readings, byAgent }) {
     cards.push(card);
   }
   if (errors.length) throw problem(400, 'invalid', `${errors.length} problem(s) in the cards: ${errors.slice(0, 3).map(e => `card ${e.card} ${e.path}: ${e.problem}`).join('; ')}`, { errors });
-  const sizes = Object.fromEntries((await catalog.listTypes()).map(t => [t.type, t.defaultSize]));
+  // Cards without a size get their recommended one (measured: modules/cardSizes.json).
+  const sizes = Object.fromEntries((await catalog.listTypes()).map(t => [t.type, t.recommendedSize]));
   layOut(cards, { ...STANDARD, ...(grid || {}) }, sizes);
   return { fields: { name, note, replaces, ...(grid ? { grid } : {}), layout: cards }, warnings };
 }

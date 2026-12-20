@@ -90,7 +90,7 @@ const TOOLS = [
     description: 'What a definition would do right now. Reads devices, sends nothing.', input: { definition }, op: api.dryRunAutomation },
 
   { name: 'list_card_types', scope: 'read', annotations: READ, title: 'Dashboard card types',
-    description: 'Every dashboard card type: what it shows, its group, whether it goes on a dashboard or the Controls page, and its default size. Get one type\'s options with get_card_type.',
+    description: 'Every dashboard card type: what it shows, its group, whether it goes on a dashboard or the Controls page, and its sizes (recommendedSize to use; minSize, measured, below which it cuts things off). Get one type\'s options with get_card_type.',
     input: { group: z.string().optional().describe('Only one group, such as "Gauges and bars"') }, op: api.listCardTypes },
   { name: 'get_card_type', scope: 'read', annotations: READ, title: 'One card type',
     description: 'One card type\'s options as JSON Schema (x-metric marks an option that names a reading) and a minimal example card.',
@@ -125,7 +125,7 @@ const TOOLS = [
   { name: 'resume_automation', scope: 'control', annotations: WRITE, title: 'Resume an automation',
     description: 'Ends a suspension, so the automation runs again on its own.', input: { id }, op: api.resumeAutomation },
   { name: 'create_dashboard_draft', scope: 'control', annotations: WRITE, title: 'Draft a dashboard',
-    description: 'Makes a dashboard draft. It never changes a live dashboard: the user previews it at previewUrl and publishes it there. Take card types and options from list_card_types and get_card_type, and check cards with check_card first. Cards without a place are laid out in order at their default sizes.',
+    description: 'Makes a dashboard draft. It never changes a live dashboard: the user previews it at previewUrl and publishes it there. Take card types and options from list_card_types and get_card_type, and check cards with check_card first. Cards without a place are laid out in order at their recommended sizes; check_card warns when a card is set smaller than its minimum.',
     input: {
       name: z.string().max(60),
       cards: z.array(z.record(z.string(), z.any())).min(1).max(60).describe('Cards in reading order: { type, config, gridX?, gridY?, gridW?, gridH? }'),

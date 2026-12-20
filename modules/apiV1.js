@@ -308,9 +308,11 @@ async function listCardTypes(req, { group } = {}) {
   const g = typeof group === 'string' && group.trim() ? group.trim().toLowerCase() : null;
   return ok({
     cardTypes: all.filter(t => !g || t.group.toLowerCase() === g).map(t => ({
-      type: t.type, name: t.name, description: t.description, group: t.group, placement: t.placement, agents: t.agents, defaultSize: t.defaultSize,
+      type: t.type, name: t.name, description: t.description, group: t.group, placement: t.placement, agents: t.agents,
+      defaultSize: t.defaultSize, recommendedSize: t.recommendedSize, ...(t.minSize ? { minSize: t.minSize } : {}),
     })),
     grid: 'Sizes are in cells of the standard grid: 12 columns, 50 px rows. On a 24-column grid double them (rows 25 px); on a 60-column grid multiply by 5 (rows 10 px).',
+    sizes: 'minSize: the smallest size, measured in a browser, at which the card shows everything with nothing cut off, squeezed or overlapping, on a computer screen. recommendedSize: use it unless the layout needs otherwise. A card with more rows or longer names than usual needs more.',
   });
 }
 
