@@ -90,13 +90,19 @@ function mayBypassSwitch(opts) {
   return !!(opts && opts.bypassSwitch && typeof opts.source === 'string' && opts.source.startsWith('automation:'));
 }
 
+// The address a change came from, and the API token's name when it came with one.
+function who(req) {
+  const ip = str(req && (req.ip || (req.socket && req.socket.remoteAddress)));
+  return req && req.apiToken ? `${ip || ''} (token "${req.apiToken.name}")`.trim() : ip;
+}
+
 /** Record one attempt. outcome: 'done' | 'refused' | 'failed' | 'unverified'. */
 function logAttempt(entry, req) {
   try {
     const db = table();
     db.prepare(`INSERT INTO device_write_log (ts, source, device, target, label, old_value, new_value, outcome, detail, ip)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(Date.now(), str(entry.source) || 'unknown', str(entry.device), str(entry.target), str(entry.label),
-      str(entry.oldValue), str(entry.newValue), entry.outcome, str(entry.detail), str(req && (req.ip || (req.socket && req.socket.remoteAddress))));
+      str(entry.oldValue), str(entry.newValue), entry.outcome, str(entry.detail), who(req));
     db.prepare('DELETE FROM device_write_log WHERE id <= (SELECT MAX(id) FROM device_write_log) - ?').run(LOG_KEEP);
   } catch (e) {
     logger.error('Could not record a device change:', e.message);
