@@ -30,7 +30,7 @@ const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/cli
   // ── The tool list itself ──
   const ops = new Set(Object.values(api));
   for (const t of mcp.TOOLS) {
-    assert.ok(ops.has(t.op), `${t.name} runs an API v1 operation`);
+    assert.ok(ops.has(t.uses || t.op), `${t.name} runs an API v1 operation`);
     assert.ok(t.description && t.description.length > 20, `${t.name} explains itself`);
     assert.ok(t.annotations && typeof t.annotations.readOnlyHint === 'boolean', `${t.name} says whether it changes anything`);
     assert.strictEqual(t.annotations.readOnlyHint, t.scope === 'read', `${t.name}: read-only exactly when any token may use it`);

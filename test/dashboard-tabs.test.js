@@ -54,7 +54,7 @@ const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert.match(dash, /tabsFor\(dashboardConfig\.dashboards, signedIn, off\)/, 'tabs off is passed to the tab rules');
   const js = read('public/js/dashboard.js');
   assert.doesNotMatch(js, /controls-link/, 'no Controls link in the header, in any mode');
-  assert.match(js, /if \(signedIn\) await saveDashboardConfig/, 'only a signed-in session saves the shown dashboard');
+  assert.match(js, /if \(signedIn( && !previewing)?\) await saveDashboardConfig/, 'only a signed-in session saves the shown dashboard (and not while a draft is shown)');
   assert.match(js, /tabs: *tabsFor|tabsFor\(dashboardConfig\.dashboards, signedIn(, off)?\)/);
   const css = read('public/style.css');
   assert.match(css, /#tab-bar\[hidden\]\s*\{\s*display:\s*none/);
