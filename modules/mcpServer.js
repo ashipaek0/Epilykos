@@ -85,6 +85,16 @@ const TOOLS = [
   { name: 'dry_run_automation', scope: 'read', annotations: READ, title: 'Test an automation',
     description: 'What a definition would do right now. Reads devices, sends nothing.', input: { definition }, op: api.dryRunAutomation },
 
+  { name: 'list_card_types', scope: 'read', annotations: READ, title: 'Dashboard card types',
+    description: 'Every dashboard card type: what it shows, its group, whether it goes on a dashboard or the Controls page, and its default size. Get one type\'s options with get_card_type.',
+    input: { group: z.string().optional().describe('Only one group, such as "Gauges and bars"') }, op: api.listCardTypes },
+  { name: 'get_card_type', scope: 'read', annotations: READ, title: 'One card type',
+    description: 'One card type\'s options as JSON Schema (x-metric marks an option that names a reading) and a minimal example card.',
+    input: { type: z.string().describe('Card type, such as gauge-card') }, op: api.getCardType },
+  { name: 'check_card', scope: 'read', annotations: READ, title: 'Check a dashboard card',
+    description: 'Checks a card ({ type, config }) against the catalog and the readings there are, and lists what is wrong. Saves nothing.',
+    input: { card: z.record(z.string(), z.any()).describe('A card: { type, config, gridW?, gridH? }'), placement: z.enum(['dashboard', 'controls']).optional() }, op: api.checkCard },
+
   { name: 'change_device_setting', scope: 'control', annotations: WRITE, title: 'Change a device setting',
     description: 'Writes a setting to the device, within its range and step, and reads it back. expected must be the value read_device_setting just returned; if it has changed since, nothing is written.',
     input: { device: z.string(), setting: z.string(), value, expected: value }, op: api.changeSetting },

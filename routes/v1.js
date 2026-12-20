@@ -68,6 +68,10 @@ router.post('/automations/:id/disable', run(api.setAutomationEnabled, req => ({ 
 router.post('/automations/:id/suspend', run(api.suspendAutomation, req => ({ id: req.params.id, hours: body(req).hours, untilResumed: body(req).untilResumed })));
 router.post('/automations/:id/resume', run(api.resumeAutomation, req => ({ id: req.params.id })));
 
+router.get('/card-types', run(api.listCardTypes, req => ({ group: req.query.group })));
+router.get('/card-types/:type', run(api.getCardType, req => ({ type: req.params.type })));
+router.post('/cards/check', run(api.checkCard, req => ({ card: body(req).card, placement: body(req).placement })));
+
 router.get('/notices', run(api.notices));
 router.get('/health', run(api.health));
 

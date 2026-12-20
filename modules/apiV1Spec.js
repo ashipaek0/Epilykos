@@ -149,6 +149,27 @@ function spec() {
         }),
       },
       '/automations/{id}/resume': { post: op('End a suspension', { parameters: [idParam], responses: { 200: automationReply, 404: err('No such automation') } }) },
+      '/card-types': {
+        get: op('Dashboard card types: what each shows, where it goes and its default size', {
+          parameters: [query('group', 'Only one group, such as "Gauges and bars"', { type: 'string' })],
+          responses: { 200: ok(obj({ cardTypes: { type: 'array', items: obj({ type: { type: 'string' }, name: { type: 'string' }, description: { type: 'string' }, group: { type: 'string' }, placement: { enum: ['dashboard', 'controls'] }, agents: { type: 'boolean', description: 'false: add it in the layout editor' }, defaultSize: obj({ w: { type: 'integer' }, h: { type: 'integer' } }) }) }, grid: { type: 'string' } })) },
+        }),
+      },
+      '/card-types/{type}': {
+        get: op('One card type with its options (JSON Schema; x-metric marks an option that names a reading) and an example', {
+          parameters: [pathParam('type', 'Card type, such as gauge-card')],
+          responses: { 200: ok(obj({ cardType: { type: 'object' } })), 404: err('No such card type') },
+        }),
+      },
+      '/cards/check': {
+        post: op('Check a card against the catalog and the readings there are; saves nothing', {
+          requestBody: { required: true, ...json(obj({ card: obj({ type: { type: 'string' }, config: { type: 'object' } }, ['type']), placement: { enum: ['dashboard', 'controls'], default: 'dashboard' } }, ['card'])) },
+          responses: {
+            200: ok(obj({ ok: { type: 'boolean' }, errors: { type: 'array', items: obj({ path: { type: 'string' }, problem: { type: 'string' } }) }, warnings: { type: 'array', items: { type: 'object' } }, readings: { type: 'array', items: { type: 'string' } } })),
+            400: err('Bad placement'),
+          },
+        }),
+      },
       '/notices': { get: op('Warnings the box is showing', { responses: { 200: ok(obj({ notices: { type: 'array', items: ref('Notice') } })) } }) },
       '/health': {
         get: op('Setup checks, notices and how fresh the readings are', {
