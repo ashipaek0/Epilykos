@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "50613093738.1",
-    "version": "1.3.21-dev+9e70309",
-    "commit": "9e70309a4a1dba73b90a8effe045a5b11e9d790e",
-    "digest": "sha256:92ec519dffc7b4e8175200f0708c9333ba4888424efee517ef230b6318c65548",
+    "buildId": "50618871190.1",
+    "version": "1.3.21-dev+2e08d94",
+    "commit": "2e08d947c32995c3b09491616b2225309d737641",
+    "digest": "sha256:88092dff094e7cc1e6a0109d1a6bf33ab609041df22a52b20812602af277e495",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-20T10:25:10Z",
+    "builtAt": "2026-12-20T11:25:15Z",
     "kind": "release",
     "notes": [
-      "Add scoped API tokens for scripts and agents"
+      "Add API v1: a stable, documented API for scripts and agents"
     ],
     "attestation": {
-      "id": "84156737",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/84156737",
+      "id": "84168476",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84168476",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:92ec519dffc7b4e8175200f0708c9333ba4888424efee517ef230b6318c65548"
+      "subject": "irunmole/epilykos@sha256:88092dff094e7cc1e6a0109d1a6bf33ab609041df22a52b20812602af277e495"
     }
   },
   "history": [
+    {
+      "buildId": "50618871190.1",
+      "version": "1.3.21-dev+2e08d94",
+      "commit": "2e08d947c32995c3b09491616b2225309d737641",
+      "digest": "sha256:88092dff094e7cc1e6a0109d1a6bf33ab609041df22a52b20812602af277e495",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-20T11:25:15Z",
+      "kind": "release",
+      "notes": [
+        "Add API v1: a stable, documented API for scripts and agents"
+      ],
+      "attestation": {
+        "id": "84168476",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84168476",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:88092dff094e7cc1e6a0109d1a6bf33ab609041df22a52b20812602af277e495"
+      }
+    },
     {
       "buildId": "50613093738.1",
       "version": "1.3.21-dev+9e70309",
@@ -616,25 +635,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:58e8dec2c3f627c1ac8ace7fcdbf73672785d47436552d6006f7a55898fe0250"
-      }
-    },
-    {
-      "buildId": "46984955215.1",
-      "version": "1.3.14-dev+7da7d55",
-      "commit": "7da7d559fcf9de91bb1797d759ef1a64957dc93c",
-      "digest": "sha256:86cdce6008911696fc62704b9d988cef207ea7862ae272a1783e8aae77e7af14",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-02T22:26:44Z",
-      "kind": "release",
-      "notes": [
-        "Annual recap 2/7: battery, EV charging, lifetime milestones (#471)"
-      ],
-      "attestation": {
-        "id": "75468273",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/75468273",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:86cdce6008911696fc62704b9d988cef207ea7862ae272a1783e8aae77e7af14"
       }
     }
   ]
