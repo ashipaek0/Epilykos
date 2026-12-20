@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "50342627367.1",
-    "version": "1.3.21-dev+6a5dce0",
-    "commit": "6a5dce0bd0aae3abbd60c732902fac0d3a89e08c",
-    "digest": "sha256:5a324ae682c8497dbea2d365d1ed1601bcf4188d8dde8516214281ce405b65ee",
+    "buildId": "50613093738.1",
+    "version": "1.3.21-dev+9e70309",
+    "commit": "9e70309a4a1dba73b90a8effe045a5b11e9d790e",
+    "digest": "sha256:92ec519dffc7b4e8175200f0708c9333ba4888424efee517ef230b6318c65548",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-18T16:51:29Z",
+    "builtAt": "2026-12-20T10:25:10Z",
     "kind": "release",
     "notes": [
-      "Read Voltronic / Axpert inverters reliably, and read what they report"
+      "Add scoped API tokens for scripts and agents"
     ],
     "attestation": {
-      "id": "83573003",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/83573003",
+      "id": "84156737",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84156737",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:5a324ae682c8497dbea2d365d1ed1601bcf4188d8dde8516214281ce405b65ee"
+      "subject": "irunmole/epilykos@sha256:92ec519dffc7b4e8175200f0708c9333ba4888424efee517ef230b6318c65548"
     }
   },
   "history": [
+    {
+      "buildId": "50613093738.1",
+      "version": "1.3.21-dev+9e70309",
+      "commit": "9e70309a4a1dba73b90a8effe045a5b11e9d790e",
+      "digest": "sha256:92ec519dffc7b4e8175200f0708c9333ba4888424efee517ef230b6318c65548",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-20T10:25:10Z",
+      "kind": "release",
+      "notes": [
+        "Add scoped API tokens for scripts and agents"
+      ],
+      "attestation": {
+        "id": "84156737",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84156737",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:92ec519dffc7b4e8175200f0708c9333ba4888424efee517ef230b6318c65548"
+      }
+    },
     {
       "buildId": "50342627367.1",
       "version": "1.3.21-dev+6a5dce0",
@@ -616,25 +635,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:86cdce6008911696fc62704b9d988cef207ea7862ae272a1783e8aae77e7af14"
-      }
-    },
-    {
-      "buildId": "46983629688.1",
-      "version": "1.3.14-dev+f1fa4bf",
-      "commit": "f1fa4bf4e88cd8faf29e5235c2a32fb8f03227b8",
-      "digest": "sha256:bd2b5486d8f118dc42c3fdabd0e2a39944f0c790f5541e08857506b18140486b",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-02T22:18:53Z",
-      "kind": "release",
-      "notes": [
-        "Annual recap 1/7: the year's figures (#470)"
-      ],
-      "attestation": {
-        "id": "75465379",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/75465379",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:bd2b5486d8f118dc42c3fdabd0e2a39944f0c790f5541e08857506b18140486b"
       }
     }
   ]
