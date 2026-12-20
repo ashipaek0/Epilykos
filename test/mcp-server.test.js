@@ -148,6 +148,21 @@ const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/cli
     for (const l of ['Automation created', 'Automation suspended', 'Automations paused', 'Automation deleted']) assert.ok(labels.includes(l), l);
     console.log('ok - control tools change things through the same checks as API v1, logged as the token');
 
+    // ── Looks and sketches ──
+    r = await reader.callTool({ name: 'get_card_looks', arguments: {} });
+    assert.ok(result(r).palette.some(p => p.name === 'solar' && p.contrast.light >= 3 && p.contrast.dark >= 3), 'the palette, with its contrast');
+    r = await controller.callTool({ name: 'create_dashboard_draft', arguments: { name: 'Looks', appearance: { bgLight: '#eeeeee' }, cards: [{ type: 'gauge-card', config: { metric: 'battery_soc', color: 'battery' }, gridX: 0, gridY: 0, gridW: 3, gridH: 5 }, { type: 'gauge-card', config: { metric: 'battery_soc' }, gridX: 2, gridY: 0, gridW: 3, gridH: 5 }] } });
+    const looked = result(r).draft;
+    assert.strictEqual(looked.cards[0].config.color, '#769250', 'a palette name is saved as its colour');
+    assert.strictEqual(looked.appearance.bgLight, '#eeeeee', 'the dashboard looks get through MCP');
+    r = await reader.callTool({ name: 'sketch_dashboard_draft', arguments: { id: looked.id } });
+    assert.match(result(r).sketch, /^ 0 AA#BB/m, 'the map shows the overlap');
+    assert.ok(result(r).problems.some(p => /on top of each other/.test(p.problem)));
+    r = await reader.callTool({ name: 'sketch_dashboard_draft', arguments: { id: 'nope' } });
+    assert.strictEqual(r.isError, true, 'no such draft');
+    await controller.callTool({ name: 'delete_dashboard_draft', arguments: { id: looked.id } });
+    console.log('ok - card looks and the layout sketch over MCP; palette names become colours');
+
     // A token revoked while a client is connected stops at its next message.
     apiTokens.revoke(control.record.id);
     await assert.rejects(controller.callTool({ name: 'list_automations', arguments: {} }));

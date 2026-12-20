@@ -59,19 +59,22 @@ const catalog = require('../modules/cardCatalog');
 
   // ── The dashboards that ship ──
   let shipped = 0;
+  const colourNotes = [];
   for (const file of fs.readdirSync(path.join(repo, 'presets')).filter(f => f.endsWith('.json') && f !== 'index.json')) {
     const preset = JSON.parse(fs.readFileSync(path.join(repo, 'presets', file), 'utf8'));
     for (const dash of preset.dashboards) {
       for (const block of dash.layout) {
         const r = await catalog.checkBlock(block, { placement: catalog.OPTIONS[block.type] && catalog.OPTIONS[block.type].placement || 'dashboard' });
         assert.ok(r.ok, `${file} ${block.type}: ${JSON.stringify(r.errors)}`);
-        assert.deepStrictEqual(r.warnings, [], `${file} ${block.type}: no options unknown to the catalog`);
+        assert.deepStrictEqual(r.warnings.filter(w => /not in the catalog/.test(w.problem)), [], `${file} ${block.type}: no options unknown to the catalog`);
+        // Colours hard to see in light or dark mode are noted, not failed: the bundled dashboards were made by hand.
+        for (const w of r.warnings.filter(x => !/not in the catalog/.test(x.problem))) colourNotes.push(`${file} ${block.type} ${w.path}`);
         shipped++;
       }
     }
   }
   assert.ok(shipped >= 15);
-  console.log(`ok - all ${shipped} cards of the bundled dashboards pass`);
+  console.log(`ok - all ${shipped} cards of the bundled dashboards pass` + (colourNotes.length ? ` (colours hard to see in one mode: ${colourNotes.join('; ')})` : ''));
 
   // ── What an agent gets wrong ──
   const readings = new Set(['battery_soc', 'pv_power']);
@@ -100,7 +103,8 @@ const catalog = require('../modules/cardCatalog');
   assert.deepStrictEqual(await problems({ type: 'metric-cards', cards: 'SOC' }), ['cards: must be a list']);
   const r = await catalog.checkBlock({ type: 'gauge-card', config: { metric: 'pv_power', sparkle: true, bgColor: '#000' } }, { readings });
   assert.ok(r.ok, 'an unknown option is not an error');
-  assert.deepStrictEqual(r.warnings, [{ path: 'config.sparkle', problem: 'not in the catalog; kept as it is' }], 'but is noted; look options are not');
+  assert.deepStrictEqual(r.warnings.filter(w => /not in the catalog/.test(w.problem)), [{ path: 'config.sparkle', problem: 'not in the catalog; kept as it is' }], 'but is noted; look options are not');
+  assert.match(r.warnings.find(w => w.path === 'config.bgColor').problem, /stays the same in dark mode/, 'a background without a text colour is warned about');
   assert.deepStrictEqual(r.readings, ['pv_power']);
   console.log('ok - the checker finds unknown types, bad values, missing readings, wrong placement, frames from agents and bad addresses');
 

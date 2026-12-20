@@ -22,6 +22,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const looks = require('./cardLooks');
 
 // ── Option helpers: JSON Schema, with x-metric on every option that names a reading ──
 
@@ -31,7 +32,7 @@ const num = (description, min, max) => ({ type: 'number', ...(min !== undefined 
 const int = (description, min, max) => ({ ...num(description, min, max), type: 'integer' });
 const bool = description => ({ type: 'boolean', ...(description ? { description } : {}) });
 const oneOf = (values, description) => ({ enum: values, ...(description ? { description } : {}) });
-const color = description => ({ type: 'string', maxLength: 40, description: description || 'A CSS colour, such as #f59e0b' });
+const color = description => ({ type: 'string', maxLength: 40, 'x-color': 'graphic', description: description || 'A palette name (see the card looks: solar, battery, grid…) or a colour like #be7a08; empty follows the theme' });
 const icon = () => text('An icon name from the editor\'s icon list', 40);
 const obj = (properties, description) => ({ type: 'object', properties, ...(description ? { description } : {}) });
 const list = (item, maxItems, description) => ({ type: 'array', items: item, ...(maxItems ? { maxItems } : {}), ...(description ? { description } : {}) });
@@ -197,7 +198,8 @@ async function loadEditorBlocks() {
 
 function schemaFor(type) {
   const o = OPTIONS[type];
-  const schema = { type: 'object', properties: o.options, additionalProperties: true };
+  // The card's own options, then the look every card has (the editor's Style tab); a card's own option wins.
+  const schema = { type: 'object', properties: { ...looks.LOOK, ...o.options }, additionalProperties: true };
   if (o.required) schema.required = o.required;
   return schema;
 }
@@ -264,7 +266,7 @@ const ROLE = /^\{\{role:[a-z_]+\}\}$/;
  * Checks one value against a schema fragment. Pushes { path, problem } to `errors`, and the reading names it meets
  * to `metrics`. Unknown object keys are left alone (the editor's look options).
  */
-function check(schema, value, at, errors, metricRefs) {
+function check(schema, value, at, errors, metricRefs, colourRefs = []) {
   if (value === undefined || value === null) return;
   const say = problem => errors.push({ path: at, problem });
   if (schema.enum) { if (!schema.enum.includes(value)) say(`must be one of ${schema.enum.map(v => JSON.stringify(v)).join(', ')}`); return; }
@@ -274,6 +276,7 @@ function check(schema, value, at, errors, metricRefs) {
     if (typeof value !== 'string') return say('must be text');
     if (schema.maxLength && value.length > schema.maxLength) say(`must be at most ${schema.maxLength} characters`);
     if (schema['x-metric'] && value.trim()) metricRefs.push({ path: at, name: value.trim() });
+    if (schema['x-color'] && value.trim()) colourRefs.push({ path: at, value: value.trim(), role: schema['x-color'] });
     return;
   }
   if (types.includes('number') || types.includes('integer')) {
@@ -287,12 +290,12 @@ function check(schema, value, at, errors, metricRefs) {
   if (types.includes('array')) {
     if (!Array.isArray(value)) return say('must be a list');
     if (schema.maxItems && value.length > schema.maxItems) say(`must have at most ${schema.maxItems} items`);
-    value.forEach((v, i) => check(schema.items || {}, v, `${at}[${i}]`, errors, metricRefs));
+    value.forEach((v, i) => check(schema.items || {}, v, `${at}[${i}]`, errors, metricRefs, colourRefs));
     return;
   }
   if (types.includes('object')) {
     if (typeof value !== 'object' || Array.isArray(value)) return say('must be an object');
-    for (const [k, sub] of Object.entries(schema.properties || {})) check(sub, value[k], at ? `${at}.${k}` : k, errors, metricRefs);
+    for (const [k, sub] of Object.entries(schema.properties || {})) check(sub, value[k], at ? `${at}.${k}` : k, errors, metricRefs, colourRefs);
     for (const k of schema.required || []) if (value[k] === undefined || value[k] === '') say(`needs ${k}`);
   }
 }
@@ -306,7 +309,7 @@ function check(schema, value, at, errors, metricRefs) {
  * save: an option the catalog doesn't know is kept as it is.
  */
 async function checkBlock(block, { readings = null, placement = 'dashboard', byAgent = false, grid = null } = {}) {
-  const errors = [], warnings = [], metricRefs = [];
+  const errors = [], warnings = [], metricRefs = [], colourRefs = [];
   if (!block || typeof block !== 'object' || Array.isArray(block)) return { ok: false, errors: [{ path: '', problem: 'a card must be an object' }], warnings, readings: [] };
   const entry = OPTIONS[block.type];
   const known = entry && (await loadEditorBlocks()).blocks[block.type];
@@ -317,10 +320,12 @@ async function checkBlock(block, { readings = null, placement = 'dashboard', byA
   if (where !== placement) errors.push({ path: 'type', problem: where === 'controls' ? 'a control card goes on the Controls page, not a dashboard' : 'only control cards go on the Controls page' });
   if (byAgent && entry.agents === false) errors.push({ path: 'type', problem: 'an agent may not add this card type; add it in the layout editor' });
   const config = block.config === undefined ? {} : block.config;
-  check(schemaFor(block.type), config, 'config', errors, metricRefs);
-  if (entry.block) check({ type: 'object', properties: entry.block }, block, '', errors, metricRefs);
+  check(schemaFor(block.type), config, 'config', errors, metricRefs, colourRefs);
+  if (entry.block) check({ type: 'object', properties: entry.block }, block, '', errors, metricRefs, colourRefs);
+  // Colours: real colours (or palette names), and readable on light and dark cards (modules/cardLooks.js).
+  looks.checkColours(colourRefs, errors, warnings);
   if (config && typeof config === 'object' && !Array.isArray(config)) {
-    for (const k of Object.keys(config)) if (!entry.options[k] && !LOOK_KEYS.has(k)) warnings.push({ path: `config.${k}`, problem: 'not in the catalog; kept as it is' });
+    for (const k of Object.keys(config)) if (!entry.options[k] && !looks.LOOK[k] && !LOOK_KEYS.has(k)) warnings.push({ path: `config.${k}`, problem: 'not in the catalog; kept as it is' });
   }
   // Addresses that are shown or framed must be web addresses or paths on this box.
   for (const key of ['url', 'image', 'inverter_image']) {
@@ -360,6 +365,20 @@ async function checkBlock(block, { readings = null, placement = 'dashboard', byA
 }
 
 // Appearance options every card has, set on the editor's Style tab (dashboardAppearance.js keeps them valid).
-const LOOK_KEYS = new Set(['enabled', 'transparent', 'bgColor', 'fontColor', 'fontSize', 'glass', 'glassBlur', 'glassFrost', 'appearance', 'style', 'title', 'breakdown_depth', 'metrics_legacy']);
+// Other options the editor keeps on every card that agents needn't set (looks are in the schema, cardLooks.js).
+const LOOK_KEYS = new Set(['enabled', 'appearance', 'style', 'title', 'breakdown_depth', 'metrics_legacy']);
 
-module.exports = { OPTIONS, listTypes, getType, checkBlock, loadEditorBlocks, sizes, onGrid };
+/** The paths of a type's colour options, arrays as [] ("config.rings[].color"), for cardLooks.resolvePalette. */
+function colourPaths(type) {
+  const out = new Set();
+  const walk = (schema, at) => {
+    if (!schema || typeof schema !== 'object') return;
+    if (schema['x-color']) out.add(at);
+    for (const [k, v] of Object.entries(schema.properties || {})) walk(v, `${at}.${k}`);
+    if (schema.items) walk(schema.items, `${at}[]`);
+  };
+  if (OPTIONS[type]) walk(schemaFor(type), 'config');
+  return out;
+}
+
+module.exports = { OPTIONS, listTypes, getType, checkBlock, loadEditorBlocks, sizes, onGrid, colourPaths };
