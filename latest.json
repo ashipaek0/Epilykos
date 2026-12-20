@@ -1,25 +1,46 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "50622933439.1",
-    "version": "1.3.22",
-    "commit": "abd2e19440f6f263e6d7f2a5a52a9a0da54cece2",
-    "digest": "sha256:9541294888439e8df156b02182589df4ba4fe9d685b15efca492fa372f725878",
+    "buildId": "50644151163.1",
+    "version": "1.3.23",
+    "commit": "1f2febca23ea7e093ee649bbf2aadfb90855362a",
+    "digest": "sha256:8f50596186109da2b6fe8d73c70fff49ac913edeb463a02c5e429fe288f345e4",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-20T12:07:22Z",
+    "builtAt": "2026-12-20T15:30:59Z",
     "kind": "release",
     "notes": [
-      "Bump the minor-and-patch group across 1 directory with 3 updates"
+      "Update zod to 4.6.7 (GHSA-mrhx-c7xc-m3w5)",
+      "Read Voltronic replies without a CRC from units that never send one"
     ],
     "attestation": {
-      "id": "84177157",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/84177157",
+      "id": "84223161",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84223161",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:9541294888439e8df156b02182589df4ba4fe9d685b15efca492fa372f725878"
+      "subject": "irunmole/epilykos@sha256:8f50596186109da2b6fe8d73c70fff49ac913edeb463a02c5e429fe288f345e4"
     }
   },
   "history": [
+    {
+      "buildId": "50644151163.1",
+      "version": "1.3.23",
+      "commit": "1f2febca23ea7e093ee649bbf2aadfb90855362a",
+      "digest": "sha256:8f50596186109da2b6fe8d73c70fff49ac913edeb463a02c5e429fe288f345e4",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-20T15:30:59Z",
+      "kind": "release",
+      "notes": [
+        "Update zod to 4.6.7 (GHSA-mrhx-c7xc-m3w5)",
+        "Read Voltronic replies without a CRC from units that never send one"
+      ],
+      "attestation": {
+        "id": "84223161",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84223161",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:8f50596186109da2b6fe8d73c70fff49ac913edeb463a02c5e429fe288f345e4"
+      }
+    },
     {
       "buildId": "50622933439.1",
       "version": "1.3.22",
@@ -585,20 +606,6 @@
       "builtAt": "2026-11-16T11:12:05Z",
       "kind": "rebuild",
       "notes": []
-    },
-    {
-      "buildId": "43695658405.1",
-      "version": "1.2.13",
-      "commit": "c82670df2dc6ce062506f6c0f3270bce9b59d082",
-      "digest": "sha256:8b469bf24ef786bfbfa7584ce7ed32a65c2da997a96245f836e759392f63cf91",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-15T08:41:33Z",
-      "kind": "release",
-      "notes": [
-        "Remote backup: stale status messages clear (#367)",
-        "Settings: show the Pi's low-power warning; log which layer Bluetooth recovery acted on (#368)",
-        "Settings: blank placeholders; labels above device-card fields (#366)"
-      ]
     }
   ]
 }
