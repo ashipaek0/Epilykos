@@ -1,25 +1,46 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "50668526207.1",
-    "version": "1.3.24-dev+80cb5a6",
-    "commit": "80cb5a659a89b097b77c487fc4823c6f53cee48f",
-    "digest": "sha256:53c49c943311137f8dfbbd8d456681083df704dfca890cf03f55fa7bc1c5e698",
+    "buildId": "50728275955.1",
+    "version": "1.3.24-dev+a501164",
+    "commit": "a50116400968bb45059aa073bc0f85a261b5332b",
+    "digest": "sha256:6552d5efaee93fbdaa131b88076d9a5cea8b417a2d80a7ee4ef87447f671b0b4",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-20T19:18:17Z",
+    "builtAt": "2026-12-21T04:28:39Z",
     "kind": "release",
     "notes": [
-      "Measure how small each dashboard card can be, and use it"
+      "Judge card colours against what is behind them, and fix the bundled dashboards' colours",
+      "Check card colours, add a theme palette and a layout sketch for dashboard drafts"
     ],
     "attestation": {
-      "id": "84270348",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/84270348",
+      "id": "84400664",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84400664",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:53c49c943311137f8dfbbd8d456681083df704dfca890cf03f55fa7bc1c5e698"
+      "subject": "irunmole/epilykos@sha256:6552d5efaee93fbdaa131b88076d9a5cea8b417a2d80a7ee4ef87447f671b0b4"
     }
   },
   "history": [
+    {
+      "buildId": "50728275955.1",
+      "version": "1.3.24-dev+a501164",
+      "commit": "a50116400968bb45059aa073bc0f85a261b5332b",
+      "digest": "sha256:6552d5efaee93fbdaa131b88076d9a5cea8b417a2d80a7ee4ef87447f671b0b4",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-21T04:28:39Z",
+      "kind": "release",
+      "notes": [
+        "Judge card colours against what is behind them, and fix the bundled dashboards' colours",
+        "Check card colours, add a theme palette and a layout sketch for dashboard drafts"
+      ],
+      "attestation": {
+        "id": "84400664",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84400664",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:6552d5efaee93fbdaa131b88076d9a5cea8b417a2d80a7ee4ef87447f671b0b4"
+      }
+    },
     {
       "buildId": "50668526207.1",
       "version": "1.3.24-dev+80cb5a6",
@@ -617,23 +638,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:70487bf55ca6504341fee6e5f088ab1c4766711a76d58f823f2664b605d69eec"
-      }
-    },
-    {
-      "buildId": "47321558850.1",
-      "version": "1.3.15-dev+bcc78fd",
-      "commit": "bcc78fd95319b9cf48af1181a331cd82c662dc6e",
-      "digest": "sha256:bdb9e578f521499c5c8cc0d6676b8d76782971954a0336c01218b9ff63cc155e",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-04T11:03:06Z",
-      "kind": "release",
-      "notes": [],
-      "attestation": {
-        "id": "76329728",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/76329728",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:bdb9e578f521499c5c8cc0d6676b8d76782971954a0336c01218b9ff63cc155e"
       }
     }
   ]
