@@ -407,6 +407,7 @@ function cardLooks() {
       `A colour you set stays the same in both modes. Use a palette name ("color": "solar"): each stands out on a light and a dark card (at least ${looks.MIN_GRAPHIC}:1).`,
       `Don't set text colours (fontColor): no single text colour reads well (${looks.MIN_TEXT}:1) on both a light and a dark card. If a card needs its own background (bgColor), set fontColor with it; the pair is checked.`,
       'Cards take colours, not CSS variables or expressions. Palette names are turned into their colours when a draft is saved.',
+      'A transparent card shows the dashboard\'s background, and a transparent or glass card over a background picture shows the picture, which is the same in both modes: there, set fontColor to a colour that reads on the picture. Colours over a picture are not checked; look at the preview in light and dark mode.',
     ],
     cardOptions: looks.LOOK,
     dashboardOptions: looks.DASHBOARD_LOOK,

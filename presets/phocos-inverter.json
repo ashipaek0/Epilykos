@@ -159,7 +159,7 @@
               {
                 "label": "Solar Generated",
                 "metric": "daily_solar",
-                "color": "#f59e0b"
+                "color": "#be7a08"
               },
               {
                 "label": "Grid Imported",
@@ -169,7 +169,7 @@
               {
                 "label": "Energy Consumed",
                 "metric": "daily_consumption",
-                "color": "#333333"
+                "color": "#8a837e"
               }
             ],
             "enabled": true,
@@ -259,21 +259,21 @@
               {
                 "label": "Load",
                 "metric": "load_total_power",
-                "color": "#4f46e5",
+                "color": "#0c92ce",
                 "axis": "left",
                 "markers": true
               },
               {
                 "label": "Solar",
                 "metric": "pv_total_power",
-                "color": "#ffc107",
+                "color": "#be7a08",
                 "axis": "left",
                 "markers": false
               },
               {
                 "label": "Battery Power",
                 "metric": "inv1_battery_net_power",
-                "color": "#4a6a2e",
+                "color": "#769250",
                 "axis": "left",
                 "markers": false
               },

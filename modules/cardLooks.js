@@ -17,6 +17,7 @@
  */
 
 const CARD = { light: '#f5f5f5', dark: '#111111' };   // --surface-raised in public/style.css, light and dark
+const PAGE = { light: '#f8fafc', dark: '#0f172a' };   // the dashboard background when Settings → Appearance sets none (public/js/appearance.js)
 const MIN_GRAPHIC = 3, MIN_TEXT = 4.5;
 
 /** Colours an agent can name instead of giving a hex value ("color": "solar"). Each checked against both cards. */
@@ -94,24 +95,49 @@ const DASHBOARD_LOOK = {
 // ── Checking ──────────────────────────────────────────────────────────────────
 
 /**
- * Checks every colour option of a card: `colours` is [{ path, value, role }] where role is 'graphic', 'text' or
- * 'background' (from the catalog's x-color marks). Pushes to errors (not a colour) and warnings (hard to see).
+ * What is behind a card's colours: its own background in light and dark mode, the dashboard's background when the
+ * card is transparent, or the dashboard's picture (`look` is the dashboard's appearance with Settings → Appearance
+ * under it). A see-through card (transparent, or glass) over a picture can't be judged: the picture is the same in
+ * both modes, so a fixed colour chosen for it is right, and only a look at the preview tells.
  */
-function checkColours(colours, errors, warnings) {
+function backdropOf(block, look) {
+  const b = block || {}, cfg = (b.config && typeof b.config === 'object') ? b.config : {};
+  const own = k => (b[k] !== undefined && b[k] !== '' ? b[k] : cfg[k]);
+  const l = look || {};
+  const transparent = own('transparent') === true || l.transparentBlocks === true;
+  const glass = own('glass') === 'on' || ((own('glass') === undefined || own('glass') === '') && l.glassCards === true);
+  if ((transparent || glass) && l.bgImage) return { picture: true };
+  if (transparent) return { light: l.bgLight || PAGE.light, dark: l.bgDark || PAGE.dark, on: 'dashboard background', transparent: true };
+  return { ...CARD, on: 'card' };
+}
+
+/**
+ * Checks every colour option of a card: `colours` is [{ path, value, role }] where role is 'graphic', 'text' or
+ * 'background' (from the catalog's x-color marks), against `backdrop` (backdropOf; plain cards by default).
+ * Pushes to errors (not a colour) and warnings (hard to see).
+ */
+function checkColours(colours, errors, warnings, backdrop = { ...CARD, on: 'card' }) {
   const byPath = Object.fromEntries(colours.map(c => [c.path, c]));
-  const bg = byPath['config.bgColor'] && parseColor(byPath['config.bgColor'].value);
+  const ownBg = !backdrop.transparent && !backdrop.picture && byPath['config.bgColor'] && byPath['config.bgColor'].value ? parseColor(byPath['config.bgColor'].value) : null;
+  const modes = ['light', 'dark'];
   for (const { path, value, role } of colours) {
     const c = parseColor(value);
     if (!c) continue;
     if (c.error) { errors.push({ path, problem: c.error }); continue; }
-    if (c.transparent) continue;
+    if (c.transparent || backdrop.picture) continue;
     if (role === 'graphic') {
-      const low = ['light', 'dark'].filter(mode => contrast(c.hex, CARD[mode]) < MIN_GRAPHIC);
-      if (low.length) warnings.push({ path, problem: `${value} is hard to see on a ${low.join(' and a ')} card (under ${MIN_GRAPHIC}:1); use a palette colour, or leave it empty to follow the theme` });
+      const behind = ownBg && ownBg.hex ? { light: ownBg.hex, dark: ownBg.hex } : backdrop;
+      const low = modes.filter(m => contrast(c.hex, behind[m]) < MIN_GRAPHIC);
+      if (low.length) warnings.push({ path, problem: `${value} is hard to see on ${ownBg && ownBg.hex ? `its background ${byPath['config.bgColor'].value}` : `a ${low.join(' and a ')} ${backdrop.on}`} (under ${MIN_GRAPHIC}:1); use a palette colour, or leave it empty to follow the theme` });
     } else if (role === 'text') {
-      if (!bg || bg.error || !bg.hex) warnings.push({ path, problem: 'a text colour on its own is hard to read in light or dark mode; leave it empty, or set bgColor with it' });
-      else if (contrast(c.hex, bg.hex) < MIN_TEXT) warnings.push({ path, problem: `text ${value} on ${byPath['config.bgColor'].value} is hard to read (${contrast(c.hex, bg.hex)}:1, under ${MIN_TEXT}:1)` });
+      if (ownBg && ownBg.hex) {
+        if (contrast(c.hex, ownBg.hex) < MIN_TEXT) warnings.push({ path, problem: `text ${value} on ${byPath['config.bgColor'].value} is hard to read (${contrast(c.hex, ownBg.hex)}:1, under ${MIN_TEXT}:1)` });
+      } else {
+        const low = modes.filter(m => contrast(c.hex, backdrop[m]) < MIN_TEXT);
+        if (low.length) warnings.push({ path, problem: `text ${value} is hard to read on the ${low.join(' and the ')} ${backdrop.on} (under ${MIN_TEXT}:1); leave it empty to follow the theme, or set bgColor with it` });
+      }
     } else if (role === 'background') {
+      if (backdrop.transparent) continue;   // a transparent card shows no background of its own
       if (!byPath['config.fontColor'] || !byPath['config.fontColor'].value) warnings.push({ path, problem: 'a card background stays the same in dark mode while the text changes colour: set fontColor with it, or leave it empty' });
     }
   }
@@ -128,4 +154,4 @@ function resolvePalette(value, colourPaths, at = 'config') {
   return value;
 }
 
-module.exports = { PALETTE, CARD, LOOK, LOOK_KEYS, DASHBOARD_LOOK, FONT_SIZES, palette, parseColor, contrast, checkColours, resolvePalette, MIN_GRAPHIC, MIN_TEXT };
+module.exports = { PALETTE, CARD, PAGE, backdropOf, LOOK, LOOK_KEYS, DASHBOARD_LOOK, FONT_SIZES, palette, parseColor, contrast, checkColours, resolvePalette, MIN_GRAPHIC, MIN_TEXT };
