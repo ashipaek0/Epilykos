@@ -50,7 +50,7 @@ async function check(name, fn) { await fn(); passed++; console.log(`ok - ${name}
     assert.match(read('public/js/components/systemTopology.js'), /container\.style\.setProperty\('--topo-extra'/);
     assert.match(css, /\.flow-card \{ container-type: inline-size; \}/);
     const cat = read('public/js/editor-catalog.js');
-    assert.match(cat, /'grid-card':.*w: 6, h: 6 \}/); assert.match(cat, /'state-select':.*w: 4, h: 3 \}/);
+    assert.match(cat, /'grid-card':.*w: 6, h: 7 \}/); assert.match(cat, /'state-select':.*w: 4, h: 3 \}/);
   });
 
   await check('phones: tables keep their rows; grid timeline labels stay inside; on is green like the status', () => {
