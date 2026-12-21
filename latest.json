@@ -1,26 +1,58 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "50644151163.1",
-    "version": "1.3.23",
-    "commit": "1f2febca23ea7e093ee649bbf2aadfb90855362a",
-    "digest": "sha256:8f50596186109da2b6fe8d73c70fff49ac913edeb463a02c5e429fe288f345e4",
+    "buildId": "50731600449.1",
+    "version": "1.3.24",
+    "commit": "9196c9062ac10fce6957c781d33953b92eb112e6",
+    "digest": "sha256:d2a1471d0daf70873b38fb4f4a1f9eab2e5691fd1864342da0fd9a69b81f1b32",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-20T15:30:59Z",
+    "builtAt": "2026-12-21T04:57:22Z",
     "kind": "release",
     "notes": [
-      "Update zod to 4.6.7 (GHSA-mrhx-c7xc-m3w5)",
-      "Read Voltronic replies without a CRC from units that never send one"
+      "Warn in the layout editor when a colour is hard to see",
+      "Give every card a default size that shows all of it",
+      "Judge card colours against what is behind them, and fix the bundled dashboards' colours",
+      "Check card colours, add a theme palette and a layout sketch for dashboard drafts",
+      "Measure how small each dashboard card can be, and use it",
+      "Add dashboard drafts: agents draft, a person publishes",
+      "Use express-rate-limit's named export",
+      "Add a dashboard card catalog for agents, in API v1 and MCP"
     ],
     "attestation": {
-      "id": "84223161",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/84223161",
+      "id": "84408537",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/84408537",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:8f50596186109da2b6fe8d73c70fff49ac913edeb463a02c5e429fe288f345e4"
+      "subject": "irunmole/epilykos@sha256:d2a1471d0daf70873b38fb4f4a1f9eab2e5691fd1864342da0fd9a69b81f1b32"
     }
   },
   "history": [
+    {
+      "buildId": "50731600449.1",
+      "version": "1.3.24",
+      "commit": "9196c9062ac10fce6957c781d33953b92eb112e6",
+      "digest": "sha256:d2a1471d0daf70873b38fb4f4a1f9eab2e5691fd1864342da0fd9a69b81f1b32",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-21T04:57:22Z",
+      "kind": "release",
+      "notes": [
+        "Warn in the layout editor when a colour is hard to see",
+        "Give every card a default size that shows all of it",
+        "Judge card colours against what is behind them, and fix the bundled dashboards' colours",
+        "Check card colours, add a theme palette and a layout sketch for dashboard drafts",
+        "Measure how small each dashboard card can be, and use it",
+        "Add dashboard drafts: agents draft, a person publishes",
+        "Use express-rate-limit's named export",
+        "Add a dashboard card catalog for agents, in API v1 and MCP"
+      ],
+      "attestation": {
+        "id": "84408537",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/84408537",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:d2a1471d0daf70873b38fb4f4a1f9eab2e5691fd1864342da0fd9a69b81f1b32"
+      }
+    },
     {
       "buildId": "50644151163.1",
       "version": "1.3.23",
@@ -596,16 +628,6 @@
         "Updates: app download progress bar, and no flicker while it refreshes (#371)",
         "Dashboard: readings reach open pages within seconds; show how old the data is (#370)"
       ]
-    },
-    {
-      "buildId": "43855572094.1",
-      "version": "1.2.13",
-      "commit": "c82670df2dc6ce062506f6c0f3270bce9b59d082",
-      "digest": "sha256:667551b99b8c01b71b48b07ac3cfb13028c2a8d2ba04cb7c64e2d6697d082cc6",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-16T11:12:05Z",
-      "kind": "rebuild",
-      "notes": []
     }
   ]
 }
