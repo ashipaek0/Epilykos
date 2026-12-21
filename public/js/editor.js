@@ -26,6 +26,7 @@ import { ensureChartJS } from './chartLoader.js';
 import { initPowerChart, initEnergyChart, initMetricChart } from './charts.js';
 import { updateDailyTable, updateMonthlyTable } from './tables.js';
 import { applyBlockStyle, fontScale, cardGlass } from './components/blockStyle.js';
+import { backdropOf, colourNote, hexOf, contrast, PALETTE, MIN_GRAPHIC } from './colourContrast.js';
 import { barGaugeLook } from './components/barGaugeLook.js';
 import { controlStyle, layoutHasPill, layoutLabel, LAYOUTS as CONTROL_LAYOUTS, DEFAULT_LAYOUT as CONTROL_DEFAULT_LAYOUT, LAYOUT_LABELS as CONTROL_LAYOUT_LABELS } from './components/controlStyle.js';
 import { MDI_ICONS } from './components/buttonIcons.js';
@@ -4583,7 +4584,112 @@ function wireOptionalColors(body, onReset) {
   });
 }
 
+/**
+ * A note under a colour the person picks when it is hard to see on this card in light or dark mode (the rules the
+ * server uses for agents: colourContrast.js), with colours that stand out in both to pick instead. Over the
+ * dashboard's picture colours aren't judged, but text that follows the theme is pointed out.
+ */
+function wireColourNotes(body, block) {
+  var tab = currentTab();
+  var look = effectiveAppearance(defaultLook, tab && !tab.controls ? tab.appearance : null);
+  var cfg = block.config || {};
+  function picked(id, stored) {
+    var el = document.getElementById(id);
+    if (!el) return stored || '';
+    return (el.dataset.dirty === 'true' || stored) ? el.value : '';
+  }
+  function state() {
+    var t = document.getElementById('modal-transparent'), g = document.getElementById('modal-glass');
+    var card = { transparent: t ? t.checked : !!(block.transparent || cfg.transparent), glass: g ? g.value : (block.glass || cfg.glass || '') };
+    return {
+      backdrop: backdropOf(card, look),
+      own: { bgColor: picked('modal-bgcolor', block.bgColor || cfg.bgColor), fontColor: picked('modal-fontcolor', block.fontColor || cfg.fontColor) }
+    };
+  }
+  // The note goes below the whole row the picker is in (a series row, a threshold row), else below its label.
+  function noteAnchor(input) {
+    return input.closest('[data-ui="list-row"], [data-ui="row"]') || input.closest('label') || input;
+  }
+  function roleOf(input) {
+    if (input.id === 'modal-bgcolor') return 'background';
+    if (input.id === 'modal-fontcolor') return 'text';
+    var store = input.classList.contains('color-opt-picker') && input.parentNode.querySelector('input[type="hidden"]');
+    if (store && store.id === 'ps-color') return 'text';
+    return 'graphic';
+  }
+  function show(input) {
+    var anchor = noteAnchor(input);
+    var note = anchor.nextElementSibling && anchor.nextElementSibling.classList.contains('colour-note') ? anchor.nextElementSibling : null;
+    var st = state(), role = roleOf(input);
+    var text = colourNote(input.value, role, st.backdrop, st.own);
+    if (!text) { if (note) note.remove(); return; }
+    if (!note) {
+      note = document.createElement('div');
+      note.className = 'colour-note';
+      note.setAttribute('role', 'status');
+      anchor.insertAdjacentElement('afterend', note);
+    }
+    note.textContent = text;
+    if (role !== 'graphic') return;
+    var behind = st.own.bgColor && !st.backdrop.transparent ? { light: hexOf(st.own.bgColor), dark: hexOf(st.own.bgColor) } : st.backdrop;
+    var ok = Object.keys(PALETTE).filter(function(name) {
+      var hex = PALETTE[name];
+      return behind.light && contrast(hex, behind.light) >= MIN_GRAPHIC && contrast(hex, behind.dark) >= MIN_GRAPHIC;
+    });
+    if (!ok.length) return;
+    var row = document.createElement('span');
+    row.className = 'colour-note-picks';
+    ok.forEach(function(name) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'colour-note-pick';
+      btn.style.background = PALETTE[name];
+      btn.title = name + ' ' + PALETTE[name];
+      btn.setAttribute('aria-label', 'Use ' + name + ' (' + PALETTE[name] + ')');
+      btn.addEventListener('click', function() {
+        input.value = PALETTE[name];
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+        input.focus();
+      });
+      row.appendChild(btn);
+    });
+    note.appendChild(row);
+  }
+  // Text that follows the theme over the dashboard's picture: light on a light picture in dark mode, or dark on dark.
+  function pictureHint() {
+    var font = document.getElementById('modal-fontcolor');
+    if (!font) return;
+    var anchor = font.closest('label') || font;
+    var old = anchor.parentNode.querySelector('.colour-note[data-picture]');
+    var st = state();
+    if (st.backdrop.picture && !st.own.fontColor) {
+      if (old) return;
+      var note = document.createElement('div');
+      note.className = 'colour-note';
+      note.dataset.picture = '';
+      note.setAttribute('role', 'status');
+      note.textContent = 'This card shows the dashboard\'s picture, which stays the same in dark mode while the text changes colour. Pick a text colour that reads on the picture, and check it in both modes.';
+      anchor.insertAdjacentElement('afterend', note);
+    } else if (old) old.remove();
+  }
+  body.addEventListener('input', function(e) {
+    if (e.target && e.target.matches && e.target.matches('input[type="color"]')) show(e.target);
+  });
+  body.addEventListener('change', function(e) {
+    var id = e.target && e.target.id;
+    if (id !== 'modal-transparent' && id !== 'modal-glass') return;
+    pictureHint();
+    body.querySelectorAll('input[type="color"]').forEach(function(input) {
+      var anchor = noteAnchor(input);
+      if (anchor.nextElementSibling && anchor.nextElementSibling.classList.contains('colour-note')) show(input);
+    });
+  });
+  pictureHint();
+}
+
 function wireSettingsForm(body, block) {
+  wireColourNotes(body, block);
   // Color inputs are only saved once the person has actually picked a color.
   ['modal-bgcolor', 'modal-fontcolor', 'modal-switch-oncolor', 'modal-switch-offcolor'].forEach(function(id) {
     var el = document.getElementById(id);

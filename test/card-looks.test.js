@@ -81,6 +81,29 @@ const sketch = require('../modules/layoutSketch');
   assert.ok(!r.warnings.some(w => w.path === 'config.bgColor'), 'a transparent card shows no background of its own');
   console.log('ok - colours are judged against what is behind the card: its own background, the dashboard\'s, or a picture');
 
+  // ── The layout editor's check agrees ──
+  const ed = await import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'colourContrast.js'))).toString('base64'));
+  assert.deepStrictEqual([ed.CARD, ed.PAGE, ed.MIN_GRAPHIC, ed.MIN_TEXT], [looks.CARD, looks.PAGE, looks.MIN_GRAPHIC, looks.MIN_TEXT], 'the same backgrounds and limits');
+  for (const [name, hex] of Object.entries(ed.PALETTE)) assert.strictEqual(hex, looks.PALETTE[name] && looks.PALETTE[name].hex, `palette ${name}`);
+  for (const [a, b] of [['#ffc107', '#f5f5f5'], ['#333333', '#111111'], ['#be7a08', '#0f172a'], ['#ffffff', '#000000']]) assert.strictEqual(ed.contrast(a, b), looks.contrast(a, b), `contrast ${a} on ${b}`);
+  const cases = [[{}, {}], [{ transparent: true }, {}], [{}, { transparentBlocks: true, bgDark: '#000000' }], [{ transparent: true }, { bgImage: '/sky.jpg' }], [{}, { glassCards: true, bgImage: '/sky.jpg' }], [{ glass: 'off' }, { glassCards: true, bgImage: '/sky.jpg' }], [{ glass: 'on' }, {}]];
+  for (const [card, look] of cases) {
+    const server = looks.backdropOf({ config: card }, look), browser = ed.backdropOf(card, look);
+    assert.deepStrictEqual([!!browser.picture, browser.light, browser.dark, !!browser.transparent], [!!server.picture, server.light, server.dark, !!server.transparent], `backdrop ${JSON.stringify([card, look])}`);
+  }
+  // Notes appear where the server warns, and not where it doesn't.
+  const graphic = async (color, card, look) => (await catalog.checkBlock({ type: 'gauge-card', config: { metric: 'battery_soc', color, ...card } }, { placement: 'dashboard', appearance: look })).warnings.some(w => w.path === 'config.color');
+  for (const color of ['#ffc107', '#333333', '#be7a08', '#4f46e5', '#888888']) {
+    for (const [card, look] of cases) {
+      assert.strictEqual(!!ed.colourNote(color, 'graphic', ed.backdropOf(card, look)), await graphic(color, card, look), `${color} on ${JSON.stringify([card, look])}`);
+    }
+  }
+  assert.match(ed.colourNote('#111111', 'text', ed.backdropOf({}, {})), /dark mode/);
+  assert.strictEqual(ed.colourNote('#ffffff', 'text', ed.backdropOf({}, {}), { bgColor: '#222222' }), '', 'a readable pair');
+  assert.match(ed.colourNote('#222222', 'background', ed.backdropOf({}, {}), {}), /set a text colour/);
+  assert.strictEqual(ed.colourNote('#222222', 'background', ed.backdropOf({ transparent: true }, {}), {}), '', 'no background on a transparent card');
+  console.log('ok - the layout editor judges colours as the server does');
+
   // ── A box ──
   const nowS = Math.floor(Date.now() / 1000);
   for (const m of ['battery_soc', 'pv_power', 'load_power']) database.getDb().prepare('INSERT INTO latest_metrics (metric, value, timestamp) VALUES (?, ?, ?)').run(m, 50, nowS);
