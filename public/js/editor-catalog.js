@@ -87,13 +87,13 @@ export const GROUPS = [
 export const BLOCKS = {
   'flow-card-2':        { group: 'flow', name: 'System topology', desc: 'Animated flow between solar, battery, grid and home', icon: 'topology', w: 8, h: 7 },
   'system-overview':    { group: 'flow', name: 'System overview', desc: 'Grid, battery, solar and home tiles with 24-hour sparklines, around the inverter', icon: 'topology', w: 12, h: 7 },
-  'ring-gauge':         { group: 'gauges', name: 'Ring gauge', desc: 'Up to three concentric rings, each filling for a metric, with the first two read out in the middle', icon: 'gauge', w: 4, h: 5 },
+  'ring-gauge':         { group: 'gauges', name: 'Ring gauge', desc: 'Up to three concentric rings, each filling for a metric, with the first two read out in the middle', icon: 'gauge', w: 4, h: 7 },
   'battery-card':       { group: 'gauges', name: 'Battery', desc: 'A battery that fills to the charge, with a current marker and small readings below', icon: 'gauge', w: 4, h: 6 },
   'system-hero':        { group: 'values', name: 'System hero', desc: 'A title, a headline and a status pill beside a picture, with words that follow rules', icon: 'home', w: 6, h: 3 },
   'speedometer':        { group: 'gauges', name: 'Speedometer', desc: 'A dial with a needle, a near-peak tag and a line of words under it', icon: 'gauge', w: 4, h: 5 },
   'flow-rows':          { group: 'values', name: 'Flow rows', desc: 'A row per destination with a bar and its value, and Idle when it is not flowing', icon: 'list', w: 4, h: 4 },
   'meter-card':         { group: 'values', name: 'Meter card', desc: 'A big value with a segmented bar against a target, and two lines of words', icon: 'segments', w: 3, h: 3 },
-  'device-card':        { group: 'values', name: 'Device card', desc: 'One device on a card: title, picture, big value and status, a bar, a few small readings and label/value rows. Every part is optional', icon: 'device', w: 4, h: 6 },
+  'device-card':        { group: 'values', name: 'Device card', desc: 'One device on a card: title, picture, big value and status, a bar, a few small readings and label/value rows. Every part is optional', icon: 'device', w: 4, h: 7 },
   'prepaid-meter':      { group: 'values', name: 'Prepaid meter', desc: 'The units left on a prepaid electricity meter, days left, and buttons to recharge or correct the balance', icon: 'plug', w: 4, h: 6 },
   'status-list':        { group: 'values', name: 'Status list', desc: 'A dot per device or circuit that lights while its metric says it is on', icon: 'list', w: 3, h: 5 },
   'power-flow':         { group: 'flow', name: 'Power flow', desc: 'Solar on the left, where it goes on the right; grid, generator and battery appear when active', icon: 'flow', w: 6, h: 4 },
@@ -107,7 +107,7 @@ export const BLOCKS = {
   'multi-value':        { group: 'values', name: 'Multi-value list', desc: 'Label, value and unit rows', icon: 'list', w: 4, h: 4 },
   'text-metric':        { group: 'values', name: 'Text metric', desc: "One metric's current value as text", icon: 'text', w: 4, h: 2 },
   'generator-card':     { group: 'values', name: 'Generator status', desc: 'Generator running or off, run time, a 24-hour timeline, and optional costs and hours per day', icon: 'generator', w: 6, h: 6 },
-  'grid-card':          { group: 'values', name: 'Grid status', desc: 'Grid on/off, hours, a 24-hour timeline, and optional costs and hours per day', icon: 'plug', w: 6, h: 6 },
+  'grid-card':          { group: 'values', name: 'Grid status', desc: 'Grid on/off, hours, a 24-hour timeline, and optional costs and hours per day', icon: 'plug', w: 6, h: 7 },
   'energy-totals':      { group: 'values', name: 'Day totals', desc: 'Energy to and from the grid, consumption and solar today, against forecast', icon: 'cards', w: 12, h: 3 },
   'savings-summary':    { group: 'values', name: 'Savings', desc: 'Savings today, this week, month, year and all time', icon: 'coin', w: 4, h: 4 },
 
@@ -134,10 +134,10 @@ export const BLOCKS = {
   'data-table-monthly': { group: 'charts', name: 'Monthly table', desc: 'Month-by-month energy totals', icon: 'calendar', w: 12, h: 6 },
 
   'forecast-banner':    { group: 'forecast', name: 'Solar forecast', desc: "Today's production, next days, weather and a chart", icon: 'sun', w: 12, h: 4 },
-  'forecast-info':      { group: 'forecast', name: 'Solar forecast summary', desc: 'Today and the next days, without the chart', icon: 'sunInfo', w: 6, h: 4 },
-  'forecast-sparkline': { group: 'forecast', name: 'Solar forecast chart', desc: "Today's actual against forecast solar power", icon: 'sunLine', w: 6, h: 3 },
+  'forecast-info':      { group: 'forecast', name: 'Solar forecast summary', desc: 'Today and the next days, without the chart', icon: 'sunInfo', w: 6, h: 5 },
+  'forecast-sparkline': { group: 'forecast', name: 'Solar forecast chart', desc: "Today's actual against forecast solar power", icon: 'sunLine', w: 6, h: 4 },
   'forecast-pvtoday':   { group: 'forecast', name: 'PV today', desc: 'Summary bar, weather timeline and chart', icon: 'panel', w: 6, h: 6 },
-  'weather-block':      { group: 'forecast', name: 'Weather', desc: 'Conditions, forecast and alerts', icon: 'cloud', w: 6, h: 5 },
+  'weather-block':      { group: 'forecast', name: 'Weather', desc: 'Conditions, forecast and alerts', icon: 'cloud', w: 6, h: 11 },
 
   'switch-block':       { group: 'controls', name: 'Toggle switch', desc: 'Turns an entity on or off, on the Controls page', icon: 'toggle', w: 3, h: 2 },
   'button-card':        { group: 'controls', name: 'Button', desc: 'Big icon button like Home Assistant: tap to toggle, turn on or off, or press, on the Controls page', icon: 'button', w: 3, h: 4 },

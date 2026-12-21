@@ -31,8 +31,11 @@ const measured = require('../modules/cardSizes.json');
       const v = m.min[side];
       assert.ok(v === null || (Number.isInteger(v) && v >= 1 && v <= m.recommended[side]), `${t.type}: min ${side} (${v}) is no bigger than recommended (${m.recommended[side]})`);
     }
-    if (m.defaultFits) assert.deepStrictEqual(m.recommended, t.defaultSize, `${t.type}: fits at its default, so that is the recommendation`);
-    else assert.ok(m.atDefault && m.atDefault.length, `${t.type}: says what breaks at its default`);
+    // A card added in the layout editor gets its default size: it must show everything there.
+    assert.strictEqual(m.defaultFits, true, `${t.type}: fits at its default size (breaks: ${(m.atDefault || []).join(', ')})`);
+    assert.deepStrictEqual(m.recommended, t.defaultSize, `${t.type}: fits at its default, so that is the recommendation`);
+    // The default is also its size at the same width: no smaller than the minimum measured there.
+    if (m.min.h !== null && m.measuredAt.heightAtWidth === t.defaultSize.w) assert.ok(t.defaultSize.h >= m.min.h, `${t.type}: default height`);
     assert.deepStrictEqual(t.recommendedSize, m.recommended);
     if (t.minSize) { withMin++; assert.deepStrictEqual(t.minSize, m.min); }
   }

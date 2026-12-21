@@ -89,7 +89,7 @@ export const SHOWCASE_BLOCKS = [
   { type: 'forecast-info', config: {} },
   { type: 'forecast-sparkline', config: {} },
   { type: 'forecast-pvtoday', config: {} },
-  { type: 'weather-block', config: { title: 'Weather' }, gridH: 9 },
+  { type: 'weather-block', config: { title: 'Weather' }, gridH: 11 },
 
   { type: 'switch-block', config: { entity: 'switch.generator', source: 'showcase', label: 'Generator' } },
   { type: 'button-card', config: { entity: 'switch.generator', source: 'showcase', name: 'Generator', icon: 'mdi:generator-stationary' }, gridH: 4 },
