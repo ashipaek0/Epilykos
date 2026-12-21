@@ -145,7 +145,7 @@ app.use(require('./routes/health').router);
 // files don't count: one dashboard load fetches ~100 scripts, styles and
 // images, so counting them locked people out (a blank 429 page) after a dozen
 // reloads, and everyone at once behind a reverse proxy. Login has its own limit.
-const globalLimiter = require('express-rate-limit')({ windowMs: 15 * 60 * 1000, limit: 2000, standardHeaders: 'draft-6', legacyHeaders: false, skip: req => (req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api/') });
+const globalLimiter = require('express-rate-limit').rateLimit({ windowMs: 15 * 60 * 1000, limit: 2000, standardHeaders: 'draft-6', legacyHeaders: false, skip: req => (req.method === 'GET' || req.method === 'HEAD') && !req.path.startsWith('/api/') });
 app.use(globalLimiter);
 
 // One log line per request. Settings → Logs polls every few seconds, so its own requests aren't

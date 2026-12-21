@@ -129,6 +129,9 @@
 @container (max-width: 260px) {
   .ep-tiles { grid-template-columns: minmax(0, 1fr); }
 }
+/* A multi-value tile with an icon has the icon beside its value: under 170px the value is cut ("3…" for 33.6), so
+   those tiles wrap to another row first. */
+.multi-value-card.ep-tiles:has(> .ep-tile.has-icon) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); }
 
 /* ── Tile icons: an optional icon or image beside a tile's text (Metric cards, Multi-value rows, Text metric) ── */
 .stat-card.has-icon {

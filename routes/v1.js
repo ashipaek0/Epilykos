@@ -28,7 +28,9 @@ const body = req => (req.body && typeof req.body === 'object' && !Array.isArray(
 
 /** A route that runs one operation: `input(req)` picks its input from the path, query and body. */
 const run = (op, input = () => ({})) => async (req, res) => {
-  const { status, body: reply } = await op(req, input(req));
+  const { status, body: reply, type } = await op(req, input(req));
+  // A reply that isn't JSON (a sketch as SVG) says its type; it is sent as a download-safe file of that type.
+  if (type) return res.status(status).set('Content-Type', type).set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'").send(reply);
   res.status(status).json(reply);
 };
 const send = (res, r) => res.status(r.status).json(r.body);
@@ -67,6 +69,24 @@ router.post('/automations/:id/enable', run(api.setAutomationEnabled, req => ({ i
 router.post('/automations/:id/disable', run(api.setAutomationEnabled, req => ({ id: req.params.id, enabled: false })));
 router.post('/automations/:id/suspend', run(api.suspendAutomation, req => ({ id: req.params.id, hours: body(req).hours, untilResumed: body(req).untilResumed })));
 router.post('/automations/:id/resume', run(api.resumeAutomation, req => ({ id: req.params.id })));
+
+router.get('/card-types', run(api.listCardTypes, req => ({ group: req.query.group })));
+router.get('/card-types/:type', run(api.getCardType, req => ({ type: req.params.type })));
+router.post('/cards/check', run(api.checkCard, req => ({ card: body(req).card, placement: body(req).placement })));
+
+router.get('/dashboards', run(api.listDashboards));
+router.get('/dashboards/:id', run(api.getDashboard, req => ({ id: req.params.id })));
+router.get('/dashboard-drafts', run(api.listDrafts));
+router.post('/dashboard-drafts', run(api.createDraft, req => ({ draft: body(req) })));
+router.get('/dashboard-drafts/:id', run(api.getDraft, req => ({ id: req.params.id })));
+router.put('/dashboard-drafts/:id', run(api.updateDraft, req => ({ id: req.params.id, draft: body(req) })));
+router.delete('/dashboard-drafts/:id', run(api.deleteDraft, req => ({ id: req.params.id })));
+router.post('/dashboard-drafts/:id/publish', run(api.publishDraft, req => ({ id: req.params.id })));
+router.get('/dashboard-history', run(api.dashboardHistory));
+router.get('/card-looks', run(api.cardLooks));
+router.get('/dashboards/:id/sketch', run(api.sketchDashboard, req => ({ id: req.params.id, format: req.query.format })));
+router.get('/dashboard-drafts/:id/sketch', run(api.sketchDraft, req => ({ id: req.params.id, format: req.query.format })));
+router.post('/dashboard-history/:id/restore', run(api.restoreDashboard, req => ({ id: req.params.id })));
 
 router.get('/notices', run(api.notices));
 router.get('/health', run(api.health));

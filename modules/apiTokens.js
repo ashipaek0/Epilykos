@@ -17,7 +17,8 @@
  * Never allowed with any token: managing tokens, the admin password, two-step sign-in, signing in or
  * out, the setup wizard, downloading a backup, restoring, the Controls switches and unlock, raw
  * register writes, SSH, shutdown and factory reset, the network port and Wi-Fi, remote access,
- * remote backup settings and updates. Those stay with someone who knows the password.
+ * remote backup settings and updates, saving the whole set of dashboards, and publishing a dashboard draft or
+ * putting back an earlier dashboard. Those stay with someone who knows the password.
  *
  * Only a SHA-256 hash of each token is kept (a token is 256 random bits, so a slow hash adds nothing).
  * The token itself is shown once, when it is made. They are kept in data/api-tokens.json, not the
@@ -46,14 +47,17 @@ const NEVER = [
   /^\/login(\/|$)/, /^\/logout$/, /^\/wizard(\/|$)/, /^\/two-step(\/|$)/,
   /^\/backup(\/|$)/, /^\/restore(\/|$)/, /^\/restore-jobs(\/|$)/, /^\/snapshots\/restore(\/|$)/,
   /^\/controls\/(unlock|lock|switches|raw-write)$/,
-  /^\/system\/(ssh(\/|$)|shutdown$|factory-reset$|port$|wifi-setup$)/
+  /^\/system\/(ssh(\/|$)|shutdown$|factory-reset$|port$|wifi-setup$)/,
+  // A dashboard an agent drafted goes live only when a person publishes it (modules/dashboardDrafts.js).
+  /^\/v1\/dashboard-drafts\/[^/]+\/publish$/, /^\/v1\/dashboard-history\/[^/]+\/restore$/
 ];
 // Read-only for every token: writes here stay with the password.
-const READ_ONLY = [/^\/remote(\/|$)/, /^\/cloud-backup(\/|$)/, /^\/updates(\/|$)/];
-// Writes that change nothing (checking and testing an automation): any token, read included.
+// The whole set of dashboards is read-only too: an agent drafts a dashboard instead (API v1), and a person publishes it.
+const READ_ONLY = [/^\/remote(\/|$)/, /^\/cloud-backup(\/|$)/, /^\/updates(\/|$)/, /^\/dashboard-config(\/|$)/];
+// Writes that change nothing (checking and testing an automation, checking a dashboard card): any token, read included.
 // The MCP server (modules/mcpServer.js) takes every message as a POST and offers each token only the tools its
 // scope allows, so any token may post to it.
-const READ_WRITES = [/^\/v1\/automations\/(validate|dry-run)$/, /^\/mcp$/];
+const READ_WRITES = [/^\/v1\/automations\/(validate|dry-run)$/, /^\/v1\/cards\/check$/, /^\/mcp$/];
 // What a control token may change.
 const CONTROL_WRITES = [
   /^\/automations(\/|$)/,
@@ -62,7 +66,8 @@ const CONTROL_WRITES = [
   /^\/notices(\/|$)/,
   // API v1 (routes/v1.js): automations and device settings.
   /^\/v1\/automations(\/|$)/,
-  /^\/v1\/devices\/[^/]+\/settings\/[^/]+$/
+  /^\/v1\/devices\/[^/]+\/settings\/[^/]+$/,
+  /^\/v1\/dashboard-drafts(\/[^/]+)?$/
 ];
 
 function hash(token) { return crypto.createHash('sha256').update(token).digest('hex'); }

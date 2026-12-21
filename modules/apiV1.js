@@ -301,6 +301,138 @@ function setAutomationsPaused(req, { paused }) {
   return ok({ paused: !!paused });
 }
 
+// ── Dashboard cards (modules/cardCatalog.js) ─────────────────────────────────
+
+async function listCardTypes(req, { group } = {}) {
+  const all = await require('./cardCatalog').listTypes();
+  const g = typeof group === 'string' && group.trim() ? group.trim().toLowerCase() : null;
+  return ok({
+    cardTypes: all.filter(t => !g || t.group.toLowerCase() === g).map(t => ({
+      type: t.type, name: t.name, description: t.description, group: t.group, placement: t.placement, agents: t.agents,
+      defaultSize: t.defaultSize, recommendedSize: t.recommendedSize, ...(t.minSize ? { minSize: t.minSize } : {}),
+    })),
+    grid: 'Sizes are in cells of the standard grid: 12 columns, 50 px rows. On a 24-column grid double them (rows 25 px); on a 60-column grid multiply by 5 (rows 10 px).',
+    sizes: 'minSize: the smallest size, measured in a browser, at which the card shows everything with nothing cut off, squeezed or overlapping, on a computer screen. recommendedSize: use it unless the layout needs otherwise. A card with more rows or longer names than usual needs more.',
+  });
+}
+
+async function getCardType(req, { type }) {
+  const t = await require('./cardCatalog').getType(String(type || ''));
+  return t ? ok({ cardType: t }) : fail(404, 'not_found', 'There is no card type with that name. List them with the card types endpoint.');
+}
+
+/** Checks a card against the catalog and the readings there are. Saves nothing. */
+async function checkCard(req, { card, placement }) {
+  if (placement !== undefined && placement !== 'dashboard' && placement !== 'controls') return fail(400, 'invalid', 'placement is dashboard or controls.');
+  const readings = new Set(Object.keys(metrics.getCurrentMetrics()));
+  const r = await require('./cardCatalog').checkBlock(obj(card) === card ? card : null, { readings, placement: placement || 'dashboard', byAgent: !!req.apiToken });
+  return ok(r);
+}
+
+// ── Dashboards and drafts (modules/dashboardDrafts.js) ───────────────────────
+
+const PERSON_ONLY = () => fail(403, 'person_required', 'Only a person signed in to Epilykos can do this: open the draft on the dashboard page (?draft=<id>) and publish it there.');
+const drafts = () => require('./dashboardDrafts');
+const readingNames = () => new Set(Object.keys(metrics.getCurrentMetrics()));
+const by = req => (req.apiToken ? `token:${req.apiToken.name}` : 'admin');
+/** A drafts error ({ status, code, extra }) as a reply; anything else is thrown on. */
+function draftError(e) {
+  if (e && e.status && e.code) return fail(e.status, e.code, e.message, e.extra);
+  throw e;
+}
+const draftView = (d, warnings) => ({ draft: { ...d, cards: d.layout, layout: undefined }, previewUrl: `/?draft=${encodeURIComponent(d.id)}`, ...(warnings ? { warnings } : {}) });
+
+function listDashboards() {
+  const config = require('./dashboard-config').getDashboardConfig();
+  const visible = require('./dashboardVisibility').visibleIds(config, {
+    desktop: require('./database').getConfig('desktop_dashboard'), mobile: require('./database').getConfig('mobile_dashboard'), extra: require('./database').getConfig('public_dashboards'),
+  });
+  return ok({
+    dashboards: config.dashboards.map(d => ({ id: d.id, name: d.name, cards: (d.layout || []).length, visibleToVisitors: visible.has ? visible.has(d.id) : visible.includes(d.id), ...(d.grid ? { grid: d.grid } : {}) })),
+  });
+}
+
+function getDashboard(req, { id }) {
+  const d = require('./dashboard-config').getDashboardConfig().dashboards.find(x => x.id === String(id));
+  if (!d) return fail(404, 'not_found', 'There is no dashboard with that id.');
+  return ok({ dashboard: { id: d.id, name: d.name, ...(d.grid ? { grid: d.grid } : {}), cards: d.layout || [] } });
+}
+
+const listDrafts = () => ok({ drafts: drafts().list() });
+
+function getDraft(req, { id }) {
+  const d = drafts().get(id);
+  return d ? ok(draftView(d)) : fail(404, 'not_found', 'There is no draft with that id.');
+}
+
+async function createDraft(req, { draft }) {
+  try {
+    const r = await drafts().create(draft, { readings: readingNames(), byAgent: !!req.apiToken, by: by(req) });
+    return ok(draftView(r.draft, r.warnings), 201);
+  } catch (e) { return draftError(e); }
+}
+
+async function updateDraft(req, { id, draft }) {
+  try {
+    const r = await drafts().update(id, draft, { readings: readingNames(), byAgent: !!req.apiToken, by: by(req) });
+    return ok(draftView(r.draft, r.warnings));
+  } catch (e) { return draftError(e); }
+}
+
+function deleteDraft(req, { id }) {
+  return drafts().discard(id) ? ok({ deleted: true, id: String(id) }) : fail(404, 'not_found', 'There is no draft with that id.');
+}
+
+async function publishDraft(req, { id }) {
+  if (req.apiToken) return PERSON_ONLY();
+  try { return ok(await drafts().publish(id, { by: by(req) })); } catch (e) { return draftError(e); }
+}
+
+const dashboardHistory = () => ok({ versions: drafts().history().map(h => ({ ...h, savedAt: iso(h.savedAt) })) });
+
+function restoreDashboard(req, { id }) {
+  if (req.apiToken) return PERSON_ONLY();
+  try { return ok(drafts().restore(id, { by: by(req) })); } catch (e) { return draftError(e); }
+}
+
+// ── Card looks and layout sketches (modules/cardLooks.js, modules/layoutSketch.js) ──
+
+function cardLooks() {
+  const looks = require('./cardLooks');
+  return ok({
+    palette: looks.palette(),
+    cardBackground: looks.CARD,
+    rules: [
+      'Leave colours empty where you can: the card then follows the theme in light and dark mode.',
+      `A colour you set stays the same in both modes. Use a palette name ("color": "solar"): each stands out on a light and a dark card (at least ${looks.MIN_GRAPHIC}:1).`,
+      `Don't set text colours (fontColor): no single text colour reads well (${looks.MIN_TEXT}:1) on both a light and a dark card. If a card needs its own background (bgColor), set fontColor with it; the pair is checked.`,
+      'Cards take colours, not CSS variables or expressions. Palette names are turned into their colours when a draft is saved.',
+      'A transparent card shows the dashboard\'s background, and a transparent or glass card over a background picture shows the picture, which is the same in both modes: there, set fontColor to a colour that reads on the picture. Colours over a picture are not checked; look at the preview in light and dark mode.',
+    ],
+    cardOptions: looks.LOOK,
+    dashboardOptions: looks.DASHBOARD_LOOK,
+  });
+}
+
+async function sketchOf(dashboard, format) {
+  const sketch = require('./layoutSketch');
+  if (format === 'svg') { const r = await sketch.svg(dashboard); return { status: 200, body: r.svg, type: 'image/svg+xml' }; }
+  const r = await sketch.text(dashboard);
+  return ok({ sketch: r.text, problems: r.problems });
+}
+
+async function sketchDraft(req, { id, format }) {
+  const d = drafts().get(id);
+  if (!d) return fail(404, 'not_found', 'There is no draft with that id.');
+  return sketchOf(d, format);
+}
+
+async function sketchDashboard(req, { id, format }) {
+  const d = require('./dashboard-config').getDashboardConfig().dashboards.find(x => x.id === String(id));
+  if (!d) return fail(404, 'not_found', 'There is no dashboard with that id.');
+  return sketchOf(d, format);
+}
+
 async function notices() {
   return ok({ notices: await noticesList() });
 }
@@ -330,5 +462,8 @@ module.exports = {
   createAutomation, getAutomation, replaceAutomation, deleteAutomation, setAutomationEnabled,
   suspendAutomation, resumeAutomation, setAutomationsPaused,
   notices, health,
+  listCardTypes, getCardType, checkCard,
+  listDashboards, getDashboard, listDrafts, getDraft, createDraft, updateDraft, deleteDraft, publishDraft, dashboardHistory, restoreDashboard,
+  cardLooks, sketchDraft, sketchDashboard,
   fail,
 };

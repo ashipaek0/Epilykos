@@ -33,6 +33,9 @@ let dashboardConfig;
 let signedIn = false;     // the visitor has a session: Controls, Edit layout and the header links show
 let tabsSetting = 'top';  // Settings → Appearance: where the dashboard tabs sit
 let defaultLook = null;   // Settings → Appearance: the look of every dashboard that does not override it
+// A dashboard draft shown for a person to publish (?draft=<id>, modules/dashboardDrafts.js). While it is shown, only
+// the draft is on the page and nothing is saved: the page's own saves would otherwise write it into the dashboards.
+let previewing = null;
 
 /**
  * Fetch dashboard config from API, select active tab (honouring ?tab= param
@@ -40,6 +43,8 @@ let defaultLook = null;   // Settings → Appearance: the look of every dashboar
  * @returns {Promise<object>} the dashboard configuration
  */
 export async function loadDashboardConfig() {
+  const draftId = new URLSearchParams(window.location.search).get('draft');
+  if (draftId) return loadDraftPreview(draftId);
   const res = await fetch('/api/dashboard-config');
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   dashboardConfig = await res.json();
@@ -110,7 +115,7 @@ function renderDashboard() {
       migrated = true;
     }
   });
-  if (migrated) {
+  if (migrated && !previewing) {
     saveDashboardConfig(dashboardConfig).catch(e => console.warn('Migration save failed:', e));
   }
 
@@ -237,6 +242,7 @@ function renderTabs() {
     shell.prepend(tabBar);
   }
 
+  if (previewing) { tabBar.hidden = true; return; }
   const position = effectivePosition(tabsSetting, window.innerWidth);
   const off = position === 'off';
   const { tabs, show } = tabsFor(dashboardConfig.dashboards, signedIn, off);
@@ -322,6 +328,7 @@ function checkSession() {
       }
       // The notification bell: recent alerts, signed-in admins only.
       initNotificationBell(document.querySelector('header .header-right'), signoutBtn || undefined);
+      if (!previewing) showWaitingDrafts();
       const themeToggle = document.getElementById('theme-toggle');
       if (themeToggle) themeToggle.style.display = '';
       renderTabs();
@@ -340,7 +347,7 @@ window.addEventListener('popstate', () => {
 async function switchDashboard(id) {
   dashboardConfig.activeDashboard = id;
   // Only a signed-in session may save; a visitor just looks at the other dashboard.
-  if (signedIn) await saveDashboardConfig(dashboardConfig).catch(e => console.warn('Could not save the shown dashboard:', e));
+  if (signedIn && !previewing) await saveDashboardConfig(dashboardConfig).catch(e => console.warn('Could not save the shown dashboard:', e));
   const url = new URL(window.location);
   url.searchParams.set('tab', id);
   window.history.pushState({}, '', url);
@@ -425,4 +432,92 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
       renderDashboard();
     }
   });
+}
+
+// ── Dashboard drafts ─────────────────────────────────────────────────────────
+// Agents draft dashboards through API v1; a person sees one here and publishes or discards it. Everything shown
+// about a draft (its name, note, who made it) came from the agent, so it is only ever set as text.
+
+function draftBanner(parts) {
+  const banner = document.createElement('div');
+  banner.className = 'setup-banner draft-banner';
+  banner.setAttribute('role', 'region');
+  banner.setAttribute('aria-label', 'Dashboard draft');
+  for (const p of parts) banner.appendChild(p);
+  const container = document.getElementById('dashboard-container');
+  const shell = document.getElementById('dash-shell') || container;
+  shell.before(banner);
+  return banner;
+}
+
+function el(tag, text, attrs = {}) {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  return n;
+}
+
+async function loadDraftPreview(id) {
+  const res = await fetch(`/api/v1/dashboard-drafts/${encodeURIComponent(id)}`, { cache: 'no-store' });
+  if (res.status === 401) {
+    window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname + window.location.search);
+    return null;
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.draft) {
+    draftBanner([el('span', data.error || 'This draft could not be loaded.'), el('a', 'Back to the dashboards', { href: '/', class: 'setup-banner-btn' })]);
+    return null;
+  }
+  const draft = data.draft;
+  previewing = draft;
+  dashboardConfig = { dashboards: [{ id: '__draft__', name: draft.name, layout: draft.cards || [], ...(draft.grid ? { grid: draft.grid } : {}), ...(draft.appearance ? { appearance: draft.appearance } : {}) }], activeDashboard: '__draft__' };
+  const cfg = await fetchPublicConfig();
+  defaultLook = globalAppearance(cfg);
+  tabsSetting = cfg.tabs_position;
+  applyBranding(cfg);
+  renderDashboard();
+
+  const what = el('span');
+  what.appendChild(el('strong', `Draft: ${draft.name}`));
+  const made = draft.createdBy ? ` Made by ${String(draft.createdBy).replace(/^token:/, '')}.` : '';
+  what.appendChild(document.createTextNode(`${made}${draft.replaces ? ' Publishing replaces a dashboard; the old one is kept.' : ' Publishing adds it as a new dashboard, hidden from visitors until you show it in Settings.'}`));
+  if (draft.note) { what.appendChild(el('br')); what.appendChild(el('em', draft.note)); }
+  const publish = el('button', 'Publish', { type: 'button', class: 'setup-banner-btn' });
+  const discard = el('button', 'Discard', { type: 'button', class: 'setup-banner-dismiss', style: 'font-size:inherit;text-decoration:underline' });
+  const back = el('a', 'Back', { href: '/', style: 'color:inherit' });
+  const status = el('span', '', { role: 'status' });
+  draftBanner([what, publish, discard, back, status]);
+  publish.addEventListener('click', async () => {
+    publish.disabled = true; status.textContent = 'Publishing…';
+    const r = await fetch(`/api/v1/dashboard-drafts/${encodeURIComponent(draft.id)}/publish`, { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    const out = await r.json().catch(() => ({}));
+    if (r.ok) { window.location.href = '/?tab=' + encodeURIComponent(out.dashboardId); return; }
+    publish.disabled = false; status.textContent = out.error || 'Could not publish it.';
+  });
+  discard.addEventListener('click', async () => {
+    if (!window.confirm(`Discard the draft "${draft.name}"? Your dashboards are not changed.`)) return;
+    const r = await fetch(`/api/v1/dashboard-drafts/${encodeURIComponent(draft.id)}`, { method: 'DELETE', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+    if (r.ok) window.location.href = '/';
+    else status.textContent = ((await r.json().catch(() => ({}))).error) || 'Could not discard it.';
+  });
+  return dashboardConfig;
+}
+
+/** On the dashboards, for a signed-in person: the drafts waiting to be looked at. */
+async function showWaitingDrafts() {
+  try {
+    const r = await fetch('/api/v1/dashboard-drafts', { cache: 'no-store' });
+    if (!r.ok) return;
+    const { drafts } = await r.json();
+    if (!Array.isArray(drafts) || !drafts.length) return;
+    const list = el('div', null, { class: 'notice-banner-list' });
+    list.appendChild(el('strong', drafts.length === 1 ? 'A dashboard draft is waiting for you' : `${drafts.length} dashboard drafts are waiting for you`));
+    for (const d of drafts.slice(0, 5)) {
+      const item = el('div', null, { class: 'notice-banner-item' });
+      item.appendChild(el('span', `${d.name}${d.createdBy ? ` (by ${String(d.createdBy).replace(/^token:/, '')})` : ''}`));
+      item.appendChild(el('a', 'Preview', { href: `/?draft=${encodeURIComponent(d.id)}`, class: 'notice-banner-link' }));
+      list.appendChild(item);
+    }
+    draftBanner([list]);
+  } catch (_) { /* the dashboards work without it */ }
 }

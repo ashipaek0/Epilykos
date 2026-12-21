@@ -692,3 +692,9 @@ body.ed {
 /* The canvas previews the dashboard's square corners, as style.css does on the dashboard page. */
 body.square-corners #ed-canvas { --radius: 0px; }
 body.square-corners #ed-canvas :is(.dashboard-block, .grid-stack-item-content, .fc-day, .topo-hub, .so-hub-box, .ep-tile, .so-tile, .stat-card) { border-radius: 0 !important; }
+
+/* A colour that is hard to see in light or dark mode (editor.js wireColourNotes), with colours to pick instead. */
+.colour-note { grid-column: 1 / -1; margin: 4px 0 6px; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; line-height: 1.35; background: var(--ed-accent-soft); color: var(--ed-text); border: 1px solid var(--ed-accent-strong); }
+.colour-note-picks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ins-body .colour-note .colour-note-pick, .colour-note .colour-note-pick { flex: none; width: 24px; height: 24px; min-width: 0; min-height: 0; border-radius: 50%; border: 2px solid var(--ed-panel); box-shadow: 0 0 0 1px var(--ed-line); cursor: pointer; padding: 0; }
+.colour-note .colour-note-pick:focus-visible { outline: none; box-shadow: var(--ed-focus); }
