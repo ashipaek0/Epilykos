@@ -59,6 +59,28 @@ const sketch = require('../modules/layoutSketch');
   assert.ok((await warns({ fontSize: '300%' })).errors.some(e => e.path === 'config.fontSize'), 'font sizes are the editor\'s');
   console.log('ok - the catalog check flags faint colours, text colours without a background and unreadable pairs');
 
+  // ── What is behind a card ──
+  assert.deepStrictEqual(looks.backdropOf({ config: {} }, {}), { ...looks.CARD, on: 'card' }, 'a plain card');
+  assert.deepStrictEqual(looks.backdropOf({ transparent: true }, { bgDark: '#000000' }), { light: looks.PAGE.light, dark: '#000000', on: 'dashboard background', transparent: true });
+  assert.ok(looks.backdropOf({ config: {} }, { transparentBlocks: true }).transparent, 'every card transparent');
+  assert.ok(looks.backdropOf({ config: { transparent: true } }, { bgImage: '/sky.jpg' }).picture, 'a transparent card over a picture');
+  assert.ok(looks.backdropOf({ config: {} }, { bgImage: '/sky.jpg', glassCards: true }).picture, 'glass cards over a picture');
+  assert.ok(!looks.backdropOf({ glass: 'off' }, { bgImage: '/sky.jpg', glassCards: true }).picture, 'a card with glass off has its own background');
+  const on = (config, appearance) => catalog.checkBlock({ type: 'gauge-card', config: { metric: 'battery_soc', ...config } }, { placement: 'dashboard', appearance });
+  r = await on({ transparent: true, fontColor: '#111111' }, { bgImage: '/sky.jpg' });
+  assert.ok(!r.warnings.some(w => w.path === 'config.fontColor'), 'a text colour chosen for the picture is fine');
+  r = await on({ transparent: true }, { bgImage: '/sky.jpg' });
+  assert.ok(r.warnings.some(w => w.path === 'config.fontColor' && /picture/.test(w.problem)), 'text that follows the theme over a picture');
+  r = await on({ transparent: true, color: '#ffc107' }, { bgImage: '/sky.jpg', transparentBlocks: true });
+  assert.ok(!r.warnings.some(w => w.path === 'config.color'), 'colours over a picture are not judged');
+  r = await on({ transparent: true, color: '#4f46e5' }, {});
+  assert.ok(r.warnings.some(w => w.path === 'config.color' && /dark dashboard background/.test(w.problem)), 'a transparent card is judged on the dashboard background');
+  r = await on({ transparent: true, fontColor: '#ffffff' }, { bgLight: '#101010', bgDark: '#000000' });
+  assert.ok(!r.warnings.some(w => w.path === 'config.fontColor'), 'white text on a dashboard dark in both modes');
+  r = await on({ transparent: true, bgColor: '#222222' }, {});
+  assert.ok(!r.warnings.some(w => w.path === 'config.bgColor'), 'a transparent card shows no background of its own');
+  console.log('ok - colours are judged against what is behind the card: its own background, the dashboard\'s, or a picture');
+
   // ── A box ──
   const nowS = Math.floor(Date.now() / 1000);
   for (const m of ['battery_soc', 'pv_power', 'load_power']) database.getDb().prepare('INSERT INTO latest_metrics (metric, value, timestamp) VALUES (?, ?, ?)').run(m, 50, nowS);
@@ -113,6 +135,8 @@ const sketch = require('../modules/layoutSketch');
     assert.deepStrictEqual(made.cards[1].config.datasets.map(d => d.color), ['#be7a08', '#0c92ce'], 'in arrays too');
     assert.deepStrictEqual([made.cards[0].fontSize, made.cards[0].glass], ['115%', 'off'], 'looks are kept where the dashboard reads them');
     assert.deepStrictEqual([made.appearance.bgLight, made.appearance.bgImage, made.appearance.glassCards], ['#eeeeee', '/images/sky.jpg', true]);
+    const onPicture = (r.body.warnings || []).filter(w => w.path === 'config.fontColor' && /picture/.test(w.problem)).map(w => w.card);
+    assert.deepStrictEqual(onPicture, [1], 'cards are checked against the draft\'s own look: the glass card over its picture, not the one with glass off');
     console.log('ok - a draft turns palette names into colours, keeps looks on the card, and takes checked dashboard looks');
 
     // ── The sketch ──

@@ -303,12 +303,13 @@ function check(schema, value, at, errors, metricRefs, colourRefs = []) {
 /**
  * Checks a block against the catalog. `readings` is the set of reading names that exist (a name like
  * "{{role:solar}}" stands for the reading chosen for that role and always counts). `placement` is where it is going
- * ('dashboard' or 'controls'); `byAgent` refuses the types agents may not add.
+ * ('dashboard' or 'controls'); `byAgent` refuses the types agents may not add; `appearance` is the look of the dashboard
+ * it is on (its colours are judged against the dashboard's background when the card is transparent).
  *
  * Returns { ok, errors: [{ path, problem }], warnings: [...], readings: [names it uses] }. Warnings don't stop a
  * save: an option the catalog doesn't know is kept as it is.
  */
-async function checkBlock(block, { readings = null, placement = 'dashboard', byAgent = false, grid = null } = {}) {
+async function checkBlock(block, { readings = null, placement = 'dashboard', byAgent = false, grid = null, appearance = null } = {}) {
   const errors = [], warnings = [], metricRefs = [], colourRefs = [];
   if (!block || typeof block !== 'object' || Array.isArray(block)) return { ok: false, errors: [{ path: '', problem: 'a card must be an object' }], warnings, readings: [] };
   const entry = OPTIONS[block.type];
@@ -322,8 +323,14 @@ async function checkBlock(block, { readings = null, placement = 'dashboard', byA
   const config = block.config === undefined ? {} : block.config;
   check(schemaFor(block.type), config, 'config', errors, metricRefs, colourRefs);
   if (entry.block) check({ type: 'object', properties: entry.block }, block, '', errors, metricRefs, colourRefs);
-  // Colours: real colours (or palette names), and readable on light and dark cards (modules/cardLooks.js).
-  looks.checkColours(colourRefs, errors, warnings);
+  // Colours: real colours (or palette names), and readable on what is behind them in light and dark mode
+  // (modules/cardLooks.js). `appearance` is the dashboard's look; without it, the card is taken as a plain card.
+  const backdrop = looks.backdropOf(block, appearance || {});
+  looks.checkColours(colourRefs, errors, warnings, backdrop);
+  // Over the dashboard's picture the text follows the theme but the picture doesn't: light text on a light picture
+  // in dark mode, or dark on dark in light mode. A text colour chosen for the picture reads in both.
+  const fontColor = (config && typeof config === 'object' && config.fontColor) || block.fontColor;
+  if (backdrop.picture && !fontColor) warnings.push({ path: 'config.fontColor', problem: 'this card shows the dashboard\'s background picture, which stays the same in dark mode while the text changes colour: set fontColor to a colour that reads on the picture (it is not checked: look at the preview in both modes)' });
   if (config && typeof config === 'object' && !Array.isArray(config)) {
     for (const k of Object.keys(config)) if (!entry.options[k] && !looks.LOOK[k] && !LOOK_KEYS.has(k)) warnings.push({ path: `config.${k}`, problem: 'not in the catalog; kept as it is' });
   }

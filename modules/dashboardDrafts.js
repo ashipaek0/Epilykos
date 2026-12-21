@@ -18,7 +18,7 @@ const { getConfig, setConfig } = require('./database');
 const catalog = require('./cardCatalog');
 const { getDashboardConfig, saveDashboardConfig } = require('./dashboard-config');
 const { sanitizeGrid } = require('./dashboardGrid');
-const { sanitizeAppearance } = require('./dashboardAppearance');
+const { sanitizeAppearance, effectiveAppearance } = require('./dashboardAppearance');
 const looks = require('./cardLooks');
 const { logger } = require('./logger');
 
@@ -89,10 +89,14 @@ async function prepare(input, { readings, byAgent }) {
   }
   if (body.grid !== undefined && body.grid !== null && !grid) throw problem(400, 'invalid', 'grid: columns is 12, 24 or 60; gap 0 to 24.');
 
+  // Colours are judged against what the published dashboard will look like: its own look if the draft has one,
+  // else the look of the dashboard it replaces, over Settings → Appearance.
+  const replaced = replaces && getDashboardConfig().dashboards.find(d => d.id === replaces);
+  const look = effectiveAppearance(appearance || (replaced && replaced.appearance));
   const errors = [], warnings = [], cards = [];
   for (let i = 0; i < body.cards.length; i++) {
     const raw = body.cards[i];
-    const r = await catalog.checkBlock(raw, { readings, placement: 'dashboard', byAgent, grid: { ...STANDARD, ...(grid || {}) } });
+    const r = await catalog.checkBlock(raw, { readings, placement: 'dashboard', byAgent, grid: { ...STANDARD, ...(grid || {}) }, appearance: look });
     r.errors.forEach(e => errors.push({ card: i, path: e.path, problem: e.problem }));
     r.warnings.forEach(w => warnings.push({ card: i, path: w.path, problem: w.problem }));
     if (!r.ok) continue;

@@ -64,17 +64,18 @@ const catalog = require('../modules/cardCatalog');
     const preset = JSON.parse(fs.readFileSync(path.join(repo, 'presets', file), 'utf8'));
     for (const dash of preset.dashboards) {
       for (const block of dash.layout) {
-        const r = await catalog.checkBlock(block, { placement: catalog.OPTIONS[block.type] && catalog.OPTIONS[block.type].placement || 'dashboard' });
+        const r = await catalog.checkBlock(block, { placement: catalog.OPTIONS[block.type] && catalog.OPTIONS[block.type].placement || 'dashboard', appearance: dash.appearance || {} });
         assert.ok(r.ok, `${file} ${block.type}: ${JSON.stringify(r.errors)}`);
         assert.deepStrictEqual(r.warnings.filter(w => /not in the catalog/.test(w.problem)), [], `${file} ${block.type}: no options unknown to the catalog`);
-        // Colours hard to see in light or dark mode are noted, not failed: the bundled dashboards were made by hand.
-        for (const w of r.warnings.filter(x => !/not in the catalog/.test(x.problem))) colourNotes.push(`${file} ${block.type} ${w.path}`);
+        // Colours are judged against what is behind them on that dashboard: its card, its background, or its picture.
+        for (const w of r.warnings.filter(x => !/not in the catalog/.test(x.problem))) colourNotes.push(`${file} ${block.type} ${w.path}: ${w.problem}`);
         shipped++;
       }
     }
   }
   assert.ok(shipped >= 15);
-  console.log(`ok - all ${shipped} cards of the bundled dashboards pass` + (colourNotes.length ? ` (colours hard to see in one mode: ${colourNotes.join('; ')})` : ''));
+  assert.deepStrictEqual(colourNotes, [], 'every colour on the bundled dashboards is easy to see in light and dark mode');
+  console.log(`ok - all ${shipped} cards of the bundled dashboards pass, and their colours are easy to see in both modes`);
 
   // ── What an agent gets wrong ──
   const readings = new Set(['battery_soc', 'pv_power']);

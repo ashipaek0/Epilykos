@@ -42,4 +42,23 @@ function sanitizeDashboards(config) {
   return config;
 }
 
-module.exports = { sanitizeAppearance, sanitizeDashboards };
+/** Settings → Appearance: what every dashboard looks like unless it says otherwise (as public/js/appearance.js). */
+function globalAppearance() {
+  const { getConfig } = require('./database');
+  const get = k => { try { return getConfig(k) || ''; } catch (_) { return ''; } };
+  const light = get('dashboard_bg_color_light') || get('dashboard_bg_color');
+  return {
+    bgLight: HEX.test(light) ? light.toLowerCase() : '#f8fafc',
+    bgDark: HEX.test(get('dashboard_bg_color_dark')) ? get('dashboard_bg_color_dark').toLowerCase() : '#0f172a',
+    bgImage: safeImageUrl(get('dashboard_bg_image')),
+    transparentBlocks: get('transparent_blocks') === 'true',
+    glassCards: get('glass_cards') === 'true',
+  };
+}
+
+/** A dashboard's look: Settings → Appearance with the dashboard's own overrides on top. */
+function effectiveAppearance(overrides) {
+  return { ...globalAppearance(), ...(sanitizeAppearance(overrides) || {}) };
+}
+
+module.exports = { sanitizeAppearance, sanitizeDashboards, globalAppearance, effectiveAppearance };

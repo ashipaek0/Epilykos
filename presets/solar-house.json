@@ -16,7 +16,7 @@
             "enabled": true,
             "transparent": true,
             "bgColor": "",
-            "fontColor": "",
+            "fontColor": "#111111",
             "fontSize": "",
             "title": "   ",
             "display": {
@@ -39,7 +39,7 @@
           },
           "transparent": true,
           "bgColor": "",
-          "fontColor": "",
+          "fontColor": "#111111",
           "fontSize": "",
           "glass": "off"
         },
@@ -55,7 +55,7 @@
             "enabled": true,
             "transparent": true,
             "bgColor": "",
-            "fontColor": "",
+            "fontColor": "#111111",
             "fontSize": "",
             "title": "",
             "days": 3,
@@ -63,7 +63,7 @@
           },
           "transparent": true,
           "bgColor": "",
-          "fontColor": "",
+          "fontColor": "#111111",
           "fontSize": "",
           "glass": "off"
         },
@@ -108,7 +108,7 @@
             "enabled": true,
             "transparent": true,
             "bgColor": "",
-            "fontColor": "",
+            "fontColor": "#111111",
             "fontSize": "",
             "rings": [
               {
@@ -133,7 +133,7 @@
           },
           "transparent": true,
           "bgColor": "",
-          "fontColor": "",
+          "fontColor": "#111111",
           "fontSize": "",
           "metrics": [
             {
@@ -167,7 +167,7 @@
             "enabled": true,
             "transparent": true,
             "bgColor": "",
-            "fontColor": "",
+            "fontColor": "#111111",
             "fontSize": "",
             "rows": [],
             "idleBelow": 10,
@@ -176,7 +176,7 @@
           },
           "transparent": true,
           "bgColor": "",
-          "fontColor": "",
+          "fontColor": "#111111",
           "fontSize": "",
           "metrics": [],
           "glass": "off"
@@ -222,7 +222,7 @@
             "enabled": true,
             "transparent": true,
             "bgColor": "",
-            "fontColor": "",
+            "fontColor": "#111111",
             "fontSize": "",
             "metric": "battery_soc_estimate",
             "title": "Battery",
@@ -233,7 +233,7 @@
           },
           "transparent": true,
           "bgColor": "",
-          "fontColor": "",
+          "fontColor": "#111111",
           "fontSize": "",
           "glass": "off"
         },
@@ -249,7 +249,7 @@
             "enabled": true,
             "transparent": true,
             "bgColor": "",
-            "fontColor": "",
+            "fontColor": "#111111",
             "fontSize": "",
             "title": "Savings",
             "showToday": true,
@@ -261,7 +261,7 @@
           },
           "transparent": true,
           "bgColor": "",
-          "fontColor": "",
+          "fontColor": "#111111",
           "fontSize": ""
         }
       ],
