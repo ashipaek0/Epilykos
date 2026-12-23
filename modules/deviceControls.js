@@ -20,7 +20,7 @@
 const { getConfig, setConfig, getDb } = require('./database');
 const { logger } = require('./logger');
 
-const UNLOCK_MS = 5 * 60 * 1000;
+const UNLOCK_MS = 60 * 60 * 1000;   // an hour
 const LOG_KEEP = 2000;
 
 // ── Switches ──────────────────────────────────────────────────────────────
