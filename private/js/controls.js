@@ -48,7 +48,7 @@ function ask({ title, text, ok, danger = false, check = '' }) {
 
 // ── Lock and switches ─────────────────────────────────────────────────────
 
-let status = { unlockedUntil: null, writesEnabled: false, expertEnabled: false, unlockMinutes: 5 };
+let status = { unlockedUntil: null, writesEnabled: false, expertEnabled: false, unlockMinutes: 60 };
 let clockSkew = 0, countdown = null;
 const unlocked = () => !!status.unlockedUntil && status.unlockedUntil + clockSkew > Date.now();
 

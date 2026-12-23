@@ -215,7 +215,7 @@ const lastLog = () => controls.recentLog(1)[0];
         assert.strictEqual(wrong.status, 401);
         assert.strictEqual(lastLog().source, 'unlock'); assert.strictEqual(lastLog().outcome, 'refused');
         const un = await call('POST', '/api/controls/unlock', { password: 'made-up-test-password' });
-        assert.strictEqual(un.status, 200); assert.ok(un.body.unlockedUntil > Date.now() + 4 * 60000 && un.body.unlockedUntil <= Date.now() + 5 * 60000 + 1000);
+        assert.strictEqual(un.status, 200); assert.ok(un.body.unlockedUntil > Date.now() + 59 * 60000 && un.body.unlockedUntil <= Date.now() + 60 * 60000 + 1000);
         const extra = await call('POST', '/api/controls/change', { device: 'Lux', setting: 'charge_power_percent', expected: 50, value: 49 });
         assert.strictEqual(extra.status, 200); assert.strictEqual(extra.body.status, 'verified'); assert.strictEqual(fake.holding.get(64), 49);
         const changed = await call('POST', '/api/controls/change', { device: 'Lux', setting: 'eod_soc', value: 30, expected: 25 });
