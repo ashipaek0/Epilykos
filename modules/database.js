@@ -118,6 +118,24 @@ function openPreparedDatabase() {
  * tables and columns, fills in default settings and moves old settings to their current form.
  * `filePath` is only set when preparing a restored copy.
  */
+/**
+ * Rows named like "dongle_config[0][baud]" or "rs232_devices[0][custom_path]": a settings form once sent its
+ * device lists flattened, one field per key, and each field was kept as a setting of its own. Nothing reads them
+ * (each list is one JSON value under its own name), and they make the settings look as if a device were set up, so
+ * they are removed. Settings no longer accepts such names (routes/settings.js).
+ */
+function removeFlattenedConfigKeys() {
+  try {
+    const keys = db.prepare("SELECT key FROM config WHERE instr(key, '[') > 0 OR instr(key, ']') > 0").all().map(r => r.key);
+    if (!keys.length) return;
+    const del = db.prepare('DELETE FROM config WHERE key = ?');
+    db.transaction(() => { for (const k of keys) del.run(k); })();
+    logger.info(`Removed ${keys.length} leftover flattened setting(s): ${keys.slice(0, 5).join(', ')}${keys.length > 5 ? ', …' : ''}`);
+  } catch (err) {
+    logger.warn('Could not remove leftover flattened settings:', err.message);
+  }
+}
+
 function initializeDatabase({ filePath = DB_PATH } = {}) {
   if (filePath === DB_PATH) {
     if (db?.open && fs.existsSync(path.join(path.dirname(DB_PATH), '.restore-transaction.json'))) {
@@ -143,6 +161,7 @@ function initializeDatabase({ filePath = DB_PATH } = {}) {
   migrateColumns(db);
   seedDefaultSettings(db);
   migrateLegacyConfig();
+  removeFlattenedConfigKeys();
   migrateDashboardConfigBlob();   // must run before the default dashboards are put in
   ensureDefaultDashboards();
   // No metric names ship with the app: metrics come from the sources you add. Installs from before
