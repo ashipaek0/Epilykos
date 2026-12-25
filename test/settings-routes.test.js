@@ -58,6 +58,15 @@ const session = require('express-session');
     assert.strictEqual(r.status, 400, 'two dongles with one name');
     r = await call('POST', '/api/settings/data-sources', { dongle_config: JSON.stringify(same) });
     assert.strictEqual(r.status, 400, 'the same refusal on the data-sources section');
+    // A flattened form field ("dongle_config[0][baud]") is not a setting: refused, and the rest of the request is saved.
+    r = await call('POST', '/api/settings', { 'dongle_config[0][baud]': '9600', 'rs232_devices[0][custom_path]': '/dev/ttyUSB0', 'a.b': 'x', 'a-b': 'x', dashboard_title: 'Shape ok' });
+    assert.strictEqual(r.status, 200);
+    for (const k of ['dongle_config[0][baud]', 'rs232_devices[0][custom_path]', 'a.b', 'a-b']) assert.strictEqual(require('../modules/database').getDb().prepare('SELECT 1 FROM config WHERE key = ?').get(k), undefined, `${k} was not saved`);
+    assert.strictEqual(getConfig('dashboard_title'), 'Shape ok');
+    // A list sent as JSON (not as a string) is kept as JSON, not as "[object Object]".
+    r = await call('POST', '/api/settings', { solar_arrays: [{ name: 'Roof', kwp: 3 }] });
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(JSON.parse(getConfig('solar_arrays')), [{ name: 'Roof', kwp: 3 }]);
     // Per-section saves keep to their own keys.
     r = await call('POST', '/api/settings/branding', { dashboard_title: 'Branded', device_writes_enabled: 'true' });
     assert.strictEqual(r.status, 200); assert.strictEqual(getConfig('dashboard_title'), 'Branded');

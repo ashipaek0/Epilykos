@@ -10,7 +10,7 @@ const OPS = { gt: 'is above', gte: 'is at or above', lt: 'is below', lte: 'is at
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const REFRESH_MS = 10000;
 
-let data = { automations: [], paused: false, unlockedUntil: null, unlockMinutes: 5 };
+let data = { automations: [], paused: false, unlockedUntil: null, unlockMinutes: 60 };
 let catalog = { targets: [], metrics: [] };
 let clockSkew = 0, countdown = null;
 let draft = null, editingId = null;

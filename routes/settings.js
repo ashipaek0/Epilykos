@@ -31,6 +31,8 @@ router.get('/settings', (req, res) => {
   res.json(config);
 });
 
+const CONFIG_KEY_SHAPE = /^[A-Za-z0-9_]{1,128}$/;
+
 router.post('/settings', (req, res) => {
   const updates = req.body;
   try {
@@ -41,6 +43,12 @@ router.post('/settings', (req, res) => {
     const sensitiveKeyExempt = ['tuya_cloud'];
     const filteredUpdates = {};
     for (const [key, value] of Object.entries(updates)) {
+      // Settings are named in letters, digits and underscores. A key like "dongle_config[0][baud]" is a form
+      // flattened by mistake: kept, it would sit beside the real dongle_config and never be read.
+      if (!CONFIG_KEY_SHAPE.test(key)) {
+        logger.warn(`[Settings] Rejected malformed key: ${key.slice(0, 80)}`);
+        continue;
+      }
       if (sensitivePattern.test(key) && !sensitiveKeyExempt.includes(key)) {
         logger.warn(`[Settings] Rejected sensitive key: ${key}`);
         continue;
@@ -74,7 +82,8 @@ router.post('/settings', (req, res) => {
     for (const [key, value] of Object.entries(filteredUpdates)) {
       // Reject undefined values; coerce null to empty string
       if (value === undefined) continue;
-      const safeValue = value === null ? '' : String(value);
+      // Lists and objects (device lists sent as JSON rather than as a string) are kept as JSON, not "[object Object]".
+      const safeValue = value === null ? '' : (typeof value === 'object' ? JSON.stringify(value) : String(value));
       setConfig(key, key === 'pvoutput_config' ? pvoutput.keepWebhookToken(safeValue) : safeValue); // encrypt-at-write ($enc1$ passthrough)
       saved.push(key);
     }
