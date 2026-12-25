@@ -1,32 +1,46 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "50731600449.1",
-    "version": "1.3.24",
-    "commit": "9196c9062ac10fce6957c781d33953b92eb112e6",
-    "digest": "sha256:d2a1471d0daf70873b38fb4f4a1f9eab2e5691fd1864342da0fd9a69b81f1b32",
+    "buildId": "51782989135.1",
+    "version": "1.3.25",
+    "commit": "746c36667e1eae0aeb28232f75a0b40d02d9df31",
+    "digest": "sha256:a0c52ddce64851fa15e61204dd3b0254fbd7c0035587da752c3ea0da0c0f64df",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-21T04:57:22Z",
+    "builtAt": "2026-12-25T12:11:44Z",
     "kind": "release",
     "notes": [
-      "Warn in the layout editor when a colour is hard to see",
-      "Give every card a default size that shows all of it",
-      "Judge card colours against what is behind them, and fix the bundled dashboards' colours",
-      "Check card colours, add a theme palette and a layout sketch for dashboard drafts",
-      "Measure how small each dashboard card can be, and use it",
-      "Add dashboard drafts: agents draft, a person publishes",
-      "Use express-rate-limit's named export",
-      "Add a dashboard card catalog for agents, in API v1 and MCP"
+      "Remove leftover flattened settings and refuse malformed setting names",
+      "Keep the Controls unlock for an hour"
     ],
     "attestation": {
-      "id": "84408537",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/84408537",
+      "id": "86751469",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/86751469",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:d2a1471d0daf70873b38fb4f4a1f9eab2e5691fd1864342da0fd9a69b81f1b32"
+      "subject": "irunmole/epilykos@sha256:a0c52ddce64851fa15e61204dd3b0254fbd7c0035587da752c3ea0da0c0f64df"
     }
   },
   "history": [
+    {
+      "buildId": "51782989135.1",
+      "version": "1.3.25",
+      "commit": "746c36667e1eae0aeb28232f75a0b40d02d9df31",
+      "digest": "sha256:a0c52ddce64851fa15e61204dd3b0254fbd7c0035587da752c3ea0da0c0f64df",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-25T12:11:44Z",
+      "kind": "release",
+      "notes": [
+        "Remove leftover flattened settings and refuse malformed setting names",
+        "Keep the Controls unlock for an hour"
+      ],
+      "attestation": {
+        "id": "86751469",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/86751469",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:a0c52ddce64851fa15e61204dd3b0254fbd7c0035587da752c3ea0da0c0f64df"
+      }
+    },
     {
       "buildId": "50731600449.1",
       "version": "1.3.24",
@@ -614,20 +628,6 @@
       "builtAt": "2026-11-17T09:52:14Z",
       "kind": "rebuild",
       "notes": []
-    },
-    {
-      "buildId": "44052691818.1",
-      "version": "1.2.14",
-      "commit": "997b3c6a8b62373f2d45dbf85e8c43a5cbf0deee",
-      "digest": "sha256:f8fdc4efece2aa22731b99d4cb4d81f3289d9336a647d85d3864f39e584a7c23",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-17T09:07:58Z",
-      "kind": "release",
-      "notes": [
-        "Bug hunt: dongle polls, slow sources, live updates, editor saves, restore errors (#372)",
-        "Updates: app download progress bar, and no flicker while it refreshes (#371)",
-        "Dashboard: readings reach open pages within seconds; show how old the data is (#370)"
-      ]
     }
   ]
 }
