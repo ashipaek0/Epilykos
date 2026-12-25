@@ -1,25 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "51298974794.1",
-    "version": "1.3.25-dev+b24ffc5",
-    "commit": "b24ffc58dc3ceb0efc668a69ad4b382447ca6682",
-    "digest": "sha256:4c875b46f17c1c8379c75cdace6773025e55fd2e56f9199ccacf691874e5862e",
+    "buildId": "51779695323.1",
+    "version": "1.3.25-dev+0c07035",
+    "commit": "0c07035e3eb6849b47331b215f41abbd2bfa7101",
+    "digest": "sha256:5fddca815e6bc9fb58d235eb85f16e75fffde8c3a6584b6b57aab1dfea6d98a6",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-23T09:33:40Z",
+    "builtAt": "2026-12-25T11:43:50Z",
     "kind": "release",
     "notes": [
-      "Keep the Controls unlock for an hour"
+      "Remove leftover flattened settings and refuse malformed setting names"
     ],
     "attestation": {
-      "id": "85716367",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/85716367",
+      "id": "86741906",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/86741906",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:4c875b46f17c1c8379c75cdace6773025e55fd2e56f9199ccacf691874e5862e"
+      "subject": "irunmole/epilykos@sha256:5fddca815e6bc9fb58d235eb85f16e75fffde8c3a6584b6b57aab1dfea6d98a6"
     }
   },
   "history": [
+    {
+      "buildId": "51779695323.1",
+      "version": "1.3.25-dev+0c07035",
+      "commit": "0c07035e3eb6849b47331b215f41abbd2bfa7101",
+      "digest": "sha256:5fddca815e6bc9fb58d235eb85f16e75fffde8c3a6584b6b57aab1dfea6d98a6",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-25T11:43:50Z",
+      "kind": "release",
+      "notes": [
+        "Remove leftover flattened settings and refuse malformed setting names"
+      ],
+      "attestation": {
+        "id": "86741906",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/86741906",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:5fddca815e6bc9fb58d235eb85f16e75fffde8c3a6584b6b57aab1dfea6d98a6"
+      }
+    },
     {
       "buildId": "51298974794.1",
       "version": "1.3.25-dev+b24ffc5",
@@ -585,38 +604,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1"
-      }
-    },
-    {
-      "buildId": "47564851635.1",
-      "version": "1.3.15-dev+38cc905",
-      "commit": "38cc905c0d32be5a6db098921bbccb5dcfdc3f34",
-      "digest": "sha256:7cde2eba61efe1a02e582d13fb2fccf91a94ec6e354c198e9abf52bfee0c9db6",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-05T20:21:08Z",
-      "kind": "release",
-      "notes": [
-        "Readable code: chart, table, weather and value cards",
-        "Readable code: charts, notification bell, energy cards and tables",
-        "Readable code: system cards, prepaid and energy cards, and plain comments on the dashboard",
-        "Readable code: flow cards, configurable gauge and dual metric card",
-        "Readable code: Metric trend card",
-        "Fix the power chart statistics when a series has no readings",
-        "Readable code: updates, battery estimator, remaining forecast and notification routes",
-        "Readable code: dashboard layouts and switchable devices",
-        "Readable code: prepaid meter, combined metrics, recap and tunnel",
-        "Readable code: automations engine",
-        "Readable code: remote backup",
-        "Readable code: Home Assistant discovery",
-        "Readable code: device controls",
-        "Readable code: solar production and forecast"
-      ],
-      "attestation": {
-        "id": "76911263",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/76911263",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:7cde2eba61efe1a02e582d13fb2fccf91a94ec6e354c198e9abf52bfee0c9db6"
       }
     }
   ]
