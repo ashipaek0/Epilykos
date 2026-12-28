@@ -1,26 +1,40 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "51782989135.1",
+    "buildId": "52284598869.1",
     "version": "1.3.25",
     "commit": "746c36667e1eae0aeb28232f75a0b40d02d9df31",
-    "digest": "sha256:a0c52ddce64851fa15e61204dd3b0254fbd7c0035587da752c3ea0da0c0f64df",
+    "digest": "sha256:97465f1fcb42ce0ce7d4673aa3cf57fd3d42140546c4e44164b57e93fe79f749",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-25T12:11:44Z",
-    "kind": "release",
-    "notes": [
-      "Remove leftover flattened settings and refuse malformed setting names",
-      "Keep the Controls unlock for an hour"
-    ],
+    "builtAt": "2026-12-28T11:23:09Z",
+    "kind": "rebuild",
+    "notes": [],
     "attestation": {
-      "id": "86751469",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/86751469",
+      "id": "87834321",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/87834321",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:a0c52ddce64851fa15e61204dd3b0254fbd7c0035587da752c3ea0da0c0f64df"
+      "subject": "irunmole/epilykos@sha256:97465f1fcb42ce0ce7d4673aa3cf57fd3d42140546c4e44164b57e93fe79f749"
     }
   },
   "history": [
+    {
+      "buildId": "52284598869.1",
+      "version": "1.3.25",
+      "commit": "746c36667e1eae0aeb28232f75a0b40d02d9df31",
+      "digest": "sha256:97465f1fcb42ce0ce7d4673aa3cf57fd3d42140546c4e44164b57e93fe79f749",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-28T11:23:09Z",
+      "kind": "rebuild",
+      "notes": [],
+      "attestation": {
+        "id": "87834321",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/87834321",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:97465f1fcb42ce0ce7d4673aa3cf57fd3d42140546c4e44164b57e93fe79f749"
+      }
+    },
     {
       "buildId": "51782989135.1",
       "version": "1.3.25",
@@ -618,16 +632,6 @@
         "Settings: test the typed-text colour (contrast and read-only fields)",
         "Settings: typed and chosen values are blue"
       ]
-    },
-    {
-      "buildId": "44059471592.1",
-      "version": "1.3.0",
-      "commit": "997b3c6a8b62373f2d45dbf85e8c43a5cbf0deee",
-      "digest": "sha256:1b93eed314195f910ee07262bc912aff57f4587248b7434f35a66c87f9bffa2b",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-17T09:52:14Z",
-      "kind": "rebuild",
-      "notes": []
     }
   ]
 }
