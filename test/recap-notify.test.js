@@ -57,6 +57,11 @@ const tick = async t => { R.resetTickForTests(); R.tick(t); await settle(); };
   await tick(at(2025, 11, 4, 12));
   assert.equal(sent.length, 2, 'off: not sent');
   assert.equal(database.getConfig('recap_notified'), '', 'and not marked as sent');
+  // The recap itself turned off: no notification either, even with notify on.
+  R.saveSettings({ notify: true, enabled: false });
+  await tick(at(2025, 11, 5, 12));
+  assert.equal(sent.length, 2, 'recap off: not sent');
+  assert.equal(database.getConfig('recap_notified'), '', 'and not marked as sent');
   console.log('ok - "your recap is ready" goes once, from 10:00 on 1 December');
   checks.done();
 })().catch(e => { console.error(e); process.exit(1); });

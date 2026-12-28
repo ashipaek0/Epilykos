@@ -11,6 +11,8 @@ const publicMetrics = require('../modules/publicMetrics');
 
 const authed = req => !!(req.session && req.session.authenticated);
 const mayRead = req => authed(req) || recap.loadSettings().public === true;
+// Turned off in Settings: nothing is offered, to anyone.
+const isOff = () => recap.loadSettings().enabled === false;
 const yearOf = req => (/^\d{4}$/.test(req.params.year) ? Number(req.params.year) : NaN);
 
 router.get('/settings', isAuthenticated, (req, res, next) => { try { res.json(recap.loadSettings()); } catch (e) { next(e); } });
@@ -35,7 +37,7 @@ router.get('/years', (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
     if (!mayRead(req)) return res.status(401).json({ error: 'Sign in to see the recap' });
-    res.json({ years: recap.availableYears() });
+    res.json({ years: isOff() ? [] : recap.availableYears() });
   } catch (e) { next(e); }
 });
 
@@ -43,6 +45,7 @@ router.get('/:year', async (req, res, next) => {
   try {
     res.set('Cache-Control', 'no-store');
     if (!mayRead(req)) return res.status(401).json({ error: 'Sign in to see the recap' });
+    if (isOff()) return res.status(404).json({ error: 'The annual recap is turned off' });
     const r = await recap.getRecap(yearOf(req));
     if (r.error) return res.status(r.status).json({ error: r.error });
     res.json(authed(req) ? r.recap : recap.forVisitor(r.recap, publicMetrics.seesAll(req)));
