@@ -1,25 +1,46 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "51779695323.1",
-    "version": "1.3.25-dev+0c07035",
-    "commit": "0c07035e3eb6849b47331b215f41abbd2bfa7101",
-    "digest": "sha256:5fddca815e6bc9fb58d235eb85f16e75fffde8c3a6584b6b57aab1dfea6d98a6",
+    "buildId": "52370758579.1",
+    "version": "1.3.26-dev+79a87ba",
+    "commit": "79a87bac465bbc28aec7615f022efe388a83189c",
+    "digest": "sha256:b0bef32b7fe7bd7e47f36011b507e03c0c84cec66b5f187c327e79997d46c2f1",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-25T11:43:50Z",
+    "builtAt": "2026-12-28T19:40:23Z",
     "kind": "release",
     "notes": [
-      "Remove leftover flattened settings and refuse malformed setting names"
+      "Add a switch to turn the annual recap off",
+      "Bump the minor-and-patch group with 2 updates"
     ],
     "attestation": {
-      "id": "86741906",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/86741906",
+      "id": "88021713",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/88021713",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:5fddca815e6bc9fb58d235eb85f16e75fffde8c3a6584b6b57aab1dfea6d98a6"
+      "subject": "irunmole/epilykos@sha256:b0bef32b7fe7bd7e47f36011b507e03c0c84cec66b5f187c327e79997d46c2f1"
     }
   },
   "history": [
+    {
+      "buildId": "52370758579.1",
+      "version": "1.3.26-dev+79a87ba",
+      "commit": "79a87bac465bbc28aec7615f022efe388a83189c",
+      "digest": "sha256:b0bef32b7fe7bd7e47f36011b507e03c0c84cec66b5f187c327e79997d46c2f1",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-28T19:40:23Z",
+      "kind": "release",
+      "notes": [
+        "Add a switch to turn the annual recap off",
+        "Bump the minor-and-patch group with 2 updates"
+      ],
+      "attestation": {
+        "id": "88021713",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/88021713",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:b0bef32b7fe7bd7e47f36011b507e03c0c84cec66b5f187c327e79997d46c2f1"
+      }
+    },
     {
       "buildId": "51779695323.1",
       "version": "1.3.25-dev+0c07035",
@@ -587,23 +608,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:f97637449a124daee5b2599108dbe2283d0c4dfcb535bb9ed001f953f9c86566"
-      }
-    },
-    {
-      "buildId": "47564790779.1",
-      "version": "1.3.15-dev+b725e3e",
-      "commit": "b725e3e6daad95cb4c7a97fe9976e1949981ce58",
-      "digest": "sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-05T20:20:26Z",
-      "kind": "release",
-      "notes": [],
-      "attestation": {
-        "id": "76911360",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/76911360",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:ac43b1e23b830dda2a7668da29255f34072ad2b1d43a32cba3aabc814df066f1"
       }
     }
   ]
