@@ -19,6 +19,7 @@
   // [id, setting key, kind, label, help]
   var NUM = 'num', TXT = 'metric', DATE = 'date', BOOL = 'bool';
   var FIELDS = [
+    ['rc-enabled', 'enabled', BOOL, 'Show the annual recap', 'Off: no recap link, banner or page for anyone, you included, and no notification. Your settings and past recaps are kept.'],
     ['rc-public', 'public', BOOL, 'Visitors can see the recap', 'Off: only you, when signed in. On: anyone who can see the dashboard, without your lifetime figures; the battery and EV charging only when visitors see every reading.'],
     ['rc-notify', 'notify', BOOL, 'Tell me when it is ready', 'Sends <b>Annual recap ready</b> on 1 December to your Notifications rules.'],
     ['rc-install', 'installDate', DATE, 'Installed on', ''],
@@ -38,7 +39,7 @@
     ['rc-home', 'homeKwhPerDay', NUM, 'A typical home’s day (kWh)', ''],
     ['rc-phone', 'phoneChargeWh', NUM, 'A phone charge (Wh)', ''],
   ];
-  var GROUPS = [['Who sees it', 0, 2], ['Lifetime', 2, 5], ['Battery', 5, 6], ['EV charging', 6, 11], ['How the year compares', 11, 13], ['Figures', 13, 18]];
+  var GROUPS = [['Who sees it', 0, 3], ['Lifetime', 3, 6], ['Battery', 6, 7], ['EV charging', 7, 12], ['How the year compares', 12, 14], ['Figures', 14, 19]];
 
   function field(f) {
     var id = f[0], key = f[1], kind = f[2], label = f[3], help = f[4], v = data.settings[key], fb = data.fallbacks;
@@ -73,7 +74,9 @@
     });
     h += '<div><button type="button" class="st-btn st-btn-primary" id="rc-save" disabled>Save</button></div>';
     h += '<h2 class="st-card-subhead">Your recaps</h2>';
-    h += data.years.length
+    h += data.settings.enabled === false
+      ? '<p class="st-help">The annual recap is turned off. Switch on “Show the annual recap” to watch your recaps.</p>'
+      : data.years.length
       ? '<ul class="st-list">' + data.years.map(function (y) { return '<li><a href="/?recap=' + y + '" target="_blank" rel="noopener">Watch ' + y + '</a> · <button type="button" class="st-btn st-btn-sm" data-recompute="' + y + '">Work it out again</button></li>'; }).join('') + '</ul>'
       : '<p class="st-help">The recap of the year opens on 1 December.</p>';
     root.innerHTML = h;

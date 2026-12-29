@@ -861,6 +861,36 @@
         "h": 6
       },
       "defaultFits": true
+    },
+    "equipment": {
+      "min": {
+        "w": 3,
+        "h": 13
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 13
+      },
+      "recommended": {
+        "w": 6,
+        "h": 13
+      },
+      "defaultFits": true
+    },
+    "hardware-software": {
+      "min": {
+        "w": 2,
+        "h": 10
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 10
+      },
+      "recommended": {
+        "w": 6,
+        "h": 10
+      },
+      "defaultFits": true
     }
   }
 }

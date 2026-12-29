@@ -31,6 +31,8 @@ export const SHOWCASE_BLOCKS = [
   { type: 'flow-rows', config: { title: 'Where it\u2019s going', rows: [
     { label: 'Battery', metric: 'battery_power', sign: 'positive' }, { label: 'Home', metric: 'consumption' }, { label: 'Grid', metric: 'grid_export' }] } },
   { type: 'prepaid-meter', config: { showHistory: true } },
+  { type: 'equipment', config: {} },
+  { type: 'hardware-software', config: {} },
   { type: 'meter-card', config: { label: 'Made today', metric: 'daily_solar', maxMetric: 'forecast_solar_today', notes: ['~{max} expected today'] } },
   { type: 'device-card', config: { title: 'Inverter', subtitle: 'AC output', icon: 'mdi:flash', metric: 'consumption', showBar: true, barMetric: 'load_percent', barCaption: '{pct}% of capacity',
     statuses: [{ metric: 'grid_status', when: 'on', text: 'Grid connected', color: '#22c55e' }, { metric: '', text: 'Off grid', color: '#f59e0b' }],

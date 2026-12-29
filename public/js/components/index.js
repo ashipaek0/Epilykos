@@ -33,6 +33,8 @@ import { buildFlowRows } from './flowRows.js';
 import { buildMeterCard } from './meterCard.js';
 import { buildDeviceCard } from './deviceCard.js';
 import { buildPrepaidMeter } from './prepaidMeter.js';
+import { buildEquipmentCard } from './equipmentCard.js';
+import { buildHardwareCard } from './hardwareCard.js';
 import { buildFlowCardSquare2, updateFlowCardSquare2 } from './flowCardSquare2.js';
 import { buildPvToday } from './pvToday.js';
 import { buildEnergyDay } from './energyDay.js';
@@ -69,6 +71,8 @@ export const componentBuilders = {
   'meter-card': buildMeterCard,
   'device-card': buildDeviceCard,
   'prepaid-meter': buildPrepaidMeter,
+  'equipment': buildEquipmentCard,
+  'hardware-software': buildHardwareCard,
   'forecast-banner': buildForecastBanner,
   'forecast-sparkline': buildForecastSparkline,
   'forecast-info': buildForecastInfo,

@@ -18,6 +18,8 @@
  *   ha_discovery         Home Assistant discovery settings (/api/ha-discovery); holds a broker password
  *   influx_*             InfluxDB connection, mapping and state (/api/influx); the connection holds a token or password
  *   dashboard_drafts, dashboard_history   dashboard drafts and kept versions (API v1, modules/dashboardDrafts.js)
+ *   hardware_card_public   whether visitors may see the Hardware and software card (/api/hardware, modules/hardwareInfo.js)
+ *   equipment_settings   the Equipment card's typed details and who may see it (/api/equipment, modules/equipment.js)
  *
  * Keys ending in _token, _password or _secret, and notification_*, are
  * refused by the route itself.
@@ -27,7 +29,7 @@
 const PROTECTED = [
   /^device_writes_/i, /^setup_/i, /^update_/i, /^two_step/i,
   /^session/i, /^encryption/i, /^cloudflare_tunnel$/i, /^tailscale/i, /^remote_/i,
-  /^savings_frozen/i, /^cloud_backup/i, /^ha_discovery/i, /^influx_/i, /^dashboard_(drafts|history)$/i
+  /^savings_frozen/i, /^cloud_backup/i, /^ha_discovery/i, /^influx_/i, /^dashboard_(drafts|history)$/i, /^equipment_settings$/i, /^hardware_card_public$/i
 ];
 
 function isProtectedKey(key) {

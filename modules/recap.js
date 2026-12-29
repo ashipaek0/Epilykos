@@ -42,6 +42,7 @@ const DEFAULTS = Object.freeze({
   evSessionMinW: 1000,      // the charger is charging above this
   pvgis: true,              // compare the year with what PVGIS expects for the roof (asks PVGIS once per set-up)
   pvKwp: null,              // the panels' peak power, kWp (unset: the solar forecast's arrays)
+  enabled: true,         // the recap at all: off hides it from everyone, you included (no link, banner, page or notification)
   public: false,         // visitors may see the recap
   notify: true,          // a notification when a year's recap is ready
 });
@@ -59,7 +60,7 @@ function cleanSettings(raw = {}) {
     const v = Number(raw[k]);
     if (raw[k] !== null && raw[k] !== '' && Number.isFinite(v) && v >= lo && v <= hi) out[k] = v;
   }
-  for (const k of ['public', 'notify', 'pvgis']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
+  for (const k of ['enabled', 'public', 'notify', 'pvgis']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
   for (const k of METRIC_KEYS) if (typeof raw[k] === 'string' && raw[k].trim() && raw[k].length <= 200) out[k] = raw[k].trim();
   for (const [k, list] of Object.entries(CHOICES)) if (list.includes(raw[k])) out[k] = raw[k];
   if (typeof raw.installDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.installDate) && !Number.isNaN(new Date(raw.installDate).getTime())) out.installDate = raw.installDate;
@@ -638,7 +639,7 @@ function tick(now = new Date()) {
   const year = now.getFullYear();
   if (Number(getConfig('recap_notified')) >= year) return;
   const settings = loadSettings();
-  if (!settings.notify) return;
+  if (!settings.enabled || !settings.notify) return;
   tickBusy = true;
   getRecap(year, { now, settings })
     .then(r => {

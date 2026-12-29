@@ -91,6 +91,17 @@ database.setConfig('battery_capacity_kwh', '10');
     assert.strictEqual(r.body.fallbacks.batteryKwh, 10, 'the Prices and savings capacity, shown as the fallback');
     assert.strictEqual(r.body.pvgisReady, false, 'no location set');
 
+    // Turned off: nothing is offered, to you or anyone; turned back on, everything returns.
+    await call('POST', '/api/recap/settings', { enabled: false });
+    r = await call('GET', '/api/recap/years');
+    assert.deepStrictEqual(r.body.years, [], 'no years offered while off, even signed in');
+    assert.strictEqual((await call('GET', `/api/recap/${YEAR}`)).status, 404, 'no recap page while off, even signed in');
+    assert.strictEqual((await call('GET', '/api/recap/setup')).body.settings.enabled, false);
+    await call('POST', '/api/recap/settings', { enabled: true });
+    assert.ok((await call('GET', '/api/recap/years')).body.years.includes(YEAR), 'back on');
+    assert.strictEqual((await call('GET', `/api/recap/${YEAR}`)).status, 200);
+    console.log('ok - turned off, the recap is hidden from everyone, you included');
+
     // Shared with visitors.
     await call('POST', '/api/recap/settings', { public: true });
     database.setConfig('public_share_all_metrics', 'false');   // visitors see only some readings
