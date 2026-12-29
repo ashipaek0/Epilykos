@@ -105,17 +105,13 @@ function serialCell(data, card) {
 /** The Inverter tab. */
 export function inverterPanel(data, o, card, edit) {
   const inv = data.inverter, p = el('div');
-  const tiles = el('div', 'eq-tiles');
-  if (inv.ratedPowerW) tiles.appendChild(tile('Rated output', kw(inv.ratedPowerW), kwUnit(inv.ratedPowerW)));
-  if (inv.firmware) tiles.appendChild(tile('Firmware', inv.firmware));
-  if (inv.age) tiles.appendChild(tile('Age', fmt(inv.age.years, 1), 'yr'));
-  else if (inv.units) tiles.appendChild(tile('Units', String(inv.units)));
-  if (tiles.children.length) p.appendChild(tiles);
   const rows = [];
   const name = [inv.make, inv.model].filter(Boolean).join(' ');
   if (name) rows.push(row('Model', name, inv.modelSource === 'device' ? 'device' : 'you', o));
   const out = [inv.ratedVoltage && `${fmt(inv.ratedVoltage, 0)} V`, inv.ratedFrequency && `${fmt(inv.ratedFrequency, 0)} Hz`, inv.ratedCurrent && `${fmt(inv.ratedCurrent, 1)} A`].filter(Boolean).join(' · ');
   if (out) rows.push(row('Output', out, 'device', o));
+  if (inv.firmware) rows.push(row('Firmware', inv.firmware, 'device', o));
+  if (inv.units) rows.push(row('Units', String(inv.units), 'device', o));
   if (inv.displayFirmware) rows.push(row('Display firmware', inv.displayFirmware, 'device', o));
   if (inv.bleFirmware) rows.push(row('Bluetooth firmware', inv.bleFirmware, 'device', o));
   if (data.authed && inv.serials && inv.serials.length) rows.push(row(inv.serials.length > 1 ? 'Serials' : 'Serial', serialCell(data, card), 'device', o));
@@ -130,7 +126,7 @@ export function inverterPanel(data, o, card, edit) {
     if (!inst) rows.push(row('Installed', addLink('+ Add install date', edit), null, o));
   }
   rows.forEach(r => p.appendChild(r));
-  if (!rows.length && !tiles.children.length) p.appendChild(el('p', 'eq-empty', data.authed ? 'This inverter does not report its model or firmware, and nothing is entered yet.' : 'No details yet.'));
+  if (!rows.length) p.appendChild(el('p', 'eq-empty', data.authed ? 'This inverter does not report its model or firmware, and nothing is entered yet.' : 'No details yet.'));
   if (!inv.known && data.authed) p.appendChild(addLink('+ Add details', edit));
   return p;
 }
@@ -207,6 +203,59 @@ function ago(seconds) {
   return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
 }
 
+/**
+ * The header: the title as a small label, the machine's name as the headline, the inverter's mode as a pill and its load
+ * as a ring, then the three parts as plain figures divided by hairlines (no boxes, as inside the other cards).
+ */
+export function equipmentHeader(data, o) {
+  const inv = data.inverter, head = el('div', 'eq-head');
+  const top = el('div', 'eq-hero');
+  const text = el('div');
+  if (o.title) text.appendChild(el('div', 'eq-eye', o.title));
+  const name = [inv.make, inv.model].filter(Boolean).join(' ') || inv.model || 'Inverter, panels and battery';
+  text.appendChild(el('div', 'eq-name', name));
+  if (inv.mode) {
+    const pill = el('span', 'eq-pill');
+    pill.append(el('i'), document.createTextNode(`${inv.mode} mode`));
+    text.appendChild(pill);
+  }
+  top.appendChild(text);
+  if (inv.loadPercent !== null && inv.loadPercent !== undefined) {
+    const NS = 'http://www.w3.org/2000/svg', ring = document.createElementNS(NS, 'svg');
+    ring.setAttribute('viewBox', '0 0 54 54'); ring.setAttribute('class', 'eq-ring'); ring.setAttribute('role', 'img');
+    ring.setAttribute('aria-label', `Inverter load ${inv.loadPercent}%`);
+    const circle = (stroke, dash) => {
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', '27'); c.setAttribute('cy', '27'); c.setAttribute('r', '22'); c.setAttribute('fill', 'none'); c.setAttribute('stroke-width', '5');
+      c.setAttribute('stroke', stroke); if (dash) { c.setAttribute('stroke-dasharray', dash); c.setAttribute('transform', 'rotate(-90 27 27)'); c.setAttribute('stroke-linecap', 'round'); }
+      return c;
+    };
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', '27'); t.setAttribute('y', '31'); t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', '12'); t.setAttribute('font-weight', '700'); t.setAttribute('fill', 'currentColor');
+    t.textContent = `${inv.loadPercent}%`;
+    ring.append(circle('var(--border)'), circle('var(--accent, #f59e0b)', `${(inv.loadPercent / 100 * 138.2).toFixed(1)} 138.2`), t);
+    top.appendChild(ring);
+  }
+  head.appendChild(top);
+  const figs = [];
+  if (inv.ratedPowerW) figs.push(['Inverter', kw(inv.ratedPowerW), kwUnit(inv.ratedPowerW)]);
+  if (data.panels.totalKwp > 0) figs.push(['Panels', fmt(data.panels.totalKwp, 1), 'kWp']);
+  if (data.battery.usableKwh) figs.push(['Battery', fmt(data.battery.usableKwh, 1), 'kWh']);
+  if (figs.length) {
+    const row = el('div', 'eq-figs');
+    figs.forEach(([k, v, u]) => {
+      const f = el('div', 'eq-fig');
+      f.appendChild(el('div', 'eq-fk', k));
+      const val = el('div', 'eq-fv');
+      val.append(el('span', null, v), el('u', null, ` ${u}`));
+      f.appendChild(val);
+      row.appendChild(f);
+    });
+    head.appendChild(row);
+  }
+  return head;
+}
+
 /** Draw the card's body from /api/equipment's answer. */
 export function renderEquipment(card, data) {
   const o = JSON.parse(card.dataset.equipmentCfg);
@@ -214,13 +263,14 @@ export function renderEquipment(card, data) {
   const active = keep ? keep.dataset.tab : 'inv';
   card._clear && card._clear();
   card.replaceChildren();
-  if (o.title) card.appendChild(el('h3', 'ep-card-title', o.title));
   if (!data || data.visible === false) {
+    if (o.title) card.appendChild(el('h3', 'ep-card-title', o.title));
     card.classList.add('ep-card-empty');
     card.appendChild(el('p', null, data ? 'Sign in to see the equipment.' : 'The equipment could not be loaded.'));
     return;
   }
   card.classList.remove('ep-card-empty');
+  card.appendChild(equipmentHeader(data, o));
   const edit = () => openEquipmentDialog(data, () => load(card, true));
   const panels = {
     inv: () => inverterPanel(data, o, card, edit),
@@ -286,7 +336,6 @@ export function buildEquipmentCard(block = {}) {
   const card = el('div', 'equipment-card ep-card');
   card.dataset.blockId = block.id || '';
   card.dataset.equipmentCfg = JSON.stringify(o);
-  if (o.title) card.appendChild(el('h3', 'ep-card-title', o.title));
   card.appendChild(el('p', 'eq-empty', 'Loading…'));
   // The figures change slowly: asked for once a minute, and not at all once the card has left the page.
   const timer = setInterval(() => { if (!card.isConnected) clearInterval(timer); else load(card); }, REFRESH_MS);

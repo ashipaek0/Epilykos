@@ -140,7 +140,7 @@ function equipmentDemo(now) {
   return {
     visible: true, authed: true, generatedAt: t,
     inverter: { model: 'Axpert King 5 kW', make: 'Voltronic', modelSource: 'you', firmware: '72.70', displayFirmware: '5.2', ratedPowerW: 5000, ratedVa: 5000, ratedVoltage: 230, ratedFrequency: 50, ratedCurrent: 21.7,
-      batteryType: 'Lithium', mode: 'Line', units: null, known: true, installed: '2024-03-14', warrantyEnd: '2029-03-14', notes: null, age: { days: 640, years: 1.8, text: '1 y 9 m' }, serials: [{ unit: null, masked: '\u2022\u2022\u2022\u20224821' }] },
+      batteryType: 'Lithium', mode: 'Line', loadPercent: 9, units: null, known: true, installed: '2024-03-14', warrantyEnd: '2029-03-14', notes: null, age: { days: 640, years: 1.8, text: '1 y 9 m' }, serials: [{ unit: null, masked: '\u2022\u2022\u2022\u20224821' }] },
     panels: { totalKwp: 6.6, arrays: [{ name: 'Roof south', kwp: 4.4, tilt: 15, azimuth: 180, facing: 'south', brand: 'Jinko', wp: 550, count: 8 }, { name: 'Roof east', kwp: 2.2, tilt: 10, azimuth: 95, facing: 'east', brand: 'Jinko', wp: 550, count: 4 }],
       bestTodayW: 4210, best30W: 4980, ofRatedPercent: 75 },
     battery: { make: 'Pylontech', model: 'US5000', chemistry: 'lithium', ah: 100, voltage: 48, nominalKwh: 4.8, usableKwh: 9.6, ratedCycles: 6000, cycles: 212, cyclesDays: 220, known: true, installed: '2024-03-14', warrantyEnd: '2026-02-01', age: { days: 640, years: 1.8, text: '1 y 9 m' } },

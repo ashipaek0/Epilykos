@@ -49,6 +49,10 @@ const reading = (metric, value, valueText = null, unit = '') => put.run(metric, 
   assert.strictEqual(v.inverter.ratedPowerW, 5000);
   assert.strictEqual(v.inverter.ratedVoltage, 230);
   assert.strictEqual(v.inverter.batteryType, 'Lithium');
+  assert.strictEqual(v.inverter.loadPercent, null, 'no load reading: no ring');
+  reading('load_percent', 8.6, null, '%'); equipment.invalidate();
+  v = equipment.view({ authed: true, now });
+  assert.strictEqual(v.inverter.loadPercent, 9, 'the inverter load, rounded');
   assert.strictEqual(v.inverter.known, true);
   assert.deepStrictEqual(v.inverter.serials, [{ unit: null, masked: '••••4821' }], 'a signed-in view carries the serial masked');
   assert.ok(!JSON.stringify(v).includes(SERIAL), 'and never in full');

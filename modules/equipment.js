@@ -95,6 +95,7 @@ const IDENTITY = {
   batteryVoltage: ['rated_battery_voltage', 'rating_battery_voltage'],
   batteryType: ['setting_battery_type_label'],
   mode: ['inverter_mode'],
+  loadPercent: ['load_percent', 'load_percentage'],
 };
 const UNIT_SERIAL = /^unit(\d{1,2})_serial_number$/;
 
@@ -129,7 +130,7 @@ function inverterIdentity(readings) {
   for (const [field, names] of Object.entries(IDENTITY)) {
     const r = pick(readings, names);
     if (!r) continue;
-    id[field] = ['ratedPowerW', 'ratedVa', 'ratedVoltage', 'ratedCurrent', 'ratedFrequency', 'batteryVoltage'].includes(field) ? numberOf(r) : textOf(r);
+    id[field] = ['ratedPowerW', 'ratedVa', 'ratedVoltage', 'ratedCurrent', 'ratedFrequency', 'batteryVoltage', 'loadPercent'].includes(field) ? numberOf(r) : textOf(r);
   }
   if (id.firmware) id.firmware = tidyFirmware(id.firmware);
   if (id.displayFirmware) id.displayFirmware = tidyFirmware(id.displayFirmware);
@@ -313,6 +314,7 @@ function view({ authed = false, now = new Date(), db = getDb() } = {}) {
       ratedFrequency: id.ratedFrequency || null,
       batteryType: id.batteryType || null,
       mode: id.mode || null,
+      loadPercent: Number.isFinite(id.loadPercent) ? Math.max(0, Math.min(100, Math.round(id.loadPercent))) : null,
       units: serials.filter(s => s.unit !== null).length || null,
       known: Object.keys(id).length > 0 || Boolean(settings.inverter.model),
     },

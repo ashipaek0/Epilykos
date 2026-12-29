@@ -94,7 +94,7 @@ export const BLOCKS = {
   'flow-rows':          { group: 'values', name: 'Flow rows', desc: 'A row per destination with a bar and its value, and Idle when it is not flowing', icon: 'list', w: 4, h: 4 },
   'meter-card':         { group: 'values', name: 'Meter card', desc: 'A big value with a segmented bar against a target, and two lines of words', icon: 'segments', w: 3, h: 3 },
   'device-card':        { group: 'values', name: 'Device card', desc: 'One device on a card: title, picture, big value and status, a bar, a few small readings and label/value rows. Every part is optional', icon: 'device', w: 4, h: 7 },
-  'equipment':          { group: 'values', name: 'Equipment', desc: 'The inverter, solar panels and battery: model, firmware, ratings, age and warranty, each marked as read from the device, entered by you or calculated, with checks that spot mismatches', icon: 'device', w: 6, h: 9 },
+  'equipment':          { group: 'values', name: 'Equipment', desc: 'The inverter, solar panels and battery: model, firmware, ratings, age and warranty, each marked as read from the device, entered by you or calculated, with checks that spot mismatches', icon: 'device', w: 6, h: 13 },
   'prepaid-meter':      { group: 'values', name: 'Prepaid meter', desc: 'The units left on a prepaid electricity meter, days left, and buttons to recharge or correct the balance', icon: 'plug', w: 4, h: 6 },
   'status-list':        { group: 'values', name: 'Status list', desc: 'A dot per device or circuit that lights while its metric says it is on', icon: 'list', w: 3, h: 5 },
   'power-flow':         { group: 'flow', name: 'Power flow', desc: 'Solar on the left, where it goes on the right; grid, generator and battery appear when active', icon: 'flow', w: 6, h: 4 },

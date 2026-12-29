@@ -865,15 +865,15 @@
     "equipment": {
       "min": {
         "w": 3,
-        "h": 6
+        "h": 13
       },
       "measuredAt": {
         "heightAtWidth": 6,
-        "widthAtHeight": 9
+        "widthAtHeight": 13
       },
       "recommended": {
         "w": 6,
-        "h": 9
+        "h": 13
       },
       "defaultFits": true
     }
