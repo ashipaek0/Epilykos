@@ -1764,6 +1764,19 @@ function renderWeatherAlertRows(container) {
   });
 }
 
+/** The Equipment card: its title and two switches. The details themselves are typed on the card, by a signed-in user. */
+function buildEquipmentForm(block) {
+  var cfg = block.config || {};
+  var title = cfg.title === undefined ? 'Equipment' : cfg.title;
+  var html = '<fieldset data-ui="section"><legend data-ui="legend">Config</legend>';
+  html += '<label data-ui="field">Title <input type="text" id="modal-equipment-title" value="' + escHtml(title) + '" data-ui="input"></label>';
+  [['sources', 'Show where each value came from (from device, you entered, calculated)', cfg.showSources !== false], ['checks', 'Show the Checks tab (signed-in users only)', cfg.showChecks !== false]].forEach(function (t) {
+    html += '<span class="toggle-wrap"><label class="toggle-switch"><input type="checkbox" id="modal-equipment-' + t[0] + '"' + (t[2] ? ' checked' : '') + '><span class="slider"></span></label><label for="modal-equipment-' + t[0] + '">' + t[1] + '</label></span>';
+  });
+  html += '<p data-ui="help">The make, model, dates and battery are entered with Edit details on the card itself. Visitors see the card only when you share it there, and never the serial numbers, dates or checks.</p>';
+  return html + '</fieldset>';
+}
+
 function buildSimpleForm(block) {
   var cfg = block.config || {};
   var html = '<fieldset data-ui="section">';
@@ -2490,6 +2503,9 @@ function buildSettingsForm(block) {
     case 'flow-rows':
       html += buildFlowRowsForm(block);
       break;
+    case 'equipment':
+      html += buildEquipmentForm(block);
+      break;
     case 'meter-card':
       html += buildMeterCardForm(block);
       break;
@@ -3189,6 +3205,12 @@ function readSettingsForm(block) {
     }
     case 'text-card': {
       config.content = document.getElementById('modal-text-content')?.value || '';
+      break;
+    }
+    case 'equipment': {
+      config.title = (document.getElementById('modal-equipment-title')?.value || '').trim();
+      config.showSources = document.getElementById('modal-equipment-sources')?.checked !== false;
+      config.showChecks = document.getElementById('modal-equipment-checks')?.checked !== false;
       break;
     }
     case 'text-metric': {
