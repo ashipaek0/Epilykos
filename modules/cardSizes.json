@@ -861,6 +861,21 @@
         "h": 6
       },
       "defaultFits": true
+    },
+    "equipment": {
+      "min": {
+        "w": 3,
+        "h": 6
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 9
+      },
+      "recommended": {
+        "w": 6,
+        "h": 9
+      },
+      "defaultFits": true
     }
   }
 }

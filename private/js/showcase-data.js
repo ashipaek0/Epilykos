@@ -134,6 +134,21 @@ function prepaidDemo(now, today) {
   };
 }
 
+/** A made-up Equipment card: the same shape as /api/equipment for a signed-in user, nothing read from the box. */
+function equipmentDemo(now) {
+  const t = Math.floor(now / 1000);
+  return {
+    visible: true, authed: true, generatedAt: t,
+    inverter: { model: 'Axpert King 5 kW', make: 'Voltronic', modelSource: 'you', firmware: '72.70', displayFirmware: '5.2', ratedPowerW: 5000, ratedVa: 5000, ratedVoltage: 230, ratedFrequency: 50, ratedCurrent: 21.7,
+      batteryType: 'Lithium', mode: 'Line', units: null, known: true, installed: '2024-03-14', warrantyEnd: '2029-03-14', notes: null, age: { days: 640, years: 1.8, text: '1 y 9 m' }, serials: [{ unit: null, masked: '\u2022\u2022\u2022\u20224821' }] },
+    panels: { totalKwp: 6.6, arrays: [{ name: 'Roof south', kwp: 4.4, tilt: 15, azimuth: 180, facing: 'south', brand: 'Jinko', wp: 550, count: 8 }, { name: 'Roof east', kwp: 2.2, tilt: 10, azimuth: 95, facing: 'east', brand: 'Jinko', wp: 550, count: 4 }],
+      bestTodayW: 4210, best30W: 4980, ofRatedPercent: 75 },
+    battery: { make: 'Pylontech', model: 'US5000', chemistry: 'lithium', ah: 100, voltage: 48, nominalKwh: 4.8, usableKwh: 9.6, ratedCycles: 6000, cycles: 212, cyclesDays: 220, known: true, installed: '2024-03-14', warrantyEnd: '2026-02-01', age: { days: 640, years: 1.8, text: '1 y 9 m' } },
+    checks: [{ level: 'ok', title: 'Panels to inverter', text: '6.6 kWp on a 5 kW inverter is 1.32, normal for a hybrid.' }, { level: 'ok', title: 'Battery type', text: 'The inverter is set to Lithium, matching the battery you entered.' },
+      { level: 'warn', title: 'Roof east direction', text: 'Faces east (95\u00b0), more than 45\u00b0 from due south. It peaks earlier or later in the day and produces less over a year. That is expected, not a fault.' }]
+  };
+}
+
 // ── Live values ───────────────────────────────────────────────────────────
 
 /** The values right now, with a small wobble so the cards move. */
@@ -270,6 +285,7 @@ export function dashboardState(now = Date.now()) {
     metrics: metricsFor(s, now, today),
     savings,
     prepaid: prepaidDemo(now, today),
+    equipment: equipmentDemo(now),
     ...gridState(now),
     powerHistory: power,
     dailyEnergyBar: daily,
