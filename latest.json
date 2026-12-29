@@ -1,23 +1,52 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "52284598869.1",
-    "version": "1.3.25",
-    "commit": "746c36667e1eae0aeb28232f75a0b40d02d9df31",
-    "digest": "sha256:97465f1fcb42ce0ce7d4673aa3cf57fd3d42140546c4e44164b57e93fe79f749",
+    "buildId": "52540146605.1",
+    "version": "1.3.26",
+    "commit": "930841505bc26b7fbd77180b8cab67fbb43a383c",
+    "digest": "sha256:7ea93a876a2d3d7818a9416e9b0a2c2a5033d48623a852f54eda67641929b67c",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-28T11:23:09Z",
-    "kind": "rebuild",
-    "notes": [],
+    "builtAt": "2026-12-29T14:22:01Z",
+    "kind": "release",
+    "notes": [
+      "Add the Hardware and software card",
+      "Equipment card: flat header with the machine's name, mode and load",
+      "Add the Equipment card: inverter, solar panels and battery",
+      "Add a switch to turn the annual recap off",
+      "Bump the minor-and-patch group with 2 updates"
+    ],
     "attestation": {
-      "id": "87834321",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/87834321",
+      "id": "88408701",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/88408701",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:97465f1fcb42ce0ce7d4673aa3cf57fd3d42140546c4e44164b57e93fe79f749"
+      "subject": "irunmole/epilykos@sha256:7ea93a876a2d3d7818a9416e9b0a2c2a5033d48623a852f54eda67641929b67c"
     }
   },
   "history": [
+    {
+      "buildId": "52540146605.1",
+      "version": "1.3.26",
+      "commit": "930841505bc26b7fbd77180b8cab67fbb43a383c",
+      "digest": "sha256:7ea93a876a2d3d7818a9416e9b0a2c2a5033d48623a852f54eda67641929b67c",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2026-12-29T14:22:01Z",
+      "kind": "release",
+      "notes": [
+        "Add the Hardware and software card",
+        "Equipment card: flat header with the machine's name, mode and load",
+        "Add the Equipment card: inverter, solar panels and battery",
+        "Add a switch to turn the annual recap off",
+        "Bump the minor-and-patch group with 2 updates"
+      ],
+      "attestation": {
+        "id": "88408701",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/88408701",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:7ea93a876a2d3d7818a9416e9b0a2c2a5033d48623a852f54eda67641929b67c"
+      }
+    },
     {
       "buildId": "52284598869.1",
       "version": "1.3.25",
@@ -616,21 +645,6 @@
         "Plan: Windows package (installer and service, Bluetooth and Tailscale in scope, no pipeline impact) (#380)",
         "Device card: header, value and status pill, bar, small readings, label/value rows (#379)",
         "Dashboard tabs for visitors, top/side/collapsible, per-dashboard visibility, Controls as signed-in tab (#378)"
-      ]
-    },
-    {
-      "buildId": "44077779992.1",
-      "version": "1.3.1",
-      "commit": "51c82547046f10603e7e40b9de3a7462cf347ef0",
-      "digest": "sha256:5d771c0a09ff689acfcbd2b4da25410f0a195b3906385d01a943ab537a0e2ab0",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-17T11:51:49Z",
-      "kind": "release",
-      "notes": [
-        "Escape config values interpolated into settings device cards and load errors (#376)",
-        "Fix CodeQL js/xss-through-dom: the restore confirmation sets its text as text (#375)",
-        "Settings: test the typed-text colour (contrast and read-only fields)",
-        "Settings: typed and chosen values are blue"
       ]
     }
   ]
