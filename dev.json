@@ -1,28 +1,40 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "52522208326.1",
-    "version": "1.3.26-dev+1d58fd4",
-    "commit": "1d58fd4dec9d81c9b354bd7bb8619e326aa57b02",
-    "digest": "sha256:4a46c40cc6a7c3b12e1173139dacb898b587e633f0a75503fe9f35ceb9b58eb0",
+    "buildId": "52522178225.1",
+    "version": "1.3.26-dev+9b2cf0b",
+    "commit": "9b2cf0b522ab3f4e9b7109847b7efa0b98db145e",
+    "digest": "sha256:85b4b062bc3e3e587872fd77b227cc67bf0f6032566c7120a01243b8c7db977a",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-29T12:38:17Z",
+    "builtAt": "2026-12-29T12:38:06Z",
     "kind": "release",
-    "notes": [
-      "Add the Hardware and software card",
-      "Equipment card: flat header with the machine's name, mode and load",
-      "Add the Equipment card: inverter, solar panels and battery",
-      "Add a switch to turn the annual recap off"
-    ],
+    "notes": [],
     "attestation": {
-      "id": "88365688",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/88365688",
+      "id": "88366361",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/88366361",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:4a46c40cc6a7c3b12e1173139dacb898b587e633f0a75503fe9f35ceb9b58eb0"
+      "subject": "irunmole/epilykos@sha256:85b4b062bc3e3e587872fd77b227cc67bf0f6032566c7120a01243b8c7db977a"
     }
   },
   "history": [
+    {
+      "buildId": "52522178225.1",
+      "version": "1.3.26-dev+9b2cf0b",
+      "commit": "9b2cf0b522ab3f4e9b7109847b7efa0b98db145e",
+      "digest": "sha256:85b4b062bc3e3e587872fd77b227cc67bf0f6032566c7120a01243b8c7db977a",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-29T12:38:06Z",
+      "kind": "release",
+      "notes": [],
+      "attestation": {
+        "id": "88366361",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/88366361",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:85b4b062bc3e3e587872fd77b227cc67bf0f6032566c7120a01243b8c7db977a"
+      }
+    },
     {
       "buildId": "52522208326.1",
       "version": "1.3.26-dev+1d58fd4",
@@ -581,27 +593,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:1423b82dfa4e9f952915ac0efca6499d44b56af5932ee1073511d8fbb6f0d80f"
-      }
-    },
-    {
-      "buildId": "47782732347.1",
-      "version": "1.3.16-dev+ee1f7f0",
-      "commit": "ee1f7f0b91dc1116967d86ee50a7650fef6f9d29",
-      "digest": "sha256:86ec72719eece2ca8a9ebe1d84d8e2c811f086aa8b5fc6a7075e2e410e3bdc46",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-07T08:42:08Z",
-      "kind": "release",
-      "notes": [
-        "Write the solar forecast notification in plain words, with a short form for phones",
-        "Add the AC coupling on/off control to the 24 V GETA profile",
-        "Add take load together and AC coupling controls and function enable bit readings to the LuxPower profiles"
-      ],
-      "attestation": {
-        "id": "77387175",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/77387175",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:86ec72719eece2ca8a9ebe1d84d8e2c811f086aa8b5fc6a7075e2e410e3bdc46"
       }
     }
   ]
