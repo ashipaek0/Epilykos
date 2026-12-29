@@ -1,23 +1,50 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "52370701153.1",
-    "version": "1.3.26-dev+8727665",
-    "commit": "8727665ec0bc62137ef23d51744eb4d62c8f2eb7",
-    "digest": "sha256:4f6ac9675e9e850d38d6da518947d522988ab7b95711ec6ad5761133f668b61c",
+    "buildId": "52522208326.1",
+    "version": "1.3.26-dev+1d58fd4",
+    "commit": "1d58fd4dec9d81c9b354bd7bb8619e326aa57b02",
+    "digest": "sha256:4a46c40cc6a7c3b12e1173139dacb898b587e633f0a75503fe9f35ceb9b58eb0",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-28T19:40:07Z",
+    "builtAt": "2026-12-29T12:38:17Z",
     "kind": "release",
-    "notes": [],
+    "notes": [
+      "Add the Hardware and software card",
+      "Equipment card: flat header with the machine's name, mode and load",
+      "Add the Equipment card: inverter, solar panels and battery",
+      "Add a switch to turn the annual recap off"
+    ],
     "attestation": {
-      "id": "88022387",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/88022387",
+      "id": "88365688",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/88365688",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:4f6ac9675e9e850d38d6da518947d522988ab7b95711ec6ad5761133f668b61c"
+      "subject": "irunmole/epilykos@sha256:4a46c40cc6a7c3b12e1173139dacb898b587e633f0a75503fe9f35ceb9b58eb0"
     }
   },
   "history": [
+    {
+      "buildId": "52522208326.1",
+      "version": "1.3.26-dev+1d58fd4",
+      "commit": "1d58fd4dec9d81c9b354bd7bb8619e326aa57b02",
+      "digest": "sha256:4a46c40cc6a7c3b12e1173139dacb898b587e633f0a75503fe9f35ceb9b58eb0",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2026-12-29T12:38:17Z",
+      "kind": "release",
+      "notes": [
+        "Add the Hardware and software card",
+        "Equipment card: flat header with the machine's name, mode and load",
+        "Add the Equipment card: inverter, solar panels and battery",
+        "Add a switch to turn the annual recap off"
+      ],
+      "attestation": {
+        "id": "88365688",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/88365688",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:4a46c40cc6a7c3b12e1173139dacb898b587e633f0a75503fe9f35ceb9b58eb0"
+      }
+    },
     {
       "buildId": "52370701153.1",
       "version": "1.3.26-dev+8727665",
@@ -575,25 +602,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:86ec72719eece2ca8a9ebe1d84d8e2c811f086aa8b5fc6a7075e2e410e3bdc46"
-      }
-    },
-    {
-      "buildId": "47638896290.1",
-      "version": "1.3.15-dev+aabaf89",
-      "commit": "aabaf899ec1a0e8e5578e0c7c620b4af095c1cc3",
-      "digest": "sha256:1fe7b71ffcedef41f0ac918d5bef79f3a062a352910994625eeb3255feb8fba4",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-06T10:31:51Z",
-      "kind": "release",
-      "notes": [
-        "Bump the minor-and-patch group with 2 updates"
-      ],
-      "attestation": {
-        "id": "77064080",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/77064080",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:1fe7b71ffcedef41f0ac918d5bef79f3a062a352910994625eeb3255feb8fba4"
       }
     }
   ]
