@@ -25,13 +25,13 @@ export function equipmentOptions(config = {}) {
   return { title, showSources: config.showSources !== false, showChecks: config.showChecks !== false };
 }
 
-const el = (tag, cls, text) => {
+export const el = (tag, cls, text) => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
   if (text != null) e.textContent = text;
   return e;
 };
-const fmt = (n, d = 1) => new Intl.NumberFormat(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 }).format(n);
+export const fmt = (n, d = 1) => new Intl.NumberFormat(undefined, { maximumFractionDigits: d, minimumFractionDigits: 0 }).format(n);
 const kw = w => (w >= 1000 ? `${fmt(w / 1000, 1)}` : `${fmt(w, 0)}`);
 const kwUnit = w => (w >= 1000 ? 'kW' : 'W');
 
@@ -57,7 +57,7 @@ function row(label, value, source, o) {
   return r;
 }
 
-function addLink(text, onClick) {
+export function addLink(text, onClick) {
   const b = el('button', 'eq-link', text);
   b.type = 'button';
   b.addEventListener('click', onClick);
@@ -198,7 +198,7 @@ export function checksPanel(data) {
   return p;
 }
 
-function ago(seconds) {
+export function ago(seconds) {
   const s = Math.max(0, Math.round(Date.now() / 1000 - seconds));
   return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
 }

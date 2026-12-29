@@ -94,6 +94,7 @@ const OPTIONS = {
     },
     example: { title: 'Inverter', metric: 'output_power', unit: 'W', rows: [{ label: 'Battery', metric: 'battery_voltage', unit: 'V' }] },
   },
+  'hardware-software': { options: { title: title() }, example: {} },
   'equipment': { options: { title: title(), showSources: bool('Show the small "from device / you entered / calculated" labels'), showChecks: bool('Show the Checks tab (signed-in users only)') }, example: {} },
   'prepaid-meter': { options: { title: title(), showFacts: bool(), showHistory: bool(), segments: int('', 1, 60), decimals: int('', 0, 6), words: { type: 'object', description: 'Wording overrides (left, daysText, outText, …)' } }, example: {} },
   'status-list': { options: { title: title(), rows: list(obj({ label: text('', 40), metric: metric(), unit: text('', 12), when: WHEN, limit: num(), color: color() }), 12), showCount: bool(), showValue: bool(), onColor: color(), countText: text('', 40), onText: text('', 40), offText: text('', 40) }, example: { rows: [{ label: 'Geyser', metric: 'geyser_power', when: 'above', limit: 100 }] } },

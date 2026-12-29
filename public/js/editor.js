@@ -1777,6 +1777,16 @@ function buildEquipmentForm(block) {
   return html + '</fieldset>';
 }
 
+/** The Hardware and software card: only its title. Sharing with visitors is switched on the card itself, by a signed-in user. */
+function buildHardwareForm(block) {
+  var cfg = block.config || {};
+  var title = cfg.title === undefined ? 'System' : cfg.title;
+  var html = '<fieldset data-ui="section"><legend data-ui="legend">Config</legend>';
+  html += '<label data-ui="field">Title <input type="text" id="modal-hardware-title" value="' + escHtml(title) + '" data-ui="input"></label>';
+  html += '<p data-ui="help">Everything shown is read from the computer itself. Visitors see the card only when you switch it on at the foot of the card, and never its host name, network address, backups or database size.</p>';
+  return html + '</fieldset>';
+}
+
 function buildSimpleForm(block) {
   var cfg = block.config || {};
   var html = '<fieldset data-ui="section">';
@@ -2506,6 +2516,9 @@ function buildSettingsForm(block) {
     case 'equipment':
       html += buildEquipmentForm(block);
       break;
+    case 'hardware-software':
+      html += buildHardwareForm(block);
+      break;
     case 'meter-card':
       html += buildMeterCardForm(block);
       break;
@@ -3205,6 +3218,10 @@ function readSettingsForm(block) {
     }
     case 'text-card': {
       config.content = document.getElementById('modal-text-content')?.value || '';
+      break;
+    }
+    case 'hardware-software': {
+      config.title = (document.getElementById('modal-hardware-title')?.value || '').trim();
       break;
     }
     case 'equipment': {

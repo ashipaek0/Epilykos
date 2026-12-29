@@ -47,6 +47,7 @@ import { updateMeterCard } from './components/meterCard.js';
 import { updateDeviceCard } from './components/deviceCard.js';
 import { updatePrepaidMeter } from './components/prepaidMeter.js';
 import { updateEquipmentFromState } from './components/equipmentCard.js';
+import { updateHardwareFromState } from './components/hardwareCard.js';
 import { updateEnergyTotalsFromState } from './components/energyTotals.js';
 
 const FORECAST_TYPES = ['forecast-banner', 'forecast-info', 'forecast-sparkline', 'forecast-pvtoday', 'pv-today', 'weather-block'];
@@ -69,6 +70,7 @@ export function updateCards(state, blockTypes) {
   if (blockTypes.has('device-card')) updateDeviceCard(state);
   if (blockTypes.has('prepaid-meter') || document.querySelector('.pm-strip')) updatePrepaidMeter(state);
   if (blockTypes.has('equipment')) updateEquipmentFromState(state);
+  if (blockTypes.has('hardware-software')) updateHardwareFromState(state);
   if (blockTypes.has('flow-card-2')) updateSystemTopology(state);
   if (blockTypes.has('system-overview')) updateSystemOverview(state);
   if (blockTypes.has('multi-value')) updateMultiValueCard(state);
