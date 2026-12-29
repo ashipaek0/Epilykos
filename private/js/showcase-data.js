@@ -149,6 +149,16 @@ function equipmentDemo(now) {
   };
 }
 
+/** A made-up Hardware and software card: the same shape as /api/hardware for a signed-in user. */
+function hardwareDemo(now) {
+  return {
+    visible: true, authed: true, shared: false, generatedAt: Math.floor(now / 1000),
+    machine: { model: 'Raspberry Pi 5 Model B Rev 1.0', isPi: true, memoryGb: 8, cpuCores: 4, arch: 'arm64', uptimeSeconds: 41 * 86400 + 5000, tempC: 54.3, diskUsedPercent: 38, diskTotalGb: 125, diskFreeGb: 77.4, hostname: 'epilykos' },
+    software: { epilykos: '1.0.4', update: 'up-to-date', os: 'Debian GNU/Linux 12 (bookworm)', inContainer: false, kernel: '6.6.51+rpt-rpi-2712', node: '22.11.0', timeZone: 'Africa/Lagos', databaseMb: 312, historyDays: 240, lastBackupAt: Math.floor(now / 1000) - 9 * 3600 },
+    network: { kind: 'wifi', address: '192.168.1.20' }
+  };
+}
+
 // ── Live values ───────────────────────────────────────────────────────────
 
 /** The values right now, with a small wobble so the cards move. */
@@ -286,6 +296,7 @@ export function dashboardState(now = Date.now()) {
     savings,
     prepaid: prepaidDemo(now, today),
     equipment: equipmentDemo(now),
+    hardware: hardwareDemo(now),
     ...gridState(now),
     powerHistory: power,
     dailyEnergyBar: daily,
