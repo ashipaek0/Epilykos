@@ -53,6 +53,7 @@ function loadProfiles() {
         max_read_words: profile.max_read_words,
         write_function: profile.write_function,
         identity: profile.identity,
+        moved: profile.moved,   // corrected addresses (modules/profileMoves.js)
         capabilities: profile.capabilities,
         writable_registers: profile.writable_registers
       });
