@@ -17,11 +17,14 @@ const { createBackoff } = require('./pollBackoff');
 const { getConfig, queueMetricValue } = require('./database');
 const { PollResult } = require('./pollResult');
 const { readRegisters } = require('./modbusDecode');
+const { serialized } = require('./dongle/luxpowerSettings');
 
 const backoff = createBackoff('Modbus');
 
 // Filled by loadProfiles(). It is exported, so it is emptied and refilled in place rather than replaced.
 let availableProfiles = [];
+
+const written = new Map();   // device → what was last saved of the readings that hardly ever change (record: 'on_change')
 
 /** Reads every profile in profiles/ (made on first start if missing). */
 function loadProfiles() {
@@ -45,7 +48,13 @@ function loadProfiles() {
         // Defaults for every register: 'input' reads function 04; wordOrder 'lsw_first' puts the low word of a 32/64-bit value first.
         function: profile.function === 'input' ? 'input' : 'holding',
         wordOrder: profile.wordOrder === 'lsw_first' ? 'lsw_first' : 'msw_first',
-        registers: profile.registers || []
+        registers: profile.registers || [],
+        // Text (a serial, a state's name) and how the device takes reads and writes. Only a profile that lists settings has these.
+        max_read_words: profile.max_read_words,
+        write_function: profile.write_function,
+        identity: profile.identity,
+        capabilities: profile.capabilities,
+        writable_registers: profile.writable_registers
       });
     } catch (e) { logger.error(`Failed to parse profile ${file}:`, e.message); }
   }
@@ -97,6 +106,28 @@ function closeClient(client) {
   });
 }
 
+/**
+ * Runs fn(client) on a connection of its own and closes it. One at a time per port: a serial port can't be opened
+ * twice, and a gateway mixes up answers, so a change waits for the poll that is under way (and the other way round).
+ */
+function withConnection(device, fn) {
+  const port = device.transport === 'serial' ? device.serial_path || defaultSerialPath() : `${device.host}:${parseInt(device.port) || 502}`;
+  return serialized(`modbus:${port}`, async () => {
+    let client;
+    try {
+      client = await connectModbus(device);
+      return await fn(client);
+    } finally {
+      await closeClient(client);
+    }
+  });
+}
+
+/** Writes one register, with function 06, or 16 for a device whose profile says so (write_function). */
+function writeWord(client, address, word, profile) {
+  return profile && profile.write_function === 16 ? client.writeRegisters(address, [word]) : client.writeSingleRegister(address, word);
+}
+
 /** A device's display name in the log. */
 const deviceLabel = device => device.name || device.host || device.serial_path;
 
@@ -142,16 +173,15 @@ async function pollModbus() {
       continue;
     }
 
-    let client;
     const okBefore = result.attempted - result.errors.length;
     try {
-      client = await connectModbus(device);
-
-      const read = await readRegisters(client, registersToPoll, {
+      const nameOf = reg => (addrToMetric ? addrToMetric[String(reg.address)] : (device.prefix || '') + reg.metric);
+      const read = await withConnection(device, client => readRegisters(client, registersToPoll, {
         function: profile.function,
         wordOrder: profile.wordOrder,
-        nameOf: reg => (addrToMetric ? addrToMetric[String(reg.address)] : (device.prefix || '') + reg.metric),
-      });
+        maxWords: profile.max_read_words,
+        nameOf,
+      }));
       // Each block counts on its own, so one bad block doesn't count as the whole device failing.
       for (let n = 0; n < read.blocks - read.failed.length; n++) result.success();
       for (const f of read.failed) {
@@ -159,7 +189,11 @@ async function pollModbus() {
         logger.error(`Modbus read error at ${f.start}:`, f.error.message);
       }
       const results = read.values;
-      await closeClient(client);
+      if (!written.has(key)) written.set(key, {});
+      for (const reg of registersToPoll) {
+        const name = nameOf(reg);
+        if (reg.record && name in results && require('./dongle').unchangedSinceLastWrite(written.get(key), reg, name, results[name])) delete results[name];
+      }
 
       const now = Math.floor(Date.now() / 1000);
       for (const [metric, value] of Object.entries(results)) {
@@ -171,7 +205,6 @@ async function pollModbus() {
       result.fail(err);
       backoff.record(key, false);
       logger.error(`Modbus poll error for ${deviceLabel(device)}:`, err.message);
-      await closeClient(client);
     }
   }
   return result;
@@ -213,18 +246,25 @@ async function executeModbusAction(deviceName, registerAddr, value, type) {
     if (val === null) return { error: 'The value must be a whole number from 0 to 65535' };
   }
 
-  let client;
   try {
-    client = await connectModbus(device);
-    if (type === 'coil') await client.writeSingleCoil(addr, val);
-    else await client.writeSingleRegister(addr, val);
+    await withConnection(device, client => (type === 'coil' ? client.writeSingleCoil(addr, val) : writeWord(client, addr, val, getProfileById(device.profile))));
     return { success: true };
   } catch (e) {
     logger.error(`Modbus write error for ${deviceName}/register ${registerAddr}: ${e.message}`);
     return { error: e.message };
-  } finally {
-    await closeClient(client);
   }
 }
 
-module.exports = { loadProfiles, pollModbus, testModbusConnection, executeModbusAction, getProfileById, availableProfiles };
+/** Runs fn(client, profile) with a client for modules/registerSettings.js, all of it on one connection to the device. */
+async function withRegisterClient(deviceName, fn) {
+  const device = JSON.parse(getConfig('modbus_devices') || '[]').find(d => d.name === deviceName);
+  if (!device || !device.enabled) return { error: 'Modbus device not found or disabled' };
+  const profile = getProfileById(device.profile);
+  if (!profile) return { error: 'This device has no profile' };
+  return withConnection(device, client => fn({
+    read: async address => (await client.readHoldingRegisters(address, 1)).data[0],
+    write: (address, word) => writeWord(client, address, word, profile),
+  }, profile));
+}
+
+module.exports = { loadProfiles, pollModbus, testModbusConnection, executeModbusAction, withRegisterClient, getProfileById, availableProfiles };

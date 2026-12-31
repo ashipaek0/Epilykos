@@ -277,11 +277,11 @@ function settingRow(dev, s) {
     inflight = true; change.dataset.busy = 'true'; change.disabled = true;
     try {
       const yes = await ask({
-        title: isSwitch ? `Turn ${s.label.toLowerCase()} ${wanted}?` : `Change ${s.label}?`,
+        title: isSwitch ? `Turn ${s.label.toLowerCase()} ${show(wanted).toLowerCase()}?` : `Change ${s.label}?`,
         text: cutsPower ? `${dev.name}: the pack stops supplying power, so everything it powers goes off now (possibly including this system). You may need to reach the pack to turn it back on.`
           : isSwitch ? `${dev.name}: ${s.label.toLowerCase()} goes from ${show(shown)} to ${show(wanted)} straight away.`
             : `${dev.name}: from ${show(shown)} to ${show(wanted)}. The inverter starts using it straight away.`,
-        ok: isSwitch ? `Turn ${wanted}` : 'Change', danger: true,
+        ok: isSwitch ? `Turn ${show(wanted).toLowerCase()}` : 'Change', danger: true,
         check: cutsPower ? 'I understand this cuts the power this battery supplies' : ''
       });
       if (!yes || blocked || change.dataset.locked === 'true') return;

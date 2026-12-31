@@ -11,6 +11,8 @@
 
 const CONNECTIONS = new Set(['rtu', 'tcp']);
 const TYPES = { uint16: 1, int16: 1, uint32: 2, int32: 2, uint64: 4 };
+const TEXT_TYPES = new Set(['ascii', 'hex']);   // `count` words of text
+const KINDS = new Set(['value', 'enum', 'bitfield', 'time_hhmm']);
 const STATUSES = new Set(['verified', 'unverified', 'community']);
 const FUNCTIONS = new Set(['holding', 'input']);
 const WORD_ORDERS = new Set(['msw_first', 'lsw_first']);
@@ -50,8 +52,9 @@ function checkProfile(profile) {
     else if (metrics.has(r.metric)) add('error', id, `metric "${r.metric}" is already used by ${metrics.get(r.metric)}; every metric name must be unique.`);
     else metrics.set(r.metric, id);
 
-    const width = TYPES[r.type];
-    if (!width) add('error', id, `type must be one of ${Object.keys(TYPES).join(', ')}, not ${JSON.stringify(r.type)}.`);
+    const width = TEXT_TYPES.has(r.type) ? (isInt(r.count) && r.count >= 1 && r.count <= 32 ? r.count : 0) : TYPES[r.type];
+    if (!width && TEXT_TYPES.has(r.type)) add('error', id, `an ${r.type} entry needs count, the number of registers it covers (1 to 32).`);
+    else if (!width) add('error', id, `type must be one of ${[...Object.keys(TYPES), ...TEXT_TYPES].join(', ')}, not ${JSON.stringify(r.type)}.`);
     if (!isInt(r.address) || r.address < 0 || r.address > 65535) add('error', id, 'address must be a whole number from 0 to 65535 (the register number as the vendor document gives it, not an offset).');
     else if (width) spans.push({ start: r.address, end: r.address + width - 1, id, fn: (r.function || profile.function) === 'input' ? 'input' : 'holding' });
     if (r.function !== undefined && !FUNCTIONS.has(r.function)) add('error', id, 'function must be "holding" or "input".');
@@ -66,7 +69,7 @@ function checkProfile(profile) {
     if (typeof r.label !== 'string' || !r.label.trim()) add('error', id, 'label is the name people see; give every register one.');
     if (typeof r.unit !== 'string') add('error', id, 'unit must be text (use "" for none).');
     else if (!UNITS.has(r.unit)) add('warn', id, `unit "${r.unit}" is not one the app knows. Fine if it is right; otherwise check the spelling.`);
-    for (const k of Object.keys(r)) if (!['metric', 'address', 'type', 'scale', 'unit', 'label', 'note', 'confidence', 'function', 'word_order'].includes(k)) add('warn', id, `"${k}" is not a field the poller reads.`);
+    for (const k of Object.keys(r)) if (!['metric', 'address', 'type', 'scale', 'unit', 'label', 'note', 'confidence', 'function', 'word_order', 'count', 'offset', 'labels', 'bits', 'bit_prefix', 'record'].includes(k)) add('warn', id, `"${k}" is not a field the poller reads.`);
   });
 
   // A 32/64-bit value covers the following registers; no other entry may sit inside it.
@@ -78,7 +81,39 @@ function checkProfile(profile) {
       else add('error', spans[j].id, `starts at ${spans[j].start}, inside ${spans[i].id} (registers ${spans[i].start} to ${spans[i].end}).`);
     }
   }
+  checkSettings(profile, add);
   return out;
+}
+
+/** The settings a profile lets people change (modules/registerSettings.js): a mistake here reaches a real device. */
+function checkSettings(profile, add) {
+  const list = profile.writable_registers;
+  if (list === undefined) return;
+  if (!Array.isArray(list)) { add('error', 'writable_registers', 'writable_registers must be a list.'); return; }
+  const identity = profile.identity;
+  if (!identity || !isInt(identity.register) || !identity.name || !identity.allowed || !Object.keys(identity.allowed).length) {
+    add('error', 'identity', 'A profile with settings must say what the device identifies as: { register, allowed, name }.');
+  }
+  if (profile.write_function !== undefined && ![6, 16].includes(profile.write_function)) add('error', 'write_function', 'write_function must be 6 or 16.');
+  const names = new Set();
+  list.forEach((w, i) => {
+    const id = `writable_registers[${i}] (${w && w.name})`;
+    if (!w || !METRIC_NAME.test(w.name || '') || names.has(w.name)) add('error', id, 'Each setting needs a name of its own, in lower-case letters, digits and underscores.');
+    else names.add(w.name);
+  });
+  list.forEach((w, i) => {
+    if (!w) return;
+    const id = `writable_registers[${i}] (${w.name})`;
+    const address = Number(w.register);
+    if (!isInt(address) || address < 0 || address > 65535) add('error', id, 'register must be an address from 0 to 65535, such as "0x00E6".');
+    if (!w.label || !w.description) add('error', id, 'A setting needs a label and a description: people decide by them.');
+    const kind = w.kind || 'value';
+    if (!KINDS.has(kind)) add('error', id, `kind must be one of ${[...KINDS].join(', ')}.`);
+    if (kind === 'value' && !([w.min, w.max, w.step, w.scale].every(Number.isFinite) && w.min < w.max && w.step > 0 && w.scale > 0)) add('error', id, 'A value needs min, max, step and scale.');
+    if (kind === 'bitfield' && !(isInt(w.mask) && w.mask > 0 && w.mask <= 65535)) add('error', id, 'A switch needs mask, its bits of the register.');
+    if (kind === 'enum' && !(w.options && Object.keys(w.options).length > 1)) add('error', id, 'A choice needs options.');
+    for (const other of [].concat(w.below || [], w.above || [])) if (!names.has(other)) add('error', id, `is compared with "${other}", which is not in the list.`);
+  });
 }
 
 module.exports = { checkProfile, TYPES, UNITS };

@@ -46,6 +46,7 @@ const reading = (metric, value, valueText = null, unit = '') => put.run(metric, 
   equipment.invalidate();
   v = equipment.view({ authed: true, now });
   assert.strictEqual(v.inverter.firmware, '72.70', 'VERFW:00072.70 is shown as 72.70');
+  assert.strictEqual(equipment.tidyFirmware('1049-1023-C007'), '1049-1023-C007', 'hex groups (Deye) are kept whole');
   assert.strictEqual(v.inverter.ratedPowerW, 5000);
   assert.strictEqual(v.inverter.ratedVoltage, 230);
   assert.strictEqual(v.inverter.batteryType, 'Lithium');

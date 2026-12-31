@@ -115,6 +115,7 @@ const numberOf = r => (r && r.value !== null && Number.isFinite(Number(r.value))
 /** A firmware the inverter reports as "VERFW:00072.70" is shown as "72.70". */
 function tidyFirmware(v) {
   if (!v) return null;
+  if (/^[0-9A-F]{4}(-[0-9A-F]{4})+$/i.test(String(v))) return String(v);   // hex groups (Deye): every part matters
   const m = /(\d+(?:\.\d+)*)\s*$/.exec(String(v).replace(/^[A-Za-z]+:/, ''));
   return m ? m[1].replace(/^0+(?=\d)/, '') : String(v);
 }

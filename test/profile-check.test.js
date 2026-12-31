@@ -52,6 +52,25 @@ assert.equal(errs(good([reg({ type: 'uint64', metric: 'a', address: 10 }), reg({
 assert.ok(has(good([reg({ metric: 'a', address: 5 }), reg({ metric: 'b', address: 5 })]), /shares address/), 'two metrics at one address');
 assert.equal(errs(good([reg({ type: 'uint32', metric: 'a', address: 10 }), reg({ metric: 'b', address: 12 })])).length, 0, 'a neighbour right after the pair is fine');
 
+// Text entries say how many registers they cover, and take part in the overlap check.
+assert.equal(checkProfile(good([reg({ type: 'ascii', count: 5, address: 3 }), reg({ metric: 'b', address: 8 })])).length, 0);
+assert.ok(has(good([reg({ type: 'ascii' })]), /needs count/));
+assert.ok(has(good([reg({ metric: 'a', type: 'hex', count: 3, address: 3 }), reg({ metric: 'b', address: 5 })]), /inside/));
+
+// Settings: a mistake in one reaches a real device.
+const setting = (o) => Object.assign({ name: 'limit', register: '0x00E6', label: 'Limit', description: 'What it does.', kind: 'value', min: 0, max: 10, step: 1, scale: 1 }, o);
+const withSettings = (list, o) => ({ ...good(), identity: { register: 0, allowed: { 1: 'x' }, name: 'x' }, write_function: 16, writable_registers: list, ...o });
+assert.equal(checkProfile(withSettings([setting()])).length, 0);
+assert.ok(has(withSettings([setting()], { identity: undefined }), /must say what the device identifies as/));
+assert.ok(has(withSettings([setting()], { write_function: 5 }), /6 or 16/));
+assert.ok(has(withSettings([setting({ max: undefined })]), /min, max, step and scale/));
+assert.ok(has(withSettings([setting({ kind: 'bitfield' })]), /needs mask/));
+assert.ok(has(withSettings([setting({ kind: 'enum' })]), /needs options/));
+assert.ok(has(withSettings([setting({ register: 'x' })]), /address from 0 to 65535/));
+assert.ok(has(withSettings([setting({ description: '' })]), /label and a description/));
+assert.ok(has(withSettings([setting({ below: 'gone' })]), /not in the list/));
+assert.ok(has(withSettings([setting(), setting()]), /name of its own/));
+
 // Every shipped Modbus profile passes, with no allowances.
 const KNOWN = {};
 const dir = path.join(__dirname, '..', 'profiles');

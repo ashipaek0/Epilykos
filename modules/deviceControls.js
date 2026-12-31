@@ -19,6 +19,7 @@
  */
 const { getConfig, setConfig, getDb } = require('./database');
 const { logger } = require('./logger');
+const registerSettings = require('./registerSettings');
 
 const UNLOCK_MS = 60 * 60 * 1000;   // an hour
 const LOG_KEEP = 2000;
@@ -141,6 +142,7 @@ function settingsOf(profile) {
       blockedReason: 'Read the device first to verify its model and setting capability',
     }));
   }
+  if (registerSettings.handles(profile)) return profile.writable_registers.map(registerSettings.descriptor);
   if (!profile || !profile.capabilities || profile.capabilities.write !== true) return [];
   const additions = (profile.geta_controls || []).map(require('./dongle/luxpowerSettings').descriptor);
   return additions.concat((Array.isArray(profile.writable_registers) ? profile.writable_registers : [])
@@ -200,7 +202,8 @@ function listDevices() {
   let modbus = [];
   try { modbus = JSON.parse(getConfig('modbus_devices') || '[]').filter(d => d && d.enabled); } catch { modbus = []; }
   for (const d of modbus) {
-    out.push({ name: d.name, kind: 'modbus', profile: d.profile || '', profileName: d.profile || 'Modbus', transport: 'modbus', settings: [], rawWrites: true, rawReads: false });
+    const profile = require('./modbus').getProfileById(d.profile);
+    out.push({ name: d.name, kind: 'modbus', profile: d.profile || '', profileName: d.profile || 'Modbus', transport: 'modbus', settings: registerSettings.handles(profile) ? settingsOf(profile) : [], rawWrites: true, rawReads: false });
   }
   return out;
 }
@@ -301,7 +304,7 @@ function listedSettingFor(deviceName, register) {
 }
 
 function findSetting(deviceName, settingName) {
-  const dev = listDevices().find(d => (d.kind === 'dongle' || d.kind === 'bms') && d.name === deviceName);
+  const dev = listDevices().find(d => (d.kind !== 'modbus' || d.settings.length) && d.name === deviceName);
   if (!dev) return { error: 'Device not found or turned off' };
   const setting = dev.settings.find(s => s.name === settingName);
   if (!setting) return { error: 'That setting is not in this device\'s list' };
@@ -374,6 +377,16 @@ function phocosChangeOutcome(result, base, req) {
   return response;
 }
 
+/**
+ * Reads or changes a setting kept in an ordinary Modbus register (modules/registerSettings.js), on the wired device or
+ * the stick it belongs to: operation(client, profile, entry). A failure on the way comes back as { error }.
+ */
+async function onRegister(dev, setting, operation) {
+  const source = require(dev.kind === 'modbus' ? './modbus' : './dongle');
+  try { return await source.withRegisterClient(dev.name, (client, profile) => operation(client, profile, profile.writable_registers.find(w => w.name === setting.name))); }
+  catch (e) { return { success: false, error: e.message }; }
+}
+
 /** Read one listed setting now. */
 async function readSetting(deviceName, settingName) {
   const found = findSetting(deviceName, settingName);
@@ -403,6 +416,7 @@ async function readSetting(deviceName, settingName) {
       model: result.model,
     };
   }
+  if (setting.register_setting) return onRegister(dev, setting, registerSettings.read);
   if (setting.geta_control) return require('./dongle').readLuxpowerControl(dev.name, setting.name);
   const raw = await require('./dongle').readDongleRegister(dev.name, setting.register, setting.register_type);
   if (raw.error) return raw;
@@ -447,6 +461,16 @@ async function changeSetting(p, req, opts = {}) {
     try { result = await require('./dongle').changePhocosSetting(dev.name, setting.name, p.expected, p.value); }
     catch (e) { result = { ok: false, status: 'sent_unverified', error: e.message }; }
     return phocosChangeOutcome(result, base, req);
+  }
+  if (setting.register_setting) {
+    const mayWrite = () => mayBypassSwitch(opts) || !writeRefusal();
+    const { before, ...result } = await onRegister(dev, setting, (client, profile, w) => registerSettings.change(client, profile, w, p, mayWrite));
+    let outcome = 'refused';
+    if (result.success) outcome = 'done';
+    else if (result.written) outcome = result.status === 'mismatch' ? 'failed' : 'unverified';
+    const detail = result.error || (result.unchanged ? 'Already set; nothing written' : 'Read back and matched');
+    logAttempt({ ...base, oldValue: before, outcome, detail }, req);
+    return result;
   }
   if (setting.geta_control) {
     const result = await require('./dongle').changeLuxpowerControl(dev.name, setting.name, p.expected, p.value);
