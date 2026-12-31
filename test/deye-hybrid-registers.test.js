@@ -25,7 +25,7 @@ const word = a => (regs[a] || 0) & 0xFFFF;
   assert.equal(w.inverter_voltage, 230); assert.equal(w.grid_import_power, -40); assert.equal(w.load_power, 820);
   assert.equal(w.pv_power, 900); assert.equal(w.pv2_power, 750);
   assert.equal(w.inverter_temp, 45.5); assert.equal(w.radiator_temp, 38.2); assert.equal(w.battery_temp, -5);
-  assert.equal(w.battery_soc, 76); assert.equal(w.battery_voltage, 53.12); assert.equal(w.battery_power, 1500);
+  assert.equal(w.battery_soc, 76); assert.equal(w.battery_voltage, 53.12); assert.equal(w.battery_power, -1500, 'discharging is negative, as on the stick'); assert.equal(w.battery_current, -28.25);
 
   // pollInstance needs the ranges startDonglePolling works out; one long range is enough here.
   const profile = { ...stick, poll_ranges: [{ start: 60, count: 140 }] };

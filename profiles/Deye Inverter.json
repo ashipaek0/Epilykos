@@ -24,8 +24,8 @@
     {"metric": "battery_soc", "address": 184, "type": "uint16", "scale": 1.0, "unit": "%", "label": "Battery SOC"},
     {"metric": "pv_power", "address": 186, "type": "uint16", "scale": 1.0, "unit": "W", "label": "PV Power"},
     {"metric": "pv2_power", "address": 187, "type": "uint16", "scale": 1.0, "unit": "W", "label": "PV2 Power"},
-    {"metric": "battery_power", "address": 190, "type": "int16", "scale": 1.0, "unit": "W", "label": "Battery Power (positive = discharging)"},
-    {"metric": "battery_current", "address": 191, "type": "int16", "scale": 0.01, "unit": "A", "label": "Battery Current (positive = discharging)"},
+    {"metric": "battery_power", "address": 190, "type": "int16", "scale": -1.0, "unit": "W", "label": "Battery Power (positive = charging)"},
+    {"metric": "battery_current", "address": 191, "type": "int16", "scale": -0.01, "unit": "A", "label": "Battery Current (positive = charging)"},
     {"metric": "inverter_frequency", "address": 193, "type": "uint16", "scale": 0.01, "unit": "Hz", "label": "Inverter Frequency"}
   ]
 }
