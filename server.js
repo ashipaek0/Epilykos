@@ -236,6 +236,7 @@ const restoreLifecycle = {
     clearForecastCache();
     require('./modules/circuitBreaker').resetAll();
     require('./routes/logs').init();
+    try { require('./modules/profileMoves').moveSavedMappings(); } catch (e) { logger.warn('Moving saved mappings failed:', e.message); }   // also for a restored older backup
     restartRs232Streaming();
     updateInverterMetrics();
     startExternalPolling(); startBmsPolling(); startBmsWiredPolling(); startDonglePolling();

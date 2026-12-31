@@ -192,8 +192,8 @@ function registerFamilyAssertions(id, profile) {
 check('AC-3: deye-hybrid (solarman-v5) — bare-hex register entities', () => {
   registerFamilyAssertions('deye-hybrid', PROFILES['deye-hybrid']);
   // register+field both present → id must be the register (decode key), not the field
-  const e = catalog.dongleProfileEntities(PROFILES['deye-hybrid']).find(x => x.register === '0x0065');
-  assert.strictEqual(e.id, '0x0065');
+  const e = catalog.dongleProfileEntities(PROFILES['deye-hybrid']).find(x => x.register === '0x00BA');
+  assert.strictEqual(e.id, '0x00BA');
 });
 
 check('AC-3: srne-hybrid (solarman-v5) — bare-hex register entities', () => {
