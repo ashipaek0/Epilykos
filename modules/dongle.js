@@ -23,7 +23,9 @@ const { getConfig, setConfig, queueMetricValue } = require('./database');
 const { logger } = require('./logger');
 const { decodeInverterClock } = require('./luxpowerClock');
 const { createBackoff } = require('./pollBackoff');
+const { decodeValue, widthOf } = require('./modbusDecode');
 const { SolarmanV5Transport } = require('./dongle/solarmanV5');
+const { serialized } = require('./dongle/luxpowerSettings');
 const { GrowattServer } = require('./dongle/growatt');
 const { ModbusTcpTransport } = require('./dongle/modbusTcp');
 const { FelicityTcpTransport } = require('./dongle/felicityTcp');
@@ -187,7 +189,7 @@ function startDonglePolling() {
       continue;
     }
 
-    profile.poll_ranges = buildPollRanges(profile.metrics);
+    profile.poll_ranges = buildPollRanges(profile.metrics, profile.max_read_words);
 
     let Transport = ModbusTcpTransport;
     if (inst.transport === 'solarman-v5') Transport = SolarmanV5Transport;
@@ -258,7 +260,8 @@ function loadProfile(profileId) {
   }
 }
 
-function buildPollRanges(metrics) {
+/** Reads covering every metric; gaps of up to 4 registers are read too, and no read is longer than maxWords. */
+function buildPollRanges(metrics, maxWords = Infinity) {
   const addresses = metrics
     .map(m => ({ addr: parseInt(m.register, 16), count: m.count || 1 }))
     .sort((a, b) => a.addr - b.addr);
@@ -266,7 +269,7 @@ function buildPollRanges(metrics) {
   const ranges = [];
   for (const item of addresses) {
     const last = ranges[ranges.length - 1];
-    if (last && item.addr <= last.start + last.count + 4) {
+    if (last && item.addr <= last.start + last.count + 4 && item.addr + item.count - last.start <= maxWords) {
       const newEnd = Math.max(last.start + last.count, item.addr + item.count);
       last.count = newEnd - last.start;
     } else {
@@ -403,6 +406,17 @@ async function pollInstance(instance, transport, profile) {
         }
       } else {
         metricName = prefix + m.name;
+      }
+
+      // Profiles that use text, labels, offsets or lists of bits are decoded as the wired Modbus ones are.
+      if (profile.decode === 'modbus') {
+        const words = Array.from({ length: widthOf(m) }, (_, i) => registerData[addr + i]);
+        if (words.includes(undefined)) continue;
+        const value = decodeValue(m, words, 0, profile);
+        if (value === null || unchangedSinceLastWrite(instance, m, metricName, value)) continue;
+        metrics[metricName] = value;
+        if (m.unit) units[metricName] = m.unit;
+        continue;
       }
 
       if (m.bit !== undefined) raw = (raw >> m.bit) & 1;
@@ -922,7 +936,7 @@ async function executeDongleAction(deviceName, registerAddr, value) {
         serial_number: device.serial_number,
         modbus_unit_id: device.modbus_unit_id || 1
       });
-      await transport.writeRegister(addr, val);
+      await transport.writeRegister(addr, val, profile && profile.write_function);
       return { success: true };
     }
 
@@ -1019,6 +1033,24 @@ async function readDongleRegister(deviceName, register, registerType = 'holding'
   } catch (e) {
     return { error: e.message };
   }
+}
+
+/**
+ * Runs fn(client, profile) with a client for modules/registerSettings.js, on a Solarman stick whose profile lists
+ * settings. The stick takes a new connection for each read and write; the transport sends them one at a time.
+ */
+async function withRegisterClient(deviceName, fn) {
+  const found = dongleDevice(deviceName);
+  if (found.error) return found;
+  const { device, profile } = found;
+  if (device.transport !== 'solarman-v5') return { error: 'Settings can be changed through a Solarman stick only' };
+  const transport = new SolarmanV5Transport({ ...device, host: device.host || device.ip });
+  const client = {
+    read: async address => (await transport.readRegisters(address, 1)).readUInt16BE(0),
+    write: (address, word) => transport.writeRegister(address, word, profile.write_function),
+  };
+  // One change at a time: two settings can share a register, and each writes back the other's bits as it read them.
+  return serialized(`settings:${deviceName}`, () => fn(client, profile));
 }
 
 /** Write one listed setting (raw word). Only registers in the profile's list. */
@@ -1220,7 +1252,7 @@ module.exports = {
   singleFlight, withBleBackoff,
   startDonglePolling, stopDonglePolling, restartDonglePolling,
   executeDongleAction, getProfileById,
-  readDongleRegister, writeDongleSetting, writeLuxpowerRaw, registerWord,
+  readDongleRegister, writeDongleSetting, withRegisterClient, unchangedSinceLastWrite, writeLuxpowerRaw, registerWord,
   phocosSettings, changePhocosSetting,
   getByPathForTest: getByPath,
   pollJsonInstance, pollInstance,

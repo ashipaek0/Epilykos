@@ -37,6 +37,8 @@ function regNum(reg) {
 }
 
 /** Modbus register-space sort order (mirrors the legacy route's REG_TYPE_ORDER). */
+const registerSettings = require('./registerSettings');
+
 const REG_TYPE_ORDER = { coil: 0, discrete: 1, input: 2, holding: 3 };
 
 /**
@@ -143,7 +145,9 @@ function dongleRegisterEntities(profile) {
 
   // Writable registers absent from metrics[] still surface as entities
   // (family id form: bare hex, writable registers are holding-space).
-  if (writable.length) {
+  // Not the settings of modules/registerSettings.js: those are changed on the Controls page and by the control cards,
+  // and polling doesn't read them, so mapping one would give a metric that never gets a value.
+  if (writable.length && !registerSettings.handles(profile)) {
     const present = new Set(entities.map(e => wKey(e.register_type, e.register)));
     for (const w of writable) {
       if (present.has(wKey(w.register_type, w.register))) continue;

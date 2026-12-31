@@ -103,7 +103,8 @@ function fake(holding, input, failAt) {
     const words = {};
     const res = await readRegisters({ async readHoldingRegisters(a, n) { return { data: Array.from({ length: n }, (_, i) => (a + i) & 0xFFFF) }; }, async readInputRegisters(a, n) { return { data: Array.from({ length: n }, () => 1) }; } }, p.registers, { function: p.function, wordOrder: p.wordOrder });
     assert.equal(res.failed.length, 0, `${f}: reads cleanly`);
-    assert.equal(Object.keys(res.values).length, p.registers.length, `${f}: every metric gets a value`);
+    // The made-up words are not readable characters, so a text entry rightly gives nothing.
+    assert.equal(Object.keys(res.values).length, p.registers.filter(x => x.type !== 'ascii').length, `${f}: every metric gets a value`);
     total += p.registers.length;
   }
   assert.ok(total > 500, 'looked at the shipped registers');

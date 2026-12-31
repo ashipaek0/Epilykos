@@ -9,7 +9,10 @@
  * @module dongle/solarmanV5
  */
 const net = require('net');
-const { buildModbusReadRequest, parseModbusReadResponse, buildModbusWriteRequest, parseModbusWriteResponse } = require('../modbus-frame');
+const {
+  buildModbusReadRequest, parseModbusReadResponse, buildModbusWriteRequest, buildModbusWriteMultipleRequest, parseModbusWriteResponse,
+} = require('../modbus-frame');
+const { serialized } = require('./luxpowerSettings');
 
 class SolarmanV5Transport {
   /**
@@ -31,82 +34,38 @@ class SolarmanV5Transport {
    * @returns {Promise<Buffer>} register data (2 bytes per register)
    */
   readRegisters(startAddr, count) {
-    return new Promise((resolve, reject) => {
-      const socket = new net.Socket();
-      let responseBuffer = Buffer.alloc(0);
-      const timeout = setTimeout(() => { socket.destroy(); reject(new Error('timeout')); }, 8000);
-
-      socket.connect(this.port, this.host, () => {
-        const modbusFrame = buildModbusReadRequest(this.unitId, 3, startAddr, count);
-        const v5Frame = this._buildV5Frame(modbusFrame);
-        socket.write(v5Frame);
-      });
-
-      socket.on('data', (chunk) => {
-        responseBuffer = Buffer.concat([responseBuffer, chunk]);
-        if (responseBuffer.length >= 13 && responseBuffer[responseBuffer.length - 1] === 0x15) {
-          clearTimeout(timeout);
-          socket.destroy();
-          try { resolve(this._parseV5Response(responseBuffer)); }
-          catch (e) { reject(e); }
-        }
-      });
-
-      socket.on('error', (err) => { clearTimeout(timeout); socket.destroy(); reject(err); });
-    });
+    return this._exchange(buildModbusReadRequest(this.unitId, 3, startAddr, count), buf => parseModbusReadResponse(this._modbusReply(buf, 5)));
   }
 
   /**
-   * Write a single holding register to the dongle (Modbus FC 0x06 wrapped in V5).
+   * Write a single holding register, with FC 0x06, or FC 0x10 for a device whose profile says so (write_function: 16).
    * @param {number} startAddr — register address (decimal)
    * @param {number} value — 16-bit value to write
-   * @returns {Promise<{address: number, value: number}>}
    */
-  writeRegister(startAddr, value) {
-    return new Promise((resolve, reject) => {
-      const socket = new net.Socket();
-      let responseBuffer = Buffer.alloc(0);
-      const timeout = setTimeout(() => { socket.destroy(); reject(new Error('timeout')); }, 8000);
-
-      socket.connect(this.port, this.host, () => {
-        const modbusFrame = buildModbusWriteRequest(this.unitId, startAddr, value);
-        const v5Frame = this._buildV5Frame(modbusFrame);
-        socket.write(v5Frame);
-      });
-
-      socket.on('data', (chunk) => {
-        responseBuffer = Buffer.concat([responseBuffer, chunk]);
-        if (responseBuffer.length >= 13 && responseBuffer[responseBuffer.length - 1] === 0x15) {
-          clearTimeout(timeout);
-          socket.destroy();
-          try { resolve(this._parseV5WriteResponse(responseBuffer)); }
-          catch (e) { reject(e); }
-        }
-      });
-
-      socket.on('error', (err) => { clearTimeout(timeout); socket.destroy(); reject(err); });
-    });
+  writeRegister(startAddr, value, writeFunction = 6) {
+    const build = writeFunction === 16 ? buildModbusWriteMultipleRequest : buildModbusWriteRequest;
+    return this._exchange(build(this.unitId, startAddr, value), buf => parseModbusWriteResponse(this._modbusReply(buf, 8)));
   }
 
-  /** Parse Solarman V5 response for a register write, extract Modbus RTU payload */
-  _parseV5WriteResponse(buf) {
-    if (buf[0] !== 0xA5) throw new Error('missing start marker');
-    if (buf[buf.length - 1] !== 0x15) throw new Error('missing end marker');
-    const expected = this._v5Checksum(buf);
-    if (buf[buf.length - 2] !== expected) throw new Error('checksum mismatch');
+  /** Sends one Modbus frame and gives parse() the whole answer. One at a time per stick: polling and a change share it. */
+  _exchange(modbusFrame, parse) {
+    return serialized(`solarman:${this.host}:${this.port}`, () => new Promise((resolve, reject) => {
+      const socket = new net.Socket();
+      let answer = Buffer.alloc(0);
+      const finish = (settle, value) => { clearTimeout(timeout); socket.destroy(); settle(value); };
+      const timeout = setTimeout(() => finish(reject, new Error('timeout')), 8000);
 
-    const controlCode = buf.readUInt16LE(3);
-    if (controlCode !== 0x1510) throw new Error(`unexpected control code: 0x${controlCode.toString(16)}`);
-
-    const payloadLen = buf.readUInt16LE(1);
-    let modbusData = buf.slice(25, 11 + payloadLen);
-
-    // Detect and strip Deye double-CRC (two spurious 0x00 bytes appended after valid CRC)
-    if (modbusData.length > 8 && modbusData[modbusData.length - 1] === 0x00 && modbusData[modbusData.length - 2] === 0x00) {
-      modbusData = modbusData.slice(0, -2);
-    }
-
-    return parseModbusWriteResponse(modbusData);
+      socket.connect(this.port, this.host, () => socket.write(this._buildV5Frame(modbusFrame)));
+      socket.on('data', chunk => {
+        answer = Buffer.concat([answer, chunk]);
+        // The header says how long the frame is: a chunk that happens to end in the end marker may not be all of it.
+        const whole = answer.length < 13 ? Infinity : 13 + answer.readUInt16LE(1);
+        if (answer.length < whole) return;
+        try { finish(resolve, parse(answer.subarray(0, whole))); } catch (e) { finish(reject, e); }
+      });
+      socket.on('error', err => finish(reject, err));
+      socket.on('close', () => finish(reject, new Error('connection closed before the answer')));
+    }));
   }
 
   /** Wrap a Modbus RTU frame in a Solarman V5 frame */
@@ -136,27 +95,19 @@ class SolarmanV5Transport {
     return buf;
   }
 
-  /** Parse Solarman V5 response, extract Modbus RTU payload */
-  _parseV5Response(buf) {
+  /** The Modbus RTU frame inside a Solarman V5 answer. minLength: the shortest whole frame of this kind. */
+  _modbusReply(buf, minLength) {
     if (buf[0] !== 0xA5) throw new Error('missing start marker');
     if (buf[buf.length - 1] !== 0x15) throw new Error('missing end marker');
-    const expected = this._v5Checksum(buf);
-    if (buf[buf.length - 2] !== expected) throw new Error('checksum mismatch');
+    if (buf[buf.length - 2] !== this._v5Checksum(buf)) throw new Error('checksum mismatch');
 
     const controlCode = buf.readUInt16LE(3);
     if (controlCode !== 0x1510) throw new Error(`unexpected control code: 0x${controlCode.toString(16)}`);
 
-    const payloadLen = buf.readUInt16LE(1);
-    const modbusStart = 25;
-    const modbusEnd = 11 + payloadLen;
-    let modbusData = buf.slice(modbusStart, modbusEnd);
-
-    // Detect and strip Deye double-CRC (two spurious 0x00 bytes appended after valid CRC)
-    if (modbusData.length > 5 && modbusData[modbusData.length - 1] === 0x00 && modbusData[modbusData.length - 2] === 0x00) {
-      modbusData = modbusData.slice(0, -2);
-    }
-
-    return parseModbusReadResponse(modbusData);
+    const frame = buf.slice(25, 11 + buf.readUInt16LE(1));
+    // Deye sticks may add two zero bytes after the CRC.
+    const padded = frame.length > minLength && frame[frame.length - 1] === 0x00 && frame[frame.length - 2] === 0x00;
+    return padded ? frame.slice(0, -2) : frame;
   }
 
   /** Solarman V5 checksum: XOR sum of bytes 0x01 to end (excl start, checksum, end marker) */
