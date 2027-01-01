@@ -10,29 +10,41 @@
  * the register back. A write whose answer was lost is reported as "may have been sent", and is never tried again.
  *
  * An entry has { name, label, description, register, kind } and, by kind:
- *   value      { unit, min, max, step, scale, signed, below, above }   below / above: names of settings it must stay under / over
+ *   value      { unit, min, max, step, scale, signed, mask, below, above }   below / above: names of settings it must stay under / over
  *   enum       { options: { "0": "Off", ... }, mask }
  *   bitfield   { mask }                                        a switch: the bits that are set when it is on
  *   time_hhmm  { step_minutes }   a time of day held as the decimal number HHMM (7:30 is 730)
  *   clock      the device's date and time in three words (year since 2000 and month, day and hour, minute and second).
+ *              With `since` (a year) it is instead the seconds since that year began, 32 bits: `register` is where it is
+ *              set and `read_register` where it is read.
  *              The only change is setting it to the time on this machine.
  * Any of them may have:
+ *   words      2 for a 32-bit register (high word first); a mask may then be 32 bits long
  *   group      the heading it is listed under
  *   caution    what can go wrong, for a setting that can cut the power or cost the connection. It is changed on the
  *              Controls page only, after ticking that this is understood; cards, automations and the API are refused.
  *
- * The device is reached through `client`: { read(address) → word, write(address, word or words) }.
+ * The device is reached through `client`: { read(address, words) → number, write(address, word or words) }. Only the
+ * clients of devices that have 32-bit settings need to take `words`.
  */
 
 const addressOf = w => Number(w.register);
 const WORD = 0xFFFF;
+const fullOf = w => (w.words === 2 ? 0xFFFFFFFF : WORD);
 const CLOCK_TOLERANCE_S = 30;   // the three words are read one at a time, some seconds apart through a slow stick
 const TYPE = { value: 'number', enum: 'select', bitfield: 'switch', time_hhmm: 'time', clock: 'clock' };
 const kindOf = w => w.kind || 'value';
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 /** The bits of the register that belong to the setting. */
-function maskOf(w) { return kindOf(w) === 'bitfield' || kindOf(w) === 'enum' ? (w.mask || WORD) : WORD; }
+const maskOf = w => w.mask || fullOf(w);
+/** How far up the register a number's bits sit: 8 for the high byte. (A choice's numbers already include it.) */
+const shiftOf = w => (w.mask ? 31 - Math.clz32(w.mask & -w.mask) : 0);
+// Bit operations give signed 32-bit results; >>> 0 makes them plain again.
+const bitsOf = (word, mask) => (word & mask) >>> 0;
+
+const readRegister = (client, w) => (w.words === 2 ? client.read(addressOf(w), 2) : client.read(addressOf(w)));
+const writeRegister = (client, w, v) => client.write(addressOf(w), w.words === 2 ? [v >>> 16, v & WORD] : v);
 
 /** True when a profile's settings are handled here. */
 function handles(profile) {
@@ -58,10 +70,12 @@ function descriptor(w) {
 /** A register word as the setting's value: a number, a choice's number, true/false, or 'HH:MM'. */
 function decode(w, word) {
   const kind = kindOf(w);
-  if (kind === 'bitfield') return (word & w.mask) === w.mask;
-  if (kind === 'enum') return word & maskOf(w);
+  if (kind === 'bitfield') return bitsOf(word, w.mask) === w.mask;
+  if (kind === 'enum') return bitsOf(word, maskOf(w));
   if (kind === 'time_hhmm') return `${String(Math.floor(word / 100)).padStart(2, '0')}:${String(word % 100).padStart(2, '0')}`;
-  const n = w.signed && word > 0x7FFF ? word - 0x10000 : word;
+  const size = fullOf(w) + 1;
+  const raw = bitsOf(word, maskOf(w)) >>> shiftOf(w);
+  const n = w.signed && raw >= size / 2 ? raw - size : raw;
   return Math.round(n * (w.scale || 1) * 1e6) / 1e6;
 }
 
@@ -88,16 +102,16 @@ function encode(w, value) {
   if (n < w.min || n > w.max) throw new Error(`Must be between ${w.min} and ${w.max}${unit}`);
   const steps = (n - w.min) / w.step;
   if (Math.abs(steps - Math.round(steps)) > 1e-6) throw new Error(`Must be in steps of ${w.step}${unit}`);
-  return Math.round(n / (w.scale || 1)) & WORD;
+  return bitsOf(Math.round(n / (w.scale || 1)) << shiftOf(w), maskOf(w));
 }
 
 /** Whether a word holds something this setting can mean. A number or time set on the panel may sit between two steps. */
 function inRange(w, word) {
   const v = decode(w, word);
   if (kindOf(w) === 'value') return v >= w.min && v <= w.max;
-  if (kindOf(w) === 'bitfield') return (word & w.mask) === 0 || v;
+  if (kindOf(w) === 'bitfield') return bitsOf(word, w.mask) === 0 || v;
   if (kindOf(w) === 'time_hhmm') return word % 100 < 60 && word < 2400;
-  try { return encode(w, v) === (word & maskOf(w)); } catch { return false; }
+  try { return encode(w, v) === bitsOf(word, maskOf(w)); } catch { return false; }
 }
 
 /** Why this device must not be written to, or null when it is the kind the profile is for. */
@@ -120,7 +134,14 @@ function clockText([a, b, c]) {
 /** The time on this machine as the three clock words. */
 const clockWords = d => [(d.getFullYear() - 2000) << 8 | (d.getMonth() + 1), d.getDate() << 8 | d.getHours(), d.getMinutes() << 8 | d.getSeconds()];
 
+/** A local date and time as if it were UTC, so that counting seconds from it has no summer-time jumps. */
+const wallClock = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds());
+
 async function readClock(client, w) {
+  if (w.since) {
+    const seconds = await client.read(Number(w.read_register || w.register), 2);
+    return new Date(Date.UTC(w.since, 0, 1) + seconds * 1000).toISOString().slice(0, 19).replace('T', ' ');
+  }
   const words = [];
   for (let i = 0; i < 3; i++) words.push(await client.read(addressOf(w) + i));
   return clockText(words);
@@ -134,7 +155,9 @@ async function setClock(client, profile, w, value, mayWrite) {
   if (refusal) return { success: false, before, error: refusal };
   if (!mayWrite()) return { success: false, before, error: 'Changing device settings was turned off' };
   const unsure = detail => ({ success: false, before, written: true, status: 'sent_unverified', error: `${detail}. Read it again to check.` });
-  try { await client.write(addressOf(w), clockWords(new Date())); }
+  const now = new Date();
+  const since = w.since ? Math.round((wallClock(now) - Date.UTC(w.since, 0, 1)) / 1000) : 0;
+  try { await client.write(addressOf(w), w.since ? [since >>> 16, since & WORD] : clockWords(now)); }
   catch (e) {
     if (/modbus exception/i.test(e.message)) return { success: false, before, error: `The device refused the change (${e.message})` };
     return unsure(`The change may have been sent: ${e.message}`);
@@ -152,7 +175,7 @@ async function read(client, profile, w) {
   if (kindOf(w) === 'clock') {   // a clock that has lost the time is just what needs setting
     return { value: await readClock(client, w), raw: null, inRange: true, writable: !refusal, blockedReason: refusal };
   }
-  const raw = await client.read(addressOf(w));
+  const raw = await readRegister(client, w);
   const valid = inRange(w, raw);
   const blockedReason = refusal || (valid ? null : `The device reports ${raw} here, which this setting can't be. It may not mean the same on your model.`);
   return { value: decode(w, raw), raw, inRange: valid, writable: !blockedReason, blockedReason };
@@ -165,7 +188,7 @@ async function relationRefusal(client, profile, w, target) {
   for (const [names, ok, word] of [[list(w.below), (a, b) => a < b, 'below'], [list(w.above), (a, b) => a > b, 'above']]) {
     for (const name of names) {
       const other = profile.writable_registers.find(o => o.name === name);
-      const v = decode(other, await client.read(addressOf(other)));
+      const v = decode(other, await readRegister(client, other));
       if (!ok(target, v)) return `Must be ${word} ${other.label} (${v}${other.unit ? ' ' + other.unit : ''})`;
     }
   }
@@ -188,21 +211,21 @@ async function change(client, profile, w, { value, expected }, mayWrite = () => 
   if (expected !== undefined && expected !== null && expected !== '' && String(expected) !== String(now.value)) {
     return { success: false, before, current: now.value, error: `It changed since you looked: it is now ${now.value}${w.unit ? ' ' + w.unit : ''}. Check it and try again.` };
   }
-  const word = (now.raw & ~maskOf(w) & WORD) | bits;   // the register's other bits as they were
+  const word = ((now.raw & ~maskOf(w) & fullOf(w)) | bits) >>> 0;   // the register's other bits as they were
   if (word === now.raw) return { success: true, before, value: now.value, unchanged: true };
   const crossed = await relationRefusal(client, profile, w, decode(w, word));
   if (crossed) return { success: false, before, error: crossed };
   if (!mayWrite()) return { success: false, before, error: 'Changing device settings was turned off' };
 
   // From here an error doesn't say whether the device took the change.
-  try { await client.write(addressOf(w), word); }
+  try { await writeRegister(client, w, word); }
   catch (e) {
     // The device's own refusal (a Modbus exception) is the one certain answer.
     if (/modbus exception/i.test(e.message)) return { success: false, before, error: `The device refused the change (${e.message})` };
     return { success: false, before, written: true, status: 'sent_unverified', error: `The change may have been sent: ${e.message}. Read it again before trying again.` };
   }
   let back;
-  try { back = await client.read(addressOf(w)); }
+  try { back = await readRegister(client, w); }
   catch (e) { return { success: false, before, written: true, status: 'sent_unverified', error: `The change was sent, but reading it back failed (${e.message}). Read it again to check.` }; }
   if (back !== word) {
     return { success: false, before, written: true, status: 'mismatch', value: decode(w, back), error: `The device now reports ${decode(w, back)}${w.unit ? ' ' + w.unit : ''}, not the new value. It may have refused or limited it.` };

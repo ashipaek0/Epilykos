@@ -284,7 +284,7 @@ function settingRow(dev, s) {
         text: cutsPower ? `${dev.name}: the pack stops supplying power, so everything it powers goes off now (possibly including this system). You may need to reach the pack to turn it back on.`
           : isClock ? `${dev.name}: its clock is set to the time on the system Epilykos runs on.`
           : isSwitch ? `${dev.name}: ${s.label.toLowerCase()} goes from ${show(shown)} to ${show(wanted)} straight away.${caution}`
-            : `${dev.name}: from ${show(shown)} to ${show(wanted)}. The inverter starts using it straight away.${caution}`,
+            : `${dev.name}: from ${show(shown)} to ${show(wanted)}. The ${dev.kind === 'bms-wired' ? 'battery' : 'inverter'} starts using it straight away.${caution}`,
         ok: isSwitch ? `Turn ${show(wanted).toLowerCase()}` : 'Change', danger: true,
         check: cutsPower ? 'I understand this cuts the power this battery supplies' : caution ? 'I understand what this can do' : ''
       });

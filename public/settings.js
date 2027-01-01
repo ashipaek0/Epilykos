@@ -2650,11 +2650,12 @@ function renderBmsWiredDevice(device, idx) {
     if (unitInput) {
       const unitBox = unitInput.closest('.dt-fld') || unitInput;
       unitBox.style.display = (p && ['jbd', 'jk-rs485'].includes(p.protocol)) ? 'none' : '';
-      const unitName = (p && p.protocol === 'pace-v25') ? 'Pack address' : 'Unit ID';
+      const isJk = !!p && /^jk-/.test(p.protocol);
+      const unitName = (p && p.protocol === 'pace-v25') ? 'Pack address' : isJk ? 'BMS address' : 'Unit ID';
       const unitText = unitBox.querySelector('span');
       if (unitText) unitText.textContent = unitName;
       else unitInput.setAttribute('aria-label', unitName);
-      unitInput.title = (p && p.protocol === 'pace-v25') ? 'Pack address (DIP switch, usually 1)' : 'Modbus Unit ID';
+      unitInput.title = (p && p.protocol === 'pace-v25') ? 'Pack address (DIP switch, usually 1)' : isJk ? 'The address set on the BMS (1 to 15)' : 'Modbus Unit ID';
     }
     if (!userChange || !p || !p.defaults) return;
     const d = p.defaults;
