@@ -1,26 +1,44 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "53136496492.1",
-    "version": "1.3.27-dev+870c6d9",
-    "commit": "870c6d93502aaf13556f3adb9103775f66737f3c",
-    "digest": "sha256:e952df1fde31ba6c02fb7f9ad57aa81807f018394ee1330c227d5b9ce1f35568",
+    "buildId": "53142344628.1",
+    "version": "1.3.27-dev+bd558d9",
+    "commit": "bd558d981fae6117a64f93086cbbe4ca7abb540e",
+    "digest": "sha256:9e5818f17736cfcd5e06ab7115e1e6a51a2bd2ed4219415f3b7311ef22070416",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2027-01-01T12:10:43Z",
+    "builtAt": "2027-01-01T13:04:06Z",
     "kind": "release",
     "notes": [
-      "Add JK-BMS settings, named alarms and firmware over Bluetooth",
-      "Add JK-BMS over RS485 Modbus and over CAN"
+      "List every Bluetooth battery type, and remove the placeholder wired profile"
     ],
     "attestation": {
-      "id": "89765169",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/89765169",
+      "id": "89778499",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/89778499",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:e952df1fde31ba6c02fb7f9ad57aa81807f018394ee1330c227d5b9ce1f35568"
+      "subject": "irunmole/epilykos@sha256:9e5818f17736cfcd5e06ab7115e1e6a51a2bd2ed4219415f3b7311ef22070416"
     }
   },
   "history": [
+    {
+      "buildId": "53142344628.1",
+      "version": "1.3.27-dev+bd558d9",
+      "commit": "bd558d981fae6117a64f93086cbbe4ca7abb540e",
+      "digest": "sha256:9e5818f17736cfcd5e06ab7115e1e6a51a2bd2ed4219415f3b7311ef22070416",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2027-01-01T13:04:06Z",
+      "kind": "release",
+      "notes": [
+        "List every Bluetooth battery type, and remove the placeholder wired profile"
+      ],
+      "attestation": {
+        "id": "89778499",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/89778499",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:9e5818f17736cfcd5e06ab7115e1e6a51a2bd2ed4219415f3b7311ef22070416"
+      }
+    },
     {
       "buildId": "53136496492.1",
       "version": "1.3.27-dev+870c6d9",
@@ -581,25 +599,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:ff8f7dadf32b9ab843e376ee80c43868149e6659dc82d85ae7953f92681b33a0"
-      }
-    },
-    {
-      "buildId": "47852406795.1",
-      "version": "1.3.18-dev+a301127",
-      "commit": "a301127d720c4a0d5a6edef164f1a6ac71184bc3",
-      "digest": "sha256:daa42a78b884acac7fef9e63501407252a87cde2d3743ef8f8543ed09ad12fa5",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-07T15:18:40Z",
-      "kind": "release",
-      "notes": [
-        "Call the forecast peak \"Peak solar output\" and say when it is expected"
-      ],
-      "attestation": {
-        "id": "77568484",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/77568484",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:daa42a78b884acac7fef9e63501407252a87cde2d3743ef8f8543ed09ad12fa5"
       }
     }
   ]
