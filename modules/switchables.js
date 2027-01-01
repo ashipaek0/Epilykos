@@ -73,7 +73,7 @@ function deviceSettingEntities() {
   for (const d of devices) {
     for (const s of d.settings || []) {
       const deviceKind = s.type === 'switch' ? 'switch' : s.type === 'select' ? 'select' : s.type === 'number' ? 'number' : null;
-      if (!deviceKind) continue;   // times of day have no control card
+      if (!deviceKind || s.caution) continue;   // times of day have no control card; a setting with a warning is changed on the Controls page
       const entry = { source: 'device', device: d.name, entity: s.name, metric: '', deviceKind, action: null, selectAction: null, setAction: null,
         group: `Inverter and battery · ${d.name}`, label: s.label || s.name, unit: s.unit || '' };
       if (deviceKind === 'number') Object.assign(entry, { min: s.min, max: s.max, step: s.step });

@@ -66,6 +66,17 @@ assert.ok(has(withSettings([setting()], { write_function: 5 }), /6 or 16/));
 assert.ok(has(withSettings([setting({ max: undefined })]), /min, max, step and scale/));
 assert.ok(has(withSettings([setting({ kind: 'bitfield' })]), /needs mask/));
 assert.ok(has(withSettings([setting({ kind: 'enum' })]), /needs options/));
+assert.ok(has(withSettings([setting({ kind: 'time_hhmm', step_minutes: 7 })]), /divide an hour/));
+assert.ok(has(withSettings([setting({ step_minutes: 5 })]), /divide an hour/));
+{
+  const entry = o => ({ ...good().registers[0], ...o });
+  const regs = list => ({ ...good(), registers: list });
+  const split = entry({ metric: 'total', address: 78, type: 'uint32', gap: 1 });
+  assert.equal(checkProfile(regs([split, entry({ metric: 'between', address: 79, type: 'uint16' })])).length, 0, 'what lies between is not the total\'s');
+  assert.ok(has(regs([split, entry({ metric: 'inside', address: 80, type: 'uint16' })]), /shares address 80/));
+  assert.ok(has(regs([entry({ type: 'uint16', gap: 1 })]), /gap is for/));
+  assert.ok(has(regs([entry({ type: 'uint32', mask: 15 })]), /mask is for/));
+}
 assert.ok(has(withSettings([setting({ register: 'x' })]), /address from 0 to 65535/));
 assert.ok(has(withSettings([setting({ description: '' })]), /label and a description/));
 assert.ok(has(withSettings([setting({ below: 'gone' })]), /not in the list/));

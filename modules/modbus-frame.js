@@ -49,15 +49,17 @@ function buildModbusWriteRequest(unitId, startAddr, value) {
 }
 
 /** Build a Modbus RTU "write multiple registers" request (FC 0x10) for one register: some devices take no FC 0x06. */
-function buildModbusWriteMultipleRequest(unitId, startAddr, value) {
-  const buf = Buffer.alloc(11);
+function buildModbusWriteMultipleRequest(unitId, startAddr, values) {
+  const words = [].concat(values);
+  const end = 7 + words.length * 2;
+  const buf = Buffer.alloc(end + 2);
   buf[0] = unitId;
   buf[1] = 0x10;
   buf.writeUInt16BE(startAddr, 2);
-  buf.writeUInt16BE(1, 4);   // registers
-  buf[6] = 2;                // bytes
-  buf.writeUInt16BE(value & 0xFFFF, 7);
-  buf.writeUInt16LE(modbusCrc16(buf.slice(0, 9)), 9);
+  buf.writeUInt16BE(words.length, 4);   // registers
+  buf[6] = words.length * 2;            // bytes
+  words.forEach((word, i) => buf.writeUInt16BE(word & 0xFFFF, 7 + i * 2));
+  buf.writeUInt16LE(modbusCrc16(buf.slice(0, end)), end);
   return buf;
 }
 

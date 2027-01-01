@@ -84,7 +84,7 @@ router.post('/change', controls.requireUnlocked, async (req, res) => {
   const b = body(req);
   const device = text(b.device), setting = text(b.setting, 64);
   if (!device || !setting) return res.status(400).json({ error: 'device and setting are required' });
-  const r = await controls.changeSetting({ device, setting, value: b.value, expected: b.expected }, req);
+  const r = await controls.changeSetting({ device, setting, value: b.value, expected: b.expected, confirmed: b.confirmed === true }, req);
   res.status(r.success ? 200 : (r.written ? 502 : 409)).json(r);
 });
 

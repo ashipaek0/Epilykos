@@ -124,9 +124,9 @@ function withConnection(device, fn) {
   });
 }
 
-/** Writes one register, with function 06, or 16 for a device whose profile says so (write_function). */
+/** Writes one register with function 06, or one or several with 16 for a device whose profile says so (write_function). */
 function writeWord(client, address, word, profile) {
-  return profile && profile.write_function === 16 ? client.writeRegisters(address, [word]) : client.writeSingleRegister(address, word);
+  return profile && profile.write_function === 16 ? client.writeRegisters(address, [].concat(word)) : client.writeSingleRegister(address, word);
 }
 
 /** A device's display name in the log. */
