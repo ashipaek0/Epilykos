@@ -199,6 +199,12 @@ function listDevices() {
       note,
     });
   }
+  const bmsWired = require('./bmsWired');
+  for (const d of wiredBatteries()) {
+    const profile = bmsWired.getProfileById(d.profile);
+    if (!registerSettings.handles(profile)) continue;   // the others have readings only
+    out.push({ name: d.name, kind: 'bms-wired', profile: d.profile, profileName: profile.name, transport: 'wired', settings: settingsOf(profile), rawWrites: false, rawReads: false, note: '' });
+  }
   let modbus = [];
   try { modbus = JSON.parse(getConfig('modbus_devices') || '[]').filter(d => d && d.enabled); } catch { modbus = []; }
   for (const d of modbus) {
@@ -218,6 +224,9 @@ const BMS_TYPE_KIND = { jbd_bms: 'jbd', jikong_bms: 'jk' };
 
 function bmsDevices() {
   try { return JSON.parse(getConfig('bms_devices') || '[]').filter(d => d && d.enabled && d.address && d.name); } catch { return []; }
+}
+function wiredBatteries() {
+  try { return JSON.parse(getConfig('bms_devices') || '[]').filter(d => d && d.enabled && d.transport === 'wired' && d.name && d.profile); } catch { return []; }
 }
 /** 'jbd' / 'jk' when the pack can be switched from here, else ''. */
 function bmsKindOf(d) {
@@ -378,11 +387,11 @@ function phocosChangeOutcome(result, base, req) {
 }
 
 /**
- * Reads or changes a setting kept in an ordinary Modbus register (modules/registerSettings.js), on the wired device or
- * the stick it belongs to: operation(client, profile, entry). A failure on the way comes back as { error }.
+ * Reads or changes a setting kept in an ordinary Modbus register (modules/registerSettings.js), on the wired device,
+ * battery or stick it belongs to: operation(client, profile, entry). A failure on the way comes back as { error }.
  */
 async function onRegister(dev, setting, operation) {
-  const source = require(dev.kind === 'modbus' ? './modbus' : './dongle');
+  const source = require({ modbus: './modbus', 'bms-wired': './bmsWired' }[dev.kind] || './dongle');
   try { return await source.withRegisterClient(dev.name, (client, profile) => operation(client, profile, profile.writable_registers.find(w => w.name === setting.name))); }
   catch (e) { return { success: false, error: e.message }; }
 }

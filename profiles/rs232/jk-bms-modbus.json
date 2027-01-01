@@ -1,0 +1,1196 @@
+{
+  "name": "JK-BMS Modbus (JK-PB inverter BMS)",
+  "description": "For JK-PB inverter BMS boards, and JK-B / JK-BD boards whose serial protocol is set to JK BMS RS485 Modbus.\n- Wiring: a USB-RS485 adapter on the BMS's RS485 port (not the port the inverter uses).\n- In the JK app set the serial protocol of that port to \"JK BMS RS485 Modbus\".\n- Unit ID: the board's address. On a JK-PB it is set by the DIP switches; use 1 to 15, not 0.\n- Several packs can share one RS485 line, each with its own address: add each as its own battery.\n- 115200 baud 8N1.\n- Current: positive=charge, negative=discharge.\n- Its settings can be changed on the Controls page.",
+  "source": "Jikong \"BMS RS485 Modbus protocol\" V1.1 (2024); byte addressing and alarm bits checked against syssi/esphome-jk-bms. Setting ranges: that project's, which are the JK app's. Not tested on a board here.",
+  "status": "unverified",
+  "protocol": "jk-modbus",
+  "transport": "rs232",
+  "defaults": {
+    "baud": 115200,
+    "dataBits": 8,
+    "stopBits": 1,
+    "parity": "none"
+  },
+  "default_unit_id": 1,
+  "identity": {
+    "register": "0x1400",
+    "allowed": {
+      "19019": "JK"
+    },
+    "name": "a JK BMS"
+  },
+  "capabilities": {
+    "write": true
+  },
+  "metrics": [
+    {
+      "name": "voltage",
+      "field": "voltage",
+      "label": "Pack Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "current",
+      "field": "current",
+      "label": "Current (+charge / −discharge)",
+      "unit": "A"
+    },
+    {
+      "name": "power",
+      "field": "power",
+      "label": "Power (+charge / −discharge)",
+      "unit": "W"
+    },
+    {
+      "name": "battery_level",
+      "field": "battery_level",
+      "label": "State of Charge",
+      "unit": "%"
+    },
+    {
+      "name": "battery_health",
+      "field": "battery_health",
+      "label": "State of Health",
+      "unit": "%"
+    },
+    {
+      "name": "cycle_charge",
+      "field": "cycle_charge",
+      "label": "Remaining Capacity",
+      "unit": "Ah"
+    },
+    {
+      "name": "actual_capacity",
+      "field": "actual_capacity",
+      "label": "Measured Full Capacity",
+      "unit": "Ah"
+    },
+    {
+      "name": "design_capacity",
+      "field": "design_capacity",
+      "label": "Nominal Capacity",
+      "unit": "Ah",
+      "record": "on_change"
+    },
+    {
+      "name": "cycles",
+      "field": "cycles",
+      "label": "Charge Cycles",
+      "unit": ""
+    },
+    {
+      "name": "total_charge",
+      "field": "total_charge",
+      "label": "Total Charge Cycled",
+      "unit": "Ah"
+    },
+    {
+      "name": "cell_count",
+      "field": "cell_count",
+      "label": "Cell Count",
+      "unit": "",
+      "record": "on_change"
+    },
+    {
+      "name": "max_cell_voltage",
+      "field": "max_cell_voltage",
+      "label": "Highest Cell Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "max_voltage_cell",
+      "field": "max_voltage_cell",
+      "label": "Highest Cell",
+      "unit": ""
+    },
+    {
+      "name": "min_cell_voltage",
+      "field": "min_cell_voltage",
+      "label": "Lowest Cell Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "min_voltage_cell",
+      "field": "min_voltage_cell",
+      "label": "Lowest Cell",
+      "unit": ""
+    },
+    {
+      "name": "average_cell_voltage",
+      "field": "average_cell_voltage",
+      "label": "Average Cell Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "delta_voltage",
+      "field": "delta_voltage",
+      "label": "Cell Voltage Difference",
+      "unit": "V"
+    },
+    {
+      "name": "temperature",
+      "field": "temperature",
+      "label": "Battery Temperature",
+      "unit": "°C"
+    },
+    {
+      "name": "temp_mosfet",
+      "field": "temp_mosfet",
+      "label": "MOSFET Temperature",
+      "unit": "°C"
+    },
+    {
+      "name": "temp_1",
+      "field": "temp_1",
+      "label": "Temperature 1",
+      "unit": "°C"
+    },
+    {
+      "name": "temp_2",
+      "field": "temp_2",
+      "label": "Temperature 2",
+      "unit": "°C"
+    },
+    {
+      "name": "temp_3",
+      "field": "temp_3",
+      "label": "Temperature 3",
+      "unit": "°C"
+    },
+    {
+      "name": "temp_4",
+      "field": "temp_4",
+      "label": "Temperature 4",
+      "unit": "°C"
+    },
+    {
+      "name": "temp_5",
+      "field": "temp_5",
+      "label": "Temperature 5",
+      "unit": "°C"
+    },
+    {
+      "name": "chrg_mosfet",
+      "field": "chrg_mosfet",
+      "label": "Charging Allowed",
+      "unit": ""
+    },
+    {
+      "name": "dischrg_mosfet",
+      "field": "dischrg_mosfet",
+      "label": "Discharging Allowed",
+      "unit": ""
+    },
+    {
+      "name": "balancer",
+      "field": "balancer",
+      "label": "Balancing Now",
+      "unit": ""
+    },
+    {
+      "name": "balance_state",
+      "field": "balance_state",
+      "label": "Balancer",
+      "unit": ""
+    },
+    {
+      "name": "balance_current",
+      "field": "balance_current",
+      "label": "Balance Current",
+      "unit": "A"
+    },
+    {
+      "name": "max_wire_resistance",
+      "field": "max_wire_resistance",
+      "label": "Highest Balance Wire Resistance",
+      "unit": "mΩ"
+    },
+    {
+      "name": "max_wire_resistance_cell",
+      "field": "max_wire_resistance_cell",
+      "label": "Cell with the Highest Wire Resistance",
+      "unit": ""
+    },
+    {
+      "name": "precharge",
+      "field": "precharge",
+      "label": "Pre-charging (0/1)",
+      "unit": ""
+    },
+    {
+      "name": "heater",
+      "field": "heater",
+      "label": "Heater (0/1)",
+      "unit": ""
+    },
+    {
+      "name": "heater_current",
+      "field": "heater_current",
+      "label": "Heater Current",
+      "unit": "A"
+    },
+    {
+      "name": "charger_plugged",
+      "field": "charger_plugged",
+      "label": "Charger Plugged In",
+      "unit": ""
+    },
+    {
+      "name": "battery_charging",
+      "field": "battery_charging",
+      "label": "Charging (0/1)",
+      "unit": ""
+    },
+    {
+      "name": "problem",
+      "field": "problem",
+      "label": "Problem (0/1)",
+      "unit": ""
+    },
+    {
+      "name": "problem_code",
+      "field": "problem_code",
+      "label": "Alarm Bits",
+      "unit": ""
+    },
+    {
+      "name": "alarms",
+      "field": "alarms",
+      "label": "Alarms",
+      "unit": ""
+    },
+    {
+      "name": "model",
+      "field": "model",
+      "label": "BMS Model",
+      "unit": "",
+      "record": "on_change"
+    },
+    {
+      "name": "hardware_version",
+      "field": "hardware_version",
+      "label": "Hardware Version",
+      "unit": "",
+      "record": "on_change"
+    },
+    {
+      "name": "software_version",
+      "field": "software_version",
+      "label": "Firmware Version",
+      "unit": "",
+      "record": "on_change"
+    },
+    {
+      "name": "power_on_count",
+      "field": "power_on_count",
+      "label": "Times Powered On",
+      "unit": "",
+      "record": "on_change"
+    },
+    {
+      "name": "runtime",
+      "field": "runtime",
+      "label": "Running Time",
+      "unit": "s"
+    },
+    {
+      "name": "cell_voltage_1",
+      "field": "cell_voltage_1",
+      "label": "Cell 1 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_2",
+      "field": "cell_voltage_2",
+      "label": "Cell 2 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_3",
+      "field": "cell_voltage_3",
+      "label": "Cell 3 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_4",
+      "field": "cell_voltage_4",
+      "label": "Cell 4 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_5",
+      "field": "cell_voltage_5",
+      "label": "Cell 5 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_6",
+      "field": "cell_voltage_6",
+      "label": "Cell 6 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_7",
+      "field": "cell_voltage_7",
+      "label": "Cell 7 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_8",
+      "field": "cell_voltage_8",
+      "label": "Cell 8 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_9",
+      "field": "cell_voltage_9",
+      "label": "Cell 9 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_10",
+      "field": "cell_voltage_10",
+      "label": "Cell 10 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_11",
+      "field": "cell_voltage_11",
+      "label": "Cell 11 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_12",
+      "field": "cell_voltage_12",
+      "label": "Cell 12 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_13",
+      "field": "cell_voltage_13",
+      "label": "Cell 13 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_14",
+      "field": "cell_voltage_14",
+      "label": "Cell 14 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_15",
+      "field": "cell_voltage_15",
+      "label": "Cell 15 Voltage",
+      "unit": "V"
+    },
+    {
+      "name": "cell_voltage_16",
+      "field": "cell_voltage_16",
+      "label": "Cell 16 Voltage",
+      "unit": "V"
+    }
+  ],
+  "writable_registers": [
+    {
+      "name": "charging",
+      "label": "Charging",
+      "register": "0x1070",
+      "kind": "bitfield",
+      "words": 2,
+      "group": "Switches",
+      "description": "Whether the pack accepts charge.",
+      "mask": 1
+    },
+    {
+      "name": "discharging",
+      "label": "Discharging",
+      "register": "0x1074",
+      "kind": "bitfield",
+      "words": 2,
+      "group": "Switches",
+      "description": "Whether the pack supplies power. Off cuts everything this battery powers.",
+      "mask": 1
+    },
+    {
+      "name": "balancing",
+      "label": "Balancing",
+      "register": "0x1078",
+      "kind": "bitfield",
+      "words": 2,
+      "group": "Switches",
+      "description": "Whether the board evens out the cells when they drift apart.",
+      "mask": 1
+    },
+    {
+      "name": "recommended_charge_voltage",
+      "label": "Charge voltage per cell",
+      "register": "0x1020",
+      "kind": "value",
+      "words": 2,
+      "group": "Charging",
+      "description": "What the BMS asks the inverter to charge to, per cell. It only matters when the inverter takes its charging limits from the BMS.",
+      "min": 1.2,
+      "max": 4.35,
+      "below": "cell_overvoltage",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "recommended_float_voltage",
+      "label": "Float voltage per cell",
+      "register": "0x1024",
+      "kind": "value",
+      "words": 2,
+      "group": "Charging",
+      "description": "What the BMS asks the inverter to hold once the pack is full, per cell. It needs \"Float charging\" on.",
+      "min": 1.2,
+      "max": 4.35,
+      "below": "cell_overvoltage",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "charging_float_mode",
+      "label": "Float charging",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Charging",
+      "description": "After a full charge, ask the inverter for the lower float voltage.",
+      "mask": 512
+    },
+    {
+      "name": "charge_voltage_time",
+      "label": "Time at the charge voltage",
+      "register": "0x1504",
+      "kind": "value",
+      "group": "Charging",
+      "description": "How long the charge voltage is held.",
+      "unit": "h",
+      "min": 0,
+      "max": 25.5,
+      "step": 0.1,
+      "scale": 0.1,
+      "mask": 65280
+    },
+    {
+      "name": "float_voltage_time",
+      "label": "Time at the float voltage",
+      "register": "0x1504",
+      "kind": "value",
+      "group": "Charging",
+      "description": "How long the float voltage is held.",
+      "unit": "h",
+      "min": 0,
+      "max": 25.5,
+      "step": 0.1,
+      "scale": 0.1,
+      "mask": 255
+    },
+    {
+      "name": "balance_trigger",
+      "label": "Balance when cells differ by",
+      "register": "0x1014",
+      "kind": "value",
+      "words": 2,
+      "group": "Balancing",
+      "description": "Balancing starts once the highest and lowest cell are this far apart. JK suggests 0.005 V for packs over 50 Ah and 0.010 V for smaller ones.",
+      "min": 0.003,
+      "max": 1,
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "balance_start_voltage",
+      "label": "Balance above",
+      "register": "0x1084",
+      "kind": "value",
+      "words": 2,
+      "group": "Balancing",
+      "description": "Cells are only balanced above this voltage.",
+      "min": 1.2,
+      "max": 4.25,
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "max_balance_current",
+      "label": "Most balance current",
+      "register": "0x1048",
+      "kind": "value",
+      "words": 2,
+      "group": "Balancing",
+      "description": "JK advises no more than a tenth of the pack's Ah (2 A for 20 Ah).",
+      "unit": "A",
+      "min": 0.3,
+      "max": 15,
+      "step": 0.1,
+      "scale": 0.001
+    },
+    {
+      "name": "cell_overvoltage",
+      "label": "Cell over-voltage",
+      "register": "0x100C",
+      "kind": "value",
+      "words": 2,
+      "group": "Cell voltage limits",
+      "description": "Charging stops when any cell goes over this.",
+      "caution": "A wrong limit can damage the cells, or cut the power when nothing is wrong. Use the figures from the cells' data sheet.",
+      "min": 1.2,
+      "max": 4.35,
+      "above": "cell_overvoltage_recovery",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "cell_overvoltage_recovery",
+      "label": "Cell over-voltage recovery",
+      "register": "0x1010",
+      "kind": "value",
+      "words": 2,
+      "group": "Cell voltage limits",
+      "description": "Charging is allowed again once every cell is under this.",
+      "caution": "A wrong limit can damage the cells, or cut the power when nothing is wrong. Use the figures from the cells' data sheet.",
+      "min": 1.2,
+      "max": 4.35,
+      "below": "cell_overvoltage",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "cell_undervoltage",
+      "label": "Cell under-voltage",
+      "register": "0x1004",
+      "kind": "value",
+      "words": 2,
+      "group": "Cell voltage limits",
+      "description": "The power is cut when any cell goes under this.",
+      "caution": "A wrong limit can damage the cells, or cut the power when nothing is wrong. Use the figures from the cells' data sheet.",
+      "min": 1.2,
+      "max": 4.35,
+      "below": "cell_undervoltage_recovery",
+      "above": "power_off_voltage",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "cell_undervoltage_recovery",
+      "label": "Cell under-voltage recovery",
+      "register": "0x1008",
+      "kind": "value",
+      "words": 2,
+      "group": "Cell voltage limits",
+      "description": "Power comes back once every cell is over this.",
+      "caution": "A wrong limit can damage the cells, or cut the power when nothing is wrong. Use the figures from the cells' data sheet.",
+      "min": 1.2,
+      "max": 4.35,
+      "above": "cell_undervoltage",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "power_off_voltage",
+      "label": "Shut-down voltage",
+      "register": "0x1028",
+      "kind": "value",
+      "words": 2,
+      "group": "Cell voltage limits",
+      "description": "The board turns itself off when the highest cell is under this. It must be below the under-voltage limit.",
+      "caution": "Once it has shut down, the board has to be woken by hand or by a charger.",
+      "min": 1.2,
+      "max": 4.35,
+      "below": "cell_undervoltage",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "soc_100_voltage",
+      "label": "Cell voltage at 100%",
+      "register": "0x1018",
+      "kind": "value",
+      "words": 2,
+      "group": "Cell voltage limits",
+      "description": "A cell at this voltage counts as full. Slightly below the over-voltage limit.",
+      "caution": "The charge level will be wrong if this does not suit the cells.",
+      "min": 1.2,
+      "max": 4.35,
+      "above": "soc_0_voltage",
+      "below": "cell_overvoltage",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "soc_0_voltage",
+      "label": "Cell voltage at 0%",
+      "register": "0x101C",
+      "kind": "value",
+      "words": 2,
+      "group": "Cell voltage limits",
+      "description": "A cell at this voltage counts as empty. Slightly above the under-voltage limit.",
+      "caution": "The charge level will be wrong if this does not suit the cells.",
+      "min": 1.2,
+      "max": 4.35,
+      "below": "soc_100_voltage",
+      "above": "cell_undervoltage",
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "max_charge_current",
+      "label": "Charge current limit",
+      "register": "0x102C",
+      "kind": "value",
+      "words": 2,
+      "group": "Current limits",
+      "description": "Charging stops when it is over this for longer than the delay. It is a limit that trips, not one the charger follows.",
+      "caution": "Too high and the board, cables or cells can overheat; too low and the power cuts out under normal use.",
+      "unit": "A",
+      "min": 1,
+      "max": 600,
+      "step": 0.1,
+      "scale": 0.001
+    },
+    {
+      "name": "charge_overcurrent_delay",
+      "label": "Charge over-current delay",
+      "register": "0x1030",
+      "kind": "value",
+      "words": 2,
+      "group": "Current limits",
+      "description": "How long the charge current may be over the limit.",
+      "caution": "Too high and the board, cables or cells can overheat; too low and the power cuts out under normal use.",
+      "unit": "s",
+      "min": 2,
+      "max": 600,
+      "step": 1
+    },
+    {
+      "name": "charge_overcurrent_release",
+      "label": "Charge over-current release",
+      "register": "0x1034",
+      "kind": "value",
+      "words": 2,
+      "group": "Current limits",
+      "description": "How long charging then stays off.",
+      "caution": "Too high and the board, cables or cells can overheat; too low and the power cuts out under normal use.",
+      "unit": "s",
+      "min": 2,
+      "max": 600,
+      "step": 1
+    },
+    {
+      "name": "max_discharge_current",
+      "label": "Discharge current limit",
+      "register": "0x1038",
+      "kind": "value",
+      "words": 2,
+      "group": "Current limits",
+      "description": "The power is cut when it is over this for longer than the delay.",
+      "caution": "Too high and the board, cables or cells can overheat; too low and the power cuts out under normal use.",
+      "unit": "A",
+      "min": 1,
+      "max": 1200,
+      "step": 0.1,
+      "scale": 0.001
+    },
+    {
+      "name": "discharge_overcurrent_delay",
+      "label": "Discharge over-current delay",
+      "register": "0x103C",
+      "kind": "value",
+      "words": 2,
+      "group": "Current limits",
+      "description": "How long the discharge current may be over the limit.",
+      "caution": "Too high and the board, cables or cells can overheat; too low and the power cuts out under normal use.",
+      "unit": "s",
+      "min": 2,
+      "max": 600,
+      "step": 1
+    },
+    {
+      "name": "discharge_overcurrent_release",
+      "label": "Discharge over-current release",
+      "register": "0x1040",
+      "kind": "value",
+      "words": 2,
+      "group": "Current limits",
+      "description": "How long the power then stays off.",
+      "caution": "Too high and the board, cables or cells can overheat; too low and the power cuts out under normal use.",
+      "unit": "s",
+      "min": 2,
+      "max": 600,
+      "step": 1
+    },
+    {
+      "name": "short_circuit_delay",
+      "label": "Short-circuit delay",
+      "register": "0x1080",
+      "kind": "value",
+      "words": 2,
+      "group": "Current limits",
+      "description": "How long a short circuit may last before the power is cut. JK advises leaving it as it came.",
+      "caution": "Too long and a short circuit can destroy the board.",
+      "unit": "µs",
+      "min": 1,
+      "max": 1000000,
+      "step": 1
+    },
+    {
+      "name": "short_circuit_release",
+      "label": "Short-circuit release",
+      "register": "0x1044",
+      "kind": "value",
+      "words": 2,
+      "group": "Current limits",
+      "description": "How long the power stays off after a short circuit.",
+      "caution": "Too high and the board, cables or cells can overheat; too low and the power cuts out under normal use.",
+      "unit": "s",
+      "min": 2,
+      "max": 600,
+      "step": 1
+    },
+    {
+      "name": "charge_overtemperature",
+      "label": "Too hot to charge",
+      "register": "0x104C",
+      "kind": "value",
+      "words": 2,
+      "group": "Temperature limits",
+      "description": "Charging stops above this.",
+      "caution": "Charging or using cells outside the temperatures they are made for damages them, and can be dangerous.",
+      "min": 30,
+      "max": 80,
+      "unit": "°C",
+      "step": 0.1,
+      "scale": 0.1,
+      "signed": true,
+      "above": "charge_overtemperature_recovery"
+    },
+    {
+      "name": "charge_overtemperature_recovery",
+      "label": "Too hot to charge: recovery",
+      "register": "0x1050",
+      "kind": "value",
+      "words": 2,
+      "group": "Temperature limits",
+      "description": "Charging is allowed again below this.",
+      "caution": "Charging or using cells outside the temperatures they are made for damages them, and can be dangerous.",
+      "min": 30,
+      "max": 80,
+      "unit": "°C",
+      "step": 0.1,
+      "scale": 0.1,
+      "signed": true,
+      "below": "charge_overtemperature"
+    },
+    {
+      "name": "discharge_overtemperature",
+      "label": "Too hot to discharge",
+      "register": "0x1054",
+      "kind": "value",
+      "words": 2,
+      "group": "Temperature limits",
+      "description": "The power is cut above this.",
+      "caution": "Charging or using cells outside the temperatures they are made for damages them, and can be dangerous.",
+      "min": 30,
+      "max": 80,
+      "unit": "°C",
+      "step": 0.1,
+      "scale": 0.1,
+      "signed": true,
+      "above": "discharge_overtemperature_recovery"
+    },
+    {
+      "name": "discharge_overtemperature_recovery",
+      "label": "Too hot to discharge: recovery",
+      "register": "0x1058",
+      "kind": "value",
+      "words": 2,
+      "group": "Temperature limits",
+      "description": "Power comes back below this.",
+      "caution": "Charging or using cells outside the temperatures they are made for damages them, and can be dangerous.",
+      "min": 30,
+      "max": 80,
+      "unit": "°C",
+      "step": 0.1,
+      "scale": 0.1,
+      "signed": true,
+      "below": "discharge_overtemperature"
+    },
+    {
+      "name": "charge_undertemperature",
+      "label": "Too cold to charge",
+      "register": "0x105C",
+      "kind": "value",
+      "words": 2,
+      "group": "Temperature limits",
+      "description": "Charging stops below this. On a board with a heater, the heater comes on.",
+      "caution": "Charging or using cells outside the temperatures they are made for damages them, and can be dangerous.",
+      "min": -45,
+      "max": 20,
+      "unit": "°C",
+      "step": 0.1,
+      "scale": 0.1,
+      "signed": true,
+      "below": "charge_undertemperature_recovery"
+    },
+    {
+      "name": "charge_undertemperature_recovery",
+      "label": "Too cold to charge: recovery",
+      "register": "0x1060",
+      "kind": "value",
+      "words": 2,
+      "group": "Temperature limits",
+      "description": "Charging is allowed again above this.",
+      "caution": "Charging or using cells outside the temperatures they are made for damages them, and can be dangerous.",
+      "min": -45,
+      "max": 20,
+      "unit": "°C",
+      "step": 0.1,
+      "scale": 0.1,
+      "signed": true,
+      "above": "charge_undertemperature"
+    },
+    {
+      "name": "cell_count",
+      "label": "Number of cells",
+      "register": "0x106C",
+      "kind": "value",
+      "words": 2,
+      "group": "The pack",
+      "description": "How many cells in series the pack has.",
+      "caution": "With the wrong number the board raises an alarm and cuts the power.",
+      "unit": "",
+      "min": 2,
+      "max": 32,
+      "step": 1
+    },
+    {
+      "name": "design_capacity",
+      "label": "Nominal capacity",
+      "register": "0x107C",
+      "kind": "value",
+      "words": 2,
+      "group": "The pack",
+      "description": "The pack's rated capacity.",
+      "caution": "The charge level can be wrong until the next full discharge and charge.",
+      "unit": "Ah",
+      "min": 2,
+      "max": 20000,
+      "step": 1,
+      "scale": 0.001
+    },
+    {
+      "name": "precharge_time",
+      "label": "Pre-charge time",
+      "register": "0x110C",
+      "kind": "value",
+      "words": 2,
+      "group": "The pack",
+      "description": "How long the inverter's capacitors are charged gently before the power is switched on, on boards that do this.",
+      "unit": "s",
+      "min": 0,
+      "max": 255,
+      "step": 1
+    },
+    {
+      "name": "smart_sleep",
+      "label": "Smart sleep",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Sleep",
+      "description": "Let the board go to sleep when the pack is low and unused.",
+      "mask": 64
+    },
+    {
+      "name": "smart_sleep_voltage",
+      "label": "Smart sleep voltage",
+      "register": "0x1000",
+      "kind": "value",
+      "words": 2,
+      "group": "Sleep",
+      "description": "The board sleeps when the highest cell stays under this with no current flowing.",
+      "min": 0.003,
+      "max": 4.35,
+      "unit": "V",
+      "step": 0.001,
+      "scale": 0.001
+    },
+    {
+      "name": "smart_sleep_time",
+      "label": "Smart sleep after",
+      "register": "0x1118",
+      "kind": "value",
+      "group": "Sleep",
+      "description": "How long that has to last.",
+      "unit": "h",
+      "min": 1,
+      "max": 100,
+      "step": 1,
+      "mask": 65280
+    },
+    {
+      "name": "dry_contact_1_trigger",
+      "label": "Dry contact 1: on when",
+      "register": "0x14E4",
+      "kind": "enum",
+      "group": "Dry contacts and buzzer",
+      "description": "What makes it switch on. Set the two values below for the new choice straight after.",
+      "caution": "Whatever is wired to this contact (a generator, a charger, a siren) can start or stop straight away.",
+      "mask": 255,
+      "options": {
+        "0": "Off",
+        "1": "Charge level low",
+        "2": "Pack voltage high",
+        "3": "Pack voltage low",
+        "4": "Cell voltage high",
+        "5": "Cell voltage low",
+        "6": "Charge current high",
+        "7": "Discharge current high",
+        "8": "Battery hot",
+        "9": "MOSFETs hot",
+        "10": "Any alarm",
+        "11": "Battery cold"
+      }
+    },
+    {
+      "name": "dry_contact_1_on_value",
+      "label": "Dry contact 1: on at",
+      "register": "0x14F0",
+      "kind": "value",
+      "words": 2,
+      "group": "Dry contacts and buzzer",
+      "description": "In % for the charge level, mV for voltages, mA for currents and °C for temperatures. For example 25 turns it on when the charge level falls to 25%.",
+      "caution": "Whatever is wired to this contact (a generator, a charger, a siren) can start or stop straight away.",
+      "unit": "",
+      "min": -50,
+      "max": 1000000,
+      "step": 1,
+      "signed": true
+    },
+    {
+      "name": "dry_contact_1_off_value",
+      "label": "Dry contact 1: off at",
+      "register": "0x14F4",
+      "kind": "value",
+      "words": 2,
+      "group": "Dry contacts and buzzer",
+      "description": "In % for the charge level, mV for voltages, mA for currents and °C for temperatures. Above \"on at\" when it guards against something low or cold, below it when it guards against something high or hot.",
+      "caution": "Whatever is wired to this contact (a generator, a charger, a siren) can start or stop straight away.",
+      "unit": "",
+      "min": -50,
+      "max": 1000000,
+      "step": 1,
+      "signed": true
+    },
+    {
+      "name": "dry_contact_2_trigger",
+      "label": "Dry contact 2: on when",
+      "register": "0x14E6",
+      "kind": "enum",
+      "group": "Dry contacts and buzzer",
+      "description": "What makes it switch on. Set the two values below for the new choice straight after.",
+      "caution": "Whatever is wired to this contact (a generator, a charger, a siren) can start or stop straight away.",
+      "mask": 65280,
+      "options": {
+        "0": "Off",
+        "256": "Charge level low",
+        "512": "Pack voltage high",
+        "768": "Pack voltage low",
+        "1024": "Cell voltage high",
+        "1280": "Cell voltage low",
+        "1536": "Charge current high",
+        "1792": "Discharge current high",
+        "2048": "Battery hot",
+        "2304": "MOSFETs hot",
+        "2560": "Any alarm",
+        "2816": "Battery cold"
+      }
+    },
+    {
+      "name": "dry_contact_2_on_value",
+      "label": "Dry contact 2: on at",
+      "register": "0x14F8",
+      "kind": "value",
+      "words": 2,
+      "group": "Dry contacts and buzzer",
+      "description": "In % for the charge level, mV for voltages, mA for currents and °C for temperatures. For example 25 turns it on when the charge level falls to 25%.",
+      "caution": "Whatever is wired to this contact (a generator, a charger, a siren) can start or stop straight away.",
+      "unit": "",
+      "min": -50,
+      "max": 1000000,
+      "step": 1,
+      "signed": true
+    },
+    {
+      "name": "dry_contact_2_off_value",
+      "label": "Dry contact 2: off at",
+      "register": "0x14FC",
+      "kind": "value",
+      "words": 2,
+      "group": "Dry contacts and buzzer",
+      "description": "In % for the charge level, mV for voltages, mA for currents and °C for temperatures. Above \"on at\" when it guards against something low or cold, below it when it guards against something high or hot.",
+      "caution": "Whatever is wired to this contact (a generator, a charger, a siren) can start or stop straight away.",
+      "unit": "",
+      "min": -50,
+      "max": 1000000,
+      "step": 1,
+      "signed": true
+    },
+    {
+      "name": "buzzer_trigger",
+      "label": "Display buzzer: on when",
+      "register": "0x14E4",
+      "kind": "enum",
+      "group": "Dry contacts and buzzer",
+      "description": "What makes it switch on. Set the two values below for the new choice straight after.",
+      "caution": "With the wrong values the buzzer may stay silent when something is wrong.",
+      "mask": 65280,
+      "options": {
+        "0": "Off",
+        "256": "Charge level low",
+        "512": "Pack voltage high",
+        "768": "Pack voltage low",
+        "1024": "Cell voltage high",
+        "1280": "Cell voltage low",
+        "1536": "Charge current high",
+        "1792": "Discharge current high",
+        "2048": "Battery hot",
+        "2304": "MOSFETs hot",
+        "2560": "Any alarm",
+        "2816": "Battery cold"
+      }
+    },
+    {
+      "name": "buzzer_on_value",
+      "label": "Display buzzer: on at",
+      "register": "0x14E8",
+      "kind": "value",
+      "words": 2,
+      "group": "Dry contacts and buzzer",
+      "description": "In % for the charge level, mV for voltages, mA for currents and °C for temperatures. For example 25 turns it on when the charge level falls to 25%.",
+      "caution": "With the wrong values the buzzer may stay silent when something is wrong.",
+      "unit": "",
+      "min": -50,
+      "max": 1000000,
+      "step": 1,
+      "signed": true
+    },
+    {
+      "name": "buzzer_off_value",
+      "label": "Display buzzer: off at",
+      "register": "0x14EC",
+      "kind": "value",
+      "words": 2,
+      "group": "Dry contacts and buzzer",
+      "description": "In % for the charge level, mV for voltages, mA for currents and °C for temperatures. Above \"on at\" when it guards against something low or cold, below it when it guards against something high or hot.",
+      "caution": "With the wrong values the buzzer may stay silent when something is wrong.",
+      "unit": "",
+      "min": -50,
+      "max": 1000000,
+      "step": 1,
+      "signed": true
+    },
+    {
+      "name": "heating",
+      "label": "Heating",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Options",
+      "description": "Let the board run its heater when the pack is too cold to charge, on boards that have one.",
+      "mask": 1
+    },
+    {
+      "name": "display_always_on",
+      "label": "Display always on",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Options",
+      "description": "Keep the display's light on.",
+      "mask": 16
+    },
+    {
+      "name": "timed_log",
+      "label": "Keep a timed log",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Options",
+      "description": "Let the board store its readings at regular times.",
+      "mask": 256
+    },
+    {
+      "name": "charger_recognition",
+      "label": "Only charge from the special charger",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Options",
+      "description": "Charging is only allowed while the board recognises its own charger.",
+      "caution": "With no such charger the pack stops charging.",
+      "mask": 32
+    },
+    {
+      "name": "parallel_limit_off",
+      "label": "Turn off the parallel current limiter",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Options",
+      "description": "For packs in parallel: stop limiting the charge current between them.",
+      "caution": "A full pack can push a very high current into an empty one.",
+      "mask": 128
+    },
+    {
+      "name": "temperature_sensors_ignored",
+      "label": "Ignore the temperature sensors",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Options",
+      "description": "For a pack with a broken sensor: every temperature alarm is ignored.",
+      "caution": "The pack is then no longer protected from heat or cold.",
+      "mask": 2
+    },
+    {
+      "name": "gps_heartbeat",
+      "label": "Cut off without the GPS tracker",
+      "register": "0x1114",
+      "kind": "bitfield",
+      "group": "Options",
+      "description": "The pack turns off when its GPS tracker has been gone for 24 hours.",
+      "caution": "Without a tracker, the power is cut after 24 hours.",
+      "mask": 4
+    },
+    {
+      "name": "shared_port",
+      "label": "Shared port carries",
+      "register": "0x1114",
+      "kind": "enum",
+      "group": "Options",
+      "description": "On boards with one port for both.",
+      "caution": "If Epilykos or the inverter uses this port, changing it cuts that connection, and only the JK app can change it back.",
+      "mask": 8,
+      "options": {
+        "0": "CAN",
+        "8": "RS485"
+      }
+    },
+    {
+      "name": "clock",
+      "label": "Clock",
+      "register": "0x1612",
+      "kind": "clock",
+      "group": "Options",
+      "description": "The board's date and time, used in its own log.",
+      "since": 2020,
+      "read_register": "0x1300"
+    }
+  ]
+}
