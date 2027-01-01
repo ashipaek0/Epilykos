@@ -2395,6 +2395,29 @@ function buildBmsDeviceList(devices) {
   if (bmsScanInterval) { clearInterval(bmsScanInterval); bmsScanInterval = null; }
   devices.forEach((dev, idx) => renderBmsDevice(dev, idx));
 }
+// Every battery type the Bluetooth library reads: its module names in the version pinned in modules/ble/requirements.txt
+// (test/bms-type-list.test.js says when that changes).
+const BMS_TYPES_COMMON = [['jbd_bms', 'JBD / Jiabaida / Xiaoxiang'], ['jikong_bms', 'JK-BMS (Jikong)'], ['daly_bms', 'Daly'], ['seplos_bms', 'Seplos'], ['ant_bms', 'ANT'], ['pace_bms', 'PACE (PACEEX app)']];
+const BMS_TYPES_OTHER = [
+  ['x123smart_bms', '123\\SmartBMS (123electric, generation 3)'], ['abc_bms', 'ABC-BMS'], ['ag_bms', 'AG Automotive'], ['ant_leg_bms', 'ANT (older models)'],
+  ['braunpwr_bms', 'Braun Power'], ['buknuwo_bms', 'Buknuwo'], ['c4s_bms', 'C4S100 (generic)'], ['cbtpwr_bms', 'CBT Power'],
+  ['cbtpwr_vb_bms', 'CBT Power VB series (Creabest)'], ['dpwrcore_bms', 'D-powercore'], ['daren_bms', 'Daren'], ['dometic_bms', 'Dometic / Büttner'],
+  ['ej_bms', 'E&J Technology'], ['ecoworthy_bms', 'ECO-WORTHY'], ['eg4_bms', 'EG4'], ['eleksol_bms', 'Eleksol (JBD)'],
+  ['felicity_bms', 'Felicity Solar'], ['gobel_bms', 'Gobel Power'], ['greenway_bms', 'Greenway'], ['humsienk_bms', 'Humsienk'],
+  ['lipower_bms', 'LiPower (Ective)'], ['lithionics_bms', 'Lithionics'], ['myvolta_bms', 'MyVolta (Voltagen)'], ['neey_bms', 'Neey balancer'],
+  ['ogt_bms', 'Offgridtec'], ['pwrboozt_bms', 'PowerBoozt'], ['pwrxtreme_bms', 'PowerXtreme'], ['pro_bms', 'Pro BMS Smart Shunt'],
+  ['pylontech_bms', 'Pylontech RT series'], ['redodo_bms', 'Redodo'], ['renogy_bms', 'Renogy'], ['renogy_pro_bms', 'Renogy Pro'],
+  ['roypow_bms', 'RoyPow'], ['saihang_bms', 'Saihang'], ['seplos_v2_bms', 'Seplos V2'], ['superb_bms', 'Super-B Epsilon'],
+  ['superb_v2_bms', 'Super-B Epsilon V2'], ['tdt_bms', 'TDT'], ['tianpwr_bms', 'TianPwr'], ['topband_bms', 'Topband'],
+  ['vatrer_bms', 'Vatrer'], ['ws_nova_bms', 'Wattstunde Nova'],
+];
+function bmsTypeOptions(current) {
+  const option = ([v, l]) => `<option value="${escapeHtml(v)}" ${(current || '') === v ? 'selected' : ''}>${escapeHtml(l)}</option>`;
+  const listed = [['', ''], ...BMS_TYPES_COMMON, ...BMS_TYPES_OTHER].some(([v]) => v === (current || ''));
+  return option(['', 'Auto-detect type']) + BMS_TYPES_COMMON.map(option).join('')
+    + (listed ? '' : option([current, current]))   // a saved type this list doesn't know is kept
+    + `<optgroup label="Other makes">${BMS_TYPES_OTHER.map(option).join('')}</optgroup>`;
+}
 function renderBmsDevice(device, idx) {
   const container = document.getElementById('bms-devices-container');
   const card = document.createElement('div');
@@ -2411,8 +2434,7 @@ function renderBmsDevice(device, idx) {
     <div class="form-row">
       <label class="dt-fld" style="flex:2;"><span>Bluetooth address</span><input type="text" name="bms_devices[${idx}][address]" value="${escapeHtml(device.address || '')}"></label>
       <select name="bms_devices[${idx}][bms_type]" class="bms-type-select" style="flex:1;" title="Leave on Auto-detect unless the BMS is not recognised (rebranded packs)">
-        ${[['', 'Auto-detect type'], ['jbd_bms', 'JBD / Jiabaida / Xiaoxiang'], ['jikong_bms', 'JK-BMS (Jikong)'], ['daly_bms', 'Daly'], ['seplos_bms', 'Seplos'], ['ant_bms', 'ANT'], ['pace_bms', 'PACE (PACEEX app)']]
-          .map(([v, l]) => `<option value="${v}" ${(device.bms_type || '') === v ? 'selected' : ''}>${l}</option>`).join('')}
+        ${bmsTypeOptions(device.bms_type)}
       </select>
     </div>
     <div class="form-row" style="gap:0.5rem;">
@@ -2671,7 +2693,6 @@ function renderBmsWiredDevice(device, idx) {
       const nameStr = String(p.name || '');
       if (!/bms/i.test(`${idStr} ${nameStr}`)) return;
       wiredProfiles[idStr] = p;
-      if (p.placeholder && String(device.profile) !== idStr) return; // unverified skeleton map
       bmsProfileDescriptions[idStr] = p.description || '';
       const opt = document.createElement('option');
       opt.value = idStr;
@@ -2679,6 +2700,10 @@ function renderBmsWiredDevice(device, idx) {
       if (String(device.profile) === idStr) opt.selected = true;
       profileSelect.appendChild(opt);
     });
+    if (device.profile && !wiredProfiles[device.profile]) {   // say so, rather than show the battery with none chosen
+      const gone = new Option(`${device.profile} (no longer available: choose another)`, device.profile, true, true);
+      profileSelect.appendChild(gone);
+    }
     updateBmsWiredNotes();
     applyWiredProfile(false);
     if (profileSelect) {

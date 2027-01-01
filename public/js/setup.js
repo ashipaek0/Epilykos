@@ -2487,8 +2487,6 @@
           var name = p.name || id;
           var hay = String(name).toLowerCase() + ' ' + String(id).toLowerCase();
           if (hay.indexOf('bms') === -1) return;
-          // Unverified skeleton maps stay out of the wizard (a saved device keeps its choice).
-          if (p.placeholder && state.sources.bmsWired.profile !== id) return;
           found = true;
           state.sources.bmsWired.profileInfo = state.sources.bmsWired.profileInfo || {};
           state.sources.bmsWired.profileInfo[id] = p;
