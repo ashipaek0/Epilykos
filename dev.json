@@ -1,27 +1,46 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "53116245227.1",
-    "version": "1.3.27-dev+298cddf",
-    "commit": "298cddfce89f00b5dc4744156ffc6ea2e38062c9",
-    "digest": "sha256:de1aed3b0635b9966192e7184564bcb73f4c505347e6925affb515904577351b",
+    "buildId": "53118743847.1",
+    "version": "1.3.27-dev+d9ca6f8",
+    "commit": "d9ca6f8db6afca96c80695d064997789c83ca8e4",
+    "digest": "sha256:1212f94cb631fdabc1fc128be0cdd8e6081310694682924020cc01ea76762cb4",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2027-01-01T08:59:13Z",
+    "builtAt": "2027-01-01T09:22:53Z",
     "kind": "release",
     "notes": [
-      "Add the Sun tracker and Sky map cards",
-      "Count Deye battery charging as positive on the wired profile",
-      "Fix the registers of the Deye hybrid profiles"
+      "Add the rest of the Deye off-grid registers",
+      "Check the Deye profiles against Deye's own register document"
     ],
     "attestation": {
-      "id": "89719994",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/89719994",
+      "id": "89724522",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/89724522",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:de1aed3b0635b9966192e7184564bcb73f4c505347e6925affb515904577351b"
+      "subject": "irunmole/epilykos@sha256:1212f94cb631fdabc1fc128be0cdd8e6081310694682924020cc01ea76762cb4"
     }
   },
   "history": [
+    {
+      "buildId": "53118743847.1",
+      "version": "1.3.27-dev+d9ca6f8",
+      "commit": "d9ca6f8db6afca96c80695d064997789c83ca8e4",
+      "digest": "sha256:1212f94cb631fdabc1fc128be0cdd8e6081310694682924020cc01ea76762cb4",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2027-01-01T09:22:53Z",
+      "kind": "release",
+      "notes": [
+        "Add the rest of the Deye off-grid registers",
+        "Check the Deye profiles against Deye's own register document"
+      ],
+      "attestation": {
+        "id": "89724522",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/89724522",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:1212f94cb631fdabc1fc128be0cdd8e6081310694682924020cc01ea76762cb4"
+      }
+    },
     {
       "buildId": "53116245227.1",
       "version": "1.3.27-dev+298cddf",
@@ -580,25 +599,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:a3dbb505b24589441497143b21bca1b11e6ecdc1c9e76e54890be34581561062"
-      }
-    },
-    {
-      "buildId": "47834696811.1",
-      "version": "1.3.17-dev+ef9a542",
-      "commit": "ef9a542b72b629e178e82946508eb678f4b74e4c",
-      "digest": "sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-07T13:49:19Z",
-      "kind": "release",
-      "notes": [
-        "Add grid peak shaving controls to the generic LuxPower profile"
-      ],
-      "attestation": {
-        "id": "77526300",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/77526300",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb"
       }
     }
   ]
