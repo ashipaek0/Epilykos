@@ -77,11 +77,12 @@ function findAutomation(id) {
 }
 const NO_AUTOMATION = () => fail(404, 'not_found', 'There is no automation with that id.');
 
-const SETTING_FIELDS = ['name', 'label', 'description', 'type', 'unit', 'min', 'max', 'step', 'allowed', 'labels', 'writable', 'blockedReason'];
+const SETTING_FIELDS = ['name', 'label', 'description', 'type', 'unit', 'min', 'max', 'step', 'allowed', 'labels', 'group', 'caution', 'writable', 'blockedReason'];
 function settingOf(s) {
   const out = {};
   for (const k of SETTING_FIELDS) if (s[k] !== undefined && s[k] !== null && s[k] !== '') out[k] = s[k];
   if (out.writable === undefined) out.writable = true;
+  if (s.caution) { out.writable = false; out.blockedReason = 'Changed on the Controls page only, after confirming a warning'; }
   return out;
 }
 

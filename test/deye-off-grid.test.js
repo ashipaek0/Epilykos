@@ -25,7 +25,7 @@ function reset() {
   Object.assign(device, { writes: [], requests: [], refuse: false, keepOld: false, loseWriteAnswer: false });
   set(0, 259);
   set(3, ...[0, 2, 4, 6, 8].map(i => '2406150123'.charCodeAt(i) << 8 | '2406150123'.charCodeAt(i + 1)));
-  set(11, 0xC007, 0x1023, 0x1049);
+  set(11, 0xC007, 0x1023, 0x1049, 0x0217);
   set(16, 66000 & 0xFFFF, 66000 >> 16);
   set(59, 2);
   set(72, 0x0001, 0x0001);               // low word first: 65537 tenths
@@ -35,6 +35,8 @@ function reset() {
   set(169, -40); set(178, 820); set(200, 1);
   set(210, 100); set(211, 140); set(217, 20); set(218, 50); set(219, 35);
   set(230, 40); set(232, 1); set(248, 0x00FE); set(250, 730); set(268, 5); set(274, 0x14);
+  set(78, 0x0002); set(79, 5001); set(80, 0x0001);      // grid import total, its words either side of the frequency
+  set(92, 0x0003); set(95, 0x0001); set(195, 0x0101);
   set(202, 5600); set(166, -350);        // micro-inverters on the generator port feeding in
 }
 
@@ -53,7 +55,8 @@ function answer(pdu) {
   if (device.refuse) return refusal(3);
   const value = pdu.readUInt16BE(7);
   device.writes.push([addr, value]);
-  if (!device.keepOld) set(addr, value);
+  device.lastWrite = { addr, n };
+  if (!device.keepOld) for (let i = 0; i < n; i++) set(addr + i, pdu.readUInt16BE(7 + i * 2));
   return device.loseWriteAnswer ? null : pdu.subarray(0, 6);
 }
 
@@ -123,6 +126,8 @@ const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address(
   assert.equal(w.inverter_temperature, 38.2); assert.equal(w.battery_temperature, -5, 'stored as 1000 + tenths');
   assert.equal(w.battery_voltage, 53.12); assert.equal(w.battery_soc, 76); assert.equal(w.grid_power, -40);
   assert.equal(w.battery_power, -1500, 'discharging is negative here, as the dashboards expect');
+  assert.equal(w.total_grid_import, 6553.8); assert.equal(w.grid_frequency, 50.01); assert.equal(w.total_generator_energy, 6553.9);
+  assert.equal(w.generator_relay, 'Closed', 'only the relay\'s own bits');
   assert.equal(w.battery_current, 28.25); assert.equal(w.generator_power, -350);
   assert.ok(device.requests.every(r => r.fn === 3 && r.n <= 16), 'reads only, none longer than 16 registers');
   console.log('ok - readings, identity and state, wired and through the stick');
@@ -145,7 +150,8 @@ const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address(
   for (const name of ['Wired', 'Stick']) {
     reset(); controls.setSwitches({ enabled: false });
     const listed = controls.listDevices().find(d => d.name === name);
-    assert.equal(listed.settings.length, 37);
+    assert.equal(listed.settings.length, 98);
+    assert.ok(listed.settings.every(x => x.group), 'every setting is under a heading');
     assert.ok(listed.settings.every(x => x.writable === false && x.blockedReason), 'nothing can be changed before it is read');
     assert.match((await change(name, 'grid_charge_current', 60)).error, /turned off/);
     assert.deepEqual(await controls.readSetting(name, 'grid_charge_current'), { value: 40, raw: 40, inRange: true, writable: true, blockedReason: null });
@@ -173,6 +179,36 @@ const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address(
     assert.equal((await change(name, 'slot2_start', '10:05', '10:03')).success, true);
     set(252, 2460);
     assert.equal((await controls.readSetting(name, 'slot3_start')).inRange, false, 'not a time of day');
+
+    // Bits packed into one register, and a number that can be below zero.
+    set(280, 0x1001); set(206, -20);
+    assert.equal((await change(name, 'grid_peak_shaving', true, false)).success, true);
+    assert.equal(regs.get(280), 0x1101);
+    assert.equal((await change(name, 'time_of_use_sunday', false, true)).success, true);
+    assert.equal(regs.get(248), 0x007F);
+    assert.equal((await controls.readSetting(name, 'zero_export_power')).value, -20);
+
+    // What can cut the power needs the warning confirmed, and the Controls page.
+    set(43, 1);
+    const p = { device: name, setting: 'inverter_enabled', value: 0, expected: 1 };
+    const sent = device.writes.length;
+    assert.match((await controls.changeSetting(p, req)).error, /after confirming the warning/);
+    assert.match((await controls.changeSetting({ ...p, confirmed: true }, req, { source: 'api-v1' })).error, /only be changed on the Controls page/);
+    assert.match((await controls.changeSetting({ ...p, confirmed: true }, req, { source: 'automation:x', bypassSwitch: true })).error, /only be changed on the Controls page/);
+    assert.equal(device.writes.length, sent);
+    assert.equal((await controls.changeSetting({ ...p, confirmed: true }, req)).success, true);
+    assert.equal(regs.get(43), 0);
+    assert.equal((await controls.changeSetting({ device: name, setting: 'zero_export_power', value: -30, expected: -20, confirmed: true }, req)).value, -30);
+    assert.equal(regs.get(206), 0xFFFF - 29);
+
+    // The clock: read as a date, set only to the time here, in one write.
+    set(22, 0, 0, 0);
+    assert.deepEqual(await controls.readSetting(name, 'inverter_clock'), { value: null, raw: null, inRange: true, writable: true, blockedReason: null });
+    assert.match((await change(name, 'inverter_clock', '2020-01-01')).error, /time now/);
+    const clock = await change(name, 'inverter_clock', 'now');
+    assert.equal(clock.success, true, clock.error);
+    assert.ok(Math.abs(new Date(clock.value.replace(' ', 'T')) - Date.now()) < 5000, clock.value);
+    assert.deepEqual(device.lastWrite, { addr: 22, n: 3 });
 
     // Refused before anything is sent.
     const before = device.writes.length;

@@ -463,6 +463,7 @@ async function changeSetting(p, req, opts = {}) {
     return phocosChangeOutcome(result, base, req);
   }
   if (setting.register_setting) {
+    if (setting.caution && (base.source !== 'controls' || p.confirmed !== true)) return refuse(`${setting.label} can only be changed on the Controls page, after confirming the warning there.`);
     const mayWrite = () => mayBypassSwitch(opts) || !writeRefusal();
     const { before, ...result } = await onRegister(dev, setting, (client, profile, w) => registerSettings.change(client, profile, w, p, mayWrite));
     let outcome = 'refused';

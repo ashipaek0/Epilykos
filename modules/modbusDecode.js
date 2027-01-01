@@ -9,6 +9,8 @@
  * Text and codes:
  *   type 'ascii' / 'hex'   `count` words of text (a serial number) / of hex groups (a firmware version, "1049-C007")
  *   offset   taken off the raw number before scaling (a temperature stored as 1000 + tenths of a degree)
+ *   mask     the bits of a one-word entry that belong to it, before labels are looked up
+ *   gap      a two-word number whose words are this many registers apart from being neighbours (words at 78 and 80: gap 1)
  *   labels   { "2": "Normal" }: the reading is the name of the number
  *   bits     { "13": "Working mode change" } with bit_prefix "F": the reading lists the bits that are set, counted from
  *            1, as "F13 Working mode change, F20", or "OK" when none is
@@ -24,7 +26,7 @@ const SIGNED = new Set(['int16', 'int32']);
 const MAX_BLOCK = 32;
 
 const isText = reg => reg.type === 'ascii' || reg.type === 'hex';
-const widthOf = reg => (isText(reg) ? reg.count || 1 : WIDTH[reg.type] || 1);
+const widthOf = reg => (isText(reg) ? reg.count || 1 : (WIDTH[reg.type] || 1) + (reg.gap || 0));
 
 /** 3 (holding) or 4 (input) for a register entry. */
 function functionOf(reg, defaults = {}) {
@@ -79,10 +81,10 @@ function decodeValue(reg, words, offset, defaults = {}) {
   }
   let raw;
   if (w === 1) {
-    raw = words[offset];
+    raw = words[offset] & (reg.mask || 0xFFFF);
     if (SIGNED.has(reg.type) && raw > 0x7FFF) raw -= 0x10000;
   } else {
-    let slice = words.slice(offset, offset + w);
+    let slice = reg.gap ? [words[offset], words[offset + w - 1]] : words.slice(offset, offset + w);
     if (wordOrderOf(reg, defaults) === 'lsw_first') slice = slice.reverse();
     let big = 0n;
     for (const word of slice) big = (big << 16n) | BigInt(word & 0xFFFF);

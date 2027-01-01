@@ -12,7 +12,7 @@
 const CONNECTIONS = new Set(['rtu', 'tcp']);
 const TYPES = { uint16: 1, int16: 1, uint32: 2, int32: 2, uint64: 4 };
 const TEXT_TYPES = new Set(['ascii', 'hex']);   // `count` words of text
-const KINDS = new Set(['value', 'enum', 'bitfield', 'time_hhmm']);
+const KINDS = new Set(['value', 'enum', 'bitfield', 'time_hhmm', 'clock']);
 const STATUSES = new Set(['verified', 'unverified', 'community']);
 const FUNCTIONS = new Set(['holding', 'input']);
 const WORD_ORDERS = new Set(['msw_first', 'lsw_first']);
@@ -56,7 +56,13 @@ function checkProfile(profile) {
     if (!width && TEXT_TYPES.has(r.type)) add('error', id, `an ${r.type} entry needs count, the number of registers it covers (1 to 32).`);
     else if (!width) add('error', id, `type must be one of ${[...Object.keys(TYPES), ...TEXT_TYPES].join(', ')}, not ${JSON.stringify(r.type)}.`);
     if (!isInt(r.address) || r.address < 0 || r.address > 65535) add('error', id, 'address must be a whole number from 0 to 65535 (the register number as the vendor document gives it, not an offset).');
-    else if (width) spans.push({ start: r.address, end: r.address + width - 1, id, fn: (r.function || profile.function) === 'input' ? 'input' : 'holding' });
+    else if (width) {
+      const fn = (r.function || profile.function) === 'input' ? 'input' : 'holding';
+      if (r.gap) for (const start of [r.address, r.address + r.gap + 1]) spans.push({ start, end: start, id, fn });   // what lies between is not its own
+      else spans.push({ start: r.address, end: r.address + width - 1, id, fn });
+    }
+    if (r.gap !== undefined && !(width === 2 && isInt(r.gap) && r.gap > 0 && r.gap <= 8)) add('error', id, 'gap is for a 32-bit value, and is the number of registers between its two words (1 to 8).');
+    if (r.mask !== undefined && !(width === 1 && isInt(r.mask) && r.mask > 0 && r.mask <= 65535)) add('error', id, 'mask is for a 16-bit value, and is the bits that belong to it.');
     if (r.function !== undefined && !FUNCTIONS.has(r.function)) add('error', id, 'function must be "holding" or "input".');
     if (r.word_order !== undefined) {
       if (!WORD_ORDERS.has(r.word_order)) add('error', id, 'word_order must be "msw_first" or "lsw_first".');
@@ -69,7 +75,7 @@ function checkProfile(profile) {
     if (typeof r.label !== 'string' || !r.label.trim()) add('error', id, 'label is the name people see; give every register one.');
     if (typeof r.unit !== 'string') add('error', id, 'unit must be text (use "" for none).');
     else if (!UNITS.has(r.unit)) add('warn', id, `unit "${r.unit}" is not one the app knows. Fine if it is right; otherwise check the spelling.`);
-    for (const k of Object.keys(r)) if (!['metric', 'address', 'type', 'scale', 'unit', 'label', 'note', 'confidence', 'function', 'word_order', 'count', 'offset', 'labels', 'bits', 'bit_prefix', 'record'].includes(k)) add('warn', id, `"${k}" is not a field the poller reads.`);
+    for (const k of Object.keys(r)) if (!['metric', 'address', 'type', 'scale', 'unit', 'label', 'note', 'confidence', 'function', 'word_order', 'count', 'offset', 'labels', 'bits', 'bit_prefix', 'record', 'mask', 'gap'].includes(k)) add('warn', id, `"${k}" is not a field the poller reads.`);
   });
 
   // A 32/64-bit value covers the following registers; no other entry may sit inside it.

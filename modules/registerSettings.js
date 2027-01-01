@@ -10,17 +10,24 @@
  * the register back. A write whose answer was lost is reported as "may have been sent", and is never tried again.
  *
  * An entry has { name, label, description, register, kind } and, by kind:
- *   value      { unit, min, max, step, scale, below, above }   below / above: names of settings it must stay under / over
+ *   value      { unit, min, max, step, scale, signed, below, above }   below / above: names of settings it must stay under / over
  *   enum       { options: { "0": "Off", ... }, mask }
  *   bitfield   { mask }                                        a switch: the bits that are set when it is on
  *   time_hhmm  { step_minutes }   a time of day held as the decimal number HHMM (7:30 is 730)
+ *   clock      the device's date and time in three words (year since 2000 and month, day and hour, minute and second).
+ *              The only change is setting it to the time on this machine.
+ * Any of them may have:
+ *   group      the heading it is listed under
+ *   caution    what can go wrong, for a setting that can cut the power or cost the connection. It is changed on the
+ *              Controls page only, after ticking that this is understood; cards, automations and the API are refused.
  *
- * The device is reached through `client`: { read(address) → word, write(address, word) }.
+ * The device is reached through `client`: { read(address) → word, write(address, word or words) }.
  */
 
 const addressOf = w => Number(w.register);
 const WORD = 0xFFFF;
-const TYPE = { value: 'number', enum: 'select', bitfield: 'switch', time_hhmm: 'time' };
+const CLOCK_TOLERANCE_S = 30;   // the three words are read one at a time, some seconds apart through a slow stick
+const TYPE = { value: 'number', enum: 'select', bitfield: 'switch', time_hhmm: 'time', clock: 'clock' };
 const kindOf = w => w.kind || 'value';
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -40,6 +47,8 @@ function descriptor(w) {
     register: w.register, register_type: 'holding', register_setting: true,
     writable: false, blockedReason: 'Read the device to check its model and the current value',
   };
+  if (w.group) out.group = w.group;
+  if (w.caution) out.caution = w.caution;
   if (out.type === 'number') Object.assign(out, { min: w.min, max: w.max, step: w.step, scale: w.scale || 1 });
   if (out.type === 'time' && w.step_minutes) out.step = w.step_minutes * 60;   // a time box counts in seconds
   if (out.type === 'select') Object.assign(out, { allowed: Object.keys(w.options).map(Number), labels: w.options });
@@ -52,7 +61,8 @@ function decode(w, word) {
   if (kind === 'bitfield') return (word & w.mask) === w.mask;
   if (kind === 'enum') return word & maskOf(w);
   if (kind === 'time_hhmm') return `${String(Math.floor(word / 100)).padStart(2, '0')}:${String(word % 100).padStart(2, '0')}`;
-  return Math.round(word * (w.scale || 1) * 1e6) / 1e6;
+  const n = w.signed && word > 0x7FFF ? word - 0x10000 : word;
+  return Math.round(n * (w.scale || 1) * 1e6) / 1e6;
 }
 
 /** A value as the setting's bits of the register. Throws, with words for the user, when it is not one it can take. */
@@ -78,7 +88,7 @@ function encode(w, value) {
   if (n < w.min || n > w.max) throw new Error(`Must be between ${w.min} and ${w.max}${unit}`);
   const steps = (n - w.min) / w.step;
   if (Math.abs(steps - Math.round(steps)) > 1e-6) throw new Error(`Must be in steps of ${w.step}${unit}`);
-  return Math.round(n / (w.scale || 1));
+  return Math.round(n / (w.scale || 1)) & WORD;
 }
 
 /** Whether a word holds something this setting can mean. A number or time set on the panel may sit between two steps. */
@@ -98,9 +108,50 @@ async function identityRefusal(client, profile) {
     : `This device reports type ${word}, not ${name}. Its registers may mean something else, so its settings can't be changed from here.`;
 }
 
+const two = n => String(n).padStart(2, '0');
+
+/** The three clock words as 'YYYY-MM-DD HH:MM:SS', or null when they are not a date and time. */
+function clockText([a, b, c]) {
+  const [month, day, hour, minute, second] = [a & 0xFF, b >> 8, b & 0xFF, c >> 8, c & 0xFF];
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
+  return `${2000 + (a >> 8)}-${two(month)}-${two(day)} ${two(hour)}:${two(minute)}:${two(second)}`;
+}
+
+/** The time on this machine as the three clock words. */
+const clockWords = d => [(d.getFullYear() - 2000) << 8 | (d.getMonth() + 1), d.getDate() << 8 | d.getHours(), d.getMinutes() << 8 | d.getSeconds()];
+
+async function readClock(client, w) {
+  const words = [];
+  for (let i = 0; i < 3; i++) words.push(await client.read(addressOf(w) + i));
+  return clockText(words);
+}
+
+/** Sets the device's clock to this machine's time. Anything but 'now' is refused: a clock has no other right value. */
+async function setClock(client, profile, w, value, mayWrite) {
+  if (value !== 'now') return { success: false, error: 'The clock can only be set to the time now' };
+  const refusal = await identityRefusal(client, profile);
+  const before = await readClock(client, w);
+  if (refusal) return { success: false, before, error: refusal };
+  if (!mayWrite()) return { success: false, before, error: 'Changing device settings was turned off' };
+  const unsure = detail => ({ success: false, before, written: true, status: 'sent_unverified', error: `${detail}. Read it again to check.` });
+  try { await client.write(addressOf(w), clockWords(new Date())); }
+  catch (e) {
+    if (/modbus exception/i.test(e.message)) return { success: false, before, error: `The device refused the change (${e.message})` };
+    return unsure(`The change may have been sent: ${e.message}`);
+  }
+  let after;
+  try { after = await readClock(client, w); } catch (e) { return unsure(`The change was sent, but reading it back failed (${e.message})`); }
+  const off = after ? Math.abs(new Date(after.replace(' ', 'T')) - Date.now()) / 1000 : Infinity;
+  if (!(off <= CLOCK_TOLERANCE_S)) return { success: false, before, written: true, status: 'mismatch', value: after, error: `The device now reports ${after || 'no valid time'}, not the time here.` };
+  return { success: true, before, value: after, status: 'verified' };
+}
+
 /** A setting's current value, and whether it can be changed on this device (and why not). */
 async function read(client, profile, w) {
   const refusal = await identityRefusal(client, profile);
+  if (kindOf(w) === 'clock') {   // a clock that has lost the time is just what needs setting
+    return { value: await readClock(client, w), raw: null, inRange: true, writable: !refusal, blockedReason: refusal };
+  }
   const raw = await client.read(addressOf(w));
   const valid = inRange(w, raw);
   const blockedReason = refusal || (valid ? null : `The device reports ${raw} here, which this setting can't be. It may not mean the same on your model.`);
@@ -127,6 +178,7 @@ async function relationRefusal(client, profile, w, target) {
  * @param {function} mayWrite  asked just before the write, so switching changes off while reading still stops it
  */
 async function change(client, profile, w, { value, expected }, mayWrite = () => true) {
+  if (kindOf(w) === 'clock') return setClock(client, profile, w, value, mayWrite);
   let bits;
   try { bits = encode(w, value); } catch (e) { return { success: false, error: e.message }; }
 
