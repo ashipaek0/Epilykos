@@ -327,19 +327,42 @@ function scan({ timeout = 8, all = false } = {}) {
 
 /** The aiobmsble type each pack was last read as (e.g. 'jbd_bms'), by address. */
 const bmsKinds = new Map();
+/** What each JK board says it is: { model, hardware_version, software_version, power_on_count, commands }, by address. */
+const jkBoards = new Map();
+const JK_TEXTS = ['model', 'hardware_version', 'software_version'];
 
-/** @returns {Promise<Object<string, number>>} flattened BMS sample */
+/** @returns {Promise<Object<string, number|string>>} flattened BMS sample; the text ones are a JK board's alarms, model and versions */
 async function readBms(address, { timeout = 25, bmsType = '' } = {}) {
   const data = await helper().request('read_bms', { address, timeout, bms_type: bmsType || undefined }, (timeout + 5) * 1000);
   if (data && typeof data === 'object' && '__kind' in data) {
     if (typeof data.__kind === 'string' && data.__kind) bmsKinds.set(String(address).toUpperCase(), data.__kind);
     delete data.__kind;
   }
+  if (data && typeof data === 'object' && '__jk' in data) {
+    const { alarm_bits: bits, ...board } = data.__jk || {};
+    delete data.__jk;
+    jkBoards.set(String(address).toUpperCase(), board);
+    for (const key of JK_TEXTS) if (board[key]) data[key] = board[key];
+    if (Number.isFinite(board.power_on_count)) data.power_on_count = board.power_on_count;
+    if (Number.isInteger(bits)) Object.assign(data, { problem: bits ? 1 : 0, problem_code: bits, alarms: require('./bms-decoders/jkModbus').alarmText(bits) });
+  }
   return data;
 }
 
 /** aiobmsble type a pack was last read as, or ''. */
 function bmsKind(address) { return bmsKinds.get(String(address || '').toUpperCase()) || ''; }
+
+/** What a JK pack said about its board when it was last read, or null. */
+function jkInfo(address) { return jkBoards.get(String(address || '').toUpperCase()) || null; }
+
+/**
+ * A JK pack's settings (`settings`, hex, from the smart sleep voltage on) and what its board is. With `write`
+ * ({ command, length, value, model, software }) one is changed first; then an error's code tells whether it was sent:
+ * 'not_sent' and 'refused' mean nothing changed.
+ */
+function jkSettings(address, write, { timeout = 30 } = {}) {
+  return helper().request('jk_settings', { address, write, timeout }, (timeout + 5) * 1000);
+}
 
 /**
  * Turn a JBD or JK pack's charging or discharging on/off. JBD needs the other
@@ -431,7 +454,7 @@ function setLogLevel(appLevel) {
 
 module.exports = {
   BleHelper, BleError, isConfigured, isValidAddress, setLogLevel,
-  status, scan, readBms, bmsKind, bmsSwitch, modbusExchange, luxpowerExchange, gattRead, phocosGattChange, disconnect, shutdownBle,
+  status, scan, readBms, bmsKind, bmsSwitch, jkInfo, jkSettings, modbusExchange, luxpowerExchange, gattRead, phocosGattChange, disconnect, shutdownBle,
   updateMaxLinks, bleLinkCount,
   _setHelperForTests(h) { shared = h; }
 };
