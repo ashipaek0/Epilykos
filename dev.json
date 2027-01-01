@@ -1,26 +1,48 @@
 {
   "channel": "dev",
   "latest": {
-    "buildId": "52952713837.1",
-    "version": "1.3.27-dev+22de6a3",
-    "commit": "22de6a3c4b112726a0e8f31ba7c5bbd821e7d76e",
-    "digest": "sha256:c9bc6b96dd7a2388b2bfd7bdbcaba4d45049ad851ed34702e1695b6bfea03a9d",
+    "buildId": "53116245227.1",
+    "version": "1.3.27-dev+298cddf",
+    "commit": "298cddfce89f00b5dc4744156ffc6ea2e38062c9",
+    "digest": "sha256:de1aed3b0635b9966192e7184564bcb73f4c505347e6925affb515904577351b",
     "image": "irunmole/epilykos:dev",
-    "builtAt": "2026-12-31T11:02:15Z",
+    "builtAt": "2027-01-01T08:59:13Z",
     "kind": "release",
     "notes": [
-      "Add Deye off-grid (SUN-OG01/OG03LP1) profiles with settings",
-      "Add the Hardware and software card"
+      "Add the Sun tracker and Sky map cards",
+      "Count Deye battery charging as positive on the wired profile",
+      "Fix the registers of the Deye hybrid profiles"
     ],
     "attestation": {
-      "id": "89353122",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/89353122",
+      "id": "89719994",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/89719994",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-      "subject": "irunmole/epilykos@sha256:c9bc6b96dd7a2388b2bfd7bdbcaba4d45049ad851ed34702e1695b6bfea03a9d"
+      "subject": "irunmole/epilykos@sha256:de1aed3b0635b9966192e7184564bcb73f4c505347e6925affb515904577351b"
     }
   },
   "history": [
+    {
+      "buildId": "53116245227.1",
+      "version": "1.3.27-dev+298cddf",
+      "commit": "298cddfce89f00b5dc4744156ffc6ea2e38062c9",
+      "digest": "sha256:de1aed3b0635b9966192e7184564bcb73f4c505347e6925affb515904577351b",
+      "image": "irunmole/epilykos:dev",
+      "builtAt": "2027-01-01T08:59:13Z",
+      "kind": "release",
+      "notes": [
+        "Add the Sun tracker and Sky map cards",
+        "Count Deye battery charging as positive on the wired profile",
+        "Fix the registers of the Deye hybrid profiles"
+      ],
+      "attestation": {
+        "id": "89719994",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/89719994",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
+        "subject": "irunmole/epilykos@sha256:de1aed3b0635b9966192e7184564bcb73f4c505347e6925affb515904577351b"
+      }
+    },
     {
       "buildId": "52952713837.1",
       "version": "1.3.27-dev+22de6a3",
@@ -577,28 +599,6 @@
         "repository": "ashipaek0/Epilykos",
         "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
         "subject": "irunmole/epilykos@sha256:fe604dd8915ea6ec1ac28013b62a08f8827dc92de334d1d57e4b10dbb3c328eb"
-      }
-    },
-    {
-      "buildId": "47834648951.1",
-      "version": "1.3.17-dev+c011fce",
-      "commit": "c011fced18517828c212b9b142df162b7a6b5530",
-      "digest": "sha256:73bd0a1a90daf6b64f3d3bc6106c7a2b056915f044d646bc5be7fcd52fe56ff6",
-      "image": "irunmole/epilykos:dev",
-      "builtAt": "2026-12-07T13:49:11Z",
-      "kind": "release",
-      "notes": [
-        "Add a keep-under automation action, and keep the forecast readings current",
-        "Say suspend instead of take over on the Automations page and in the activity log",
-        "Make the grid limit an ordinary automation with lower-by and raise-by actions",
-        "Add a grid draw limit automation and active hours for every automation"
-      ],
-      "attestation": {
-        "id": "77525632",
-        "url": "https://github.com/ashipaek0/Epilykos/attestations/77525632",
-        "repository": "ashipaek0/Epilykos",
-        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build-dev.yml@refs/heads/dev",
-        "subject": "irunmole/epilykos@sha256:73bd0a1a90daf6b64f3d3bc6106c7a2b056915f044d646bc5be7fcd52fe56ff6"
       }
     }
   ]
