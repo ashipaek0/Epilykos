@@ -1777,6 +1777,16 @@ function buildEquipmentForm(block) {
   return html + '</fieldset>';
 }
 
+/** The Sun tracker and Sky map cards: only a title. The place and panels come from Settings > Forecast; sharing is switched on the card itself. */
+function buildSunForm(block) {
+  var cfg = block.config || {};
+  var title = cfg.title === undefined ? (block.type === 'sky-map' ? 'Sky map' : 'Sun tracker') : cfg.title;
+  var html = '<fieldset data-ui="section"><legend data-ui="legend">Config</legend>';
+  html += '<label data-ui="field">Title <input type="text" id="modal-sun-title" value="' + escHtml(title) + '" data-ui="input"></label>';
+  html += '<p data-ui="help">The location and the panels are the ones in Settings &gt; Forecast. Visitors see the sun cards only when you switch it on at the foot of a card, and then with the location rounded to about 110 km.</p>';
+  return html + '</fieldset>';
+}
+
 /** The Hardware and software card: only its title. Sharing with visitors is switched on the card itself, by a signed-in user. */
 function buildHardwareForm(block) {
   var cfg = block.config || {};
@@ -2516,6 +2526,10 @@ function buildSettingsForm(block) {
     case 'equipment':
       html += buildEquipmentForm(block);
       break;
+    case 'sun-tracker':
+    case 'sky-map':
+      html += buildSunForm(block);
+      break;
     case 'hardware-software':
       html += buildHardwareForm(block);
       break;
@@ -3218,6 +3232,11 @@ function readSettingsForm(block) {
     }
     case 'text-card': {
       config.content = document.getElementById('modal-text-content')?.value || '';
+      break;
+    }
+    case 'sun-tracker':
+    case 'sky-map': {
+      config.title = (document.getElementById('modal-sun-title')?.value || '').trim();
       break;
     }
     case 'hardware-software': {

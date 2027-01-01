@@ -149,6 +149,12 @@ function equipmentDemo(now) {
   };
 }
 
+/** A made-up place and panels for the Sun tracker and Sky map cards: the same shape as /api/sun for a signed-in user. */
+const SUN_DEMO = {
+  visible: true, authed: true, shared: false, place: { lat: 9, lon: 7.5, rounded: false }, timeZone: 'Africa/Lagos', lossFactor: 0.9,
+  arrays: [{ name: 'Main roof', kwp: 5.5, tilt: 15, azimuth: 180 }, { name: 'West stand', kwp: 2.2, tilt: 30, azimuth: 255 }]
+};
+
 /** A made-up Hardware and software card: the same shape as /api/hardware for a signed-in user. */
 function hardwareDemo(now) {
   return {
@@ -297,6 +303,7 @@ export function dashboardState(now = Date.now()) {
     prepaid: prepaidDemo(now, today),
     equipment: equipmentDemo(now),
     hardware: hardwareDemo(now),
+    sun: SUN_DEMO,
     ...gridState(now),
     powerHistory: power,
     dailyEnergyBar: daily,
