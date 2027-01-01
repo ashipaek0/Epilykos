@@ -441,14 +441,14 @@ async function pollBmsWired({ dueOnly = false } = {}) {
         logger.warn(`BMS-wired ${device.name}: no serial_path set — skipping`);
         continue;
       }
+      due.mark(device);   // the attempt counts, so a failing battery waits its interval too
       const profile = availableProfiles.get(device.profile);
       if (!profile) {
-        logger.error(`BMS-wired ${device.name}: profile '${device.profile}' not found — skipping`);
+        logger.error(`BMS-wired ${device.name}: profile '${device.profile}' not found, so it is not read. Choose another in Settings`);
         continue;
       }
       // Devices on one serial port or RS485 bus are read in turn: one that
       // doesn't answer is tried less often so its timeouts don't hold up the rest.
-      due.mark(device);   // the attempt counts, so a failing battery waits its interval too
       if (backoff.skip(device.name)) continue;
       try {
         await onPort(device, () => pollWiredDevice(device, profile));

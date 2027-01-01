@@ -193,7 +193,7 @@ router.post('/test-modbus', async (req, res) => {
 router.use('/rs232/profiles', isAuthenticated);
 router.get('/rs232/profiles', (req, res) => {
   // placeholder: unverified skeleton register map — pickers hide it unless already selected
-  res.json(rs232Profiles.map(p => ({ id: p.id, name: p.name, protocol: p.protocol, description: p.description || '', placeholder: p.placeholder === true, defaults: p.defaults || null })));
+  res.json(rs232Profiles.map(p => ({ id: p.id, name: p.name, protocol: p.protocol, description: p.description || '', defaults: p.defaults || null })));
 });
 
 router.use('/rs232/profile', isAuthenticated);
