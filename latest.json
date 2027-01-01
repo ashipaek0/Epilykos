@@ -1,29 +1,60 @@
 {
   "channel": "latest",
   "latest": {
-    "buildId": "52540146605.1",
-    "version": "1.3.26",
-    "commit": "930841505bc26b7fbd77180b8cab67fbb43a383c",
-    "digest": "sha256:7ea93a876a2d3d7818a9416e9b0a2c2a5033d48623a852f54eda67641929b67c",
+    "buildId": "53178158824.1",
+    "version": "1.3.27",
+    "commit": "6707d1b0d525ee2b3750e746311ab4cebdd3f51e",
+    "digest": "sha256:68ee0c68de806203f49a774be2569220b160c80d9eaae80186b63faa515baf13",
     "image": "irunmole/epilykos:latest",
-    "builtAt": "2026-12-29T14:22:01Z",
+    "builtAt": "2027-01-01T18:08:49Z",
     "kind": "release",
     "notes": [
-      "Add the Hardware and software card",
-      "Equipment card: flat header with the machine's name, mode and load",
-      "Add the Equipment card: inverter, solar panels and battery",
-      "Add a switch to turn the annual recap off",
-      "Bump the minor-and-patch group with 2 updates"
+      "List every Bluetooth battery type, and remove the placeholder wired profile",
+      "Add JK-BMS settings, named alarms and firmware over Bluetooth",
+      "Add JK-BMS over RS485 Modbus and over CAN",
+      "Add the rest of the Deye off-grid registers",
+      "Check the Deye profiles against Deye's own register document",
+      "Add the Sun tracker and Sky map cards",
+      "Count Deye battery charging as positive on the wired profile",
+      "Fix the registers of the Deye hybrid profiles",
+      "Add Deye off-grid (SUN-OG01/OG03LP1) profiles with settings"
     ],
     "attestation": {
-      "id": "88408701",
-      "url": "https://github.com/ashipaek0/Epilykos/attestations/88408701",
+      "id": "89853223",
+      "url": "https://github.com/ashipaek0/Epilykos/attestations/89853223",
       "repository": "ashipaek0/Epilykos",
       "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
-      "subject": "irunmole/epilykos@sha256:7ea93a876a2d3d7818a9416e9b0a2c2a5033d48623a852f54eda67641929b67c"
+      "subject": "irunmole/epilykos@sha256:68ee0c68de806203f49a774be2569220b160c80d9eaae80186b63faa515baf13"
     }
   },
   "history": [
+    {
+      "buildId": "53178158824.1",
+      "version": "1.3.27",
+      "commit": "6707d1b0d525ee2b3750e746311ab4cebdd3f51e",
+      "digest": "sha256:68ee0c68de806203f49a774be2569220b160c80d9eaae80186b63faa515baf13",
+      "image": "irunmole/epilykos:latest",
+      "builtAt": "2027-01-01T18:08:49Z",
+      "kind": "release",
+      "notes": [
+        "List every Bluetooth battery type, and remove the placeholder wired profile",
+        "Add JK-BMS settings, named alarms and firmware over Bluetooth",
+        "Add JK-BMS over RS485 Modbus and over CAN",
+        "Add the rest of the Deye off-grid registers",
+        "Check the Deye profiles against Deye's own register document",
+        "Add the Sun tracker and Sky map cards",
+        "Count Deye battery charging as positive on the wired profile",
+        "Fix the registers of the Deye hybrid profiles",
+        "Add Deye off-grid (SUN-OG01/OG03LP1) profiles with settings"
+      ],
+      "attestation": {
+        "id": "89853223",
+        "url": "https://github.com/ashipaek0/Epilykos/attestations/89853223",
+        "repository": "ashipaek0/Epilykos",
+        "signer_workflow": "ashipaek0/Epilykos/.github/workflows/docker-build.yml@refs/heads/main",
+        "subject": "irunmole/epilykos@sha256:68ee0c68de806203f49a774be2569220b160c80d9eaae80186b63faa515baf13"
+      }
+    },
     {
       "buildId": "52540146605.1",
       "version": "1.3.26",
@@ -627,24 +658,6 @@
         "Settings → System → Restart works on the Windows installer build (#388)",
         "README: link the Windows installer (#387)",
         "Docker release step starts the Windows package build for the new release (#386)"
-      ]
-    },
-    {
-      "buildId": "44299048303.1",
-      "version": "1.3.2",
-      "commit": "269853bfff4ddfeb4633e9378e43e5054cb56e10",
-      "digest": "sha256:7a2428b0ddf53fc686c22f8642ead581da746cefaeb0627f76d99c43253d6094",
-      "image": "irunmole/epilykos:latest",
-      "builtAt": "2026-11-18T11:55:51Z",
-      "kind": "release",
-      "notes": [
-        "Test: match the API host exactly (CodeQL js/incomplete-url-substring-sanitization) (#385)",
-        "Windows package: a hand-started run can attach the installer to an existing release (#383)",
-        "Windows package: fixes from the first successful build (#382)",
-        "Windows package (beta): installer and service, Windows runtime support, updates (#381)",
-        "Plan: Windows package (installer and service, Bluetooth and Tailscale in scope, no pipeline impact) (#380)",
-        "Device card: header, value and status pill, bar, small readings, label/value rows (#379)",
-        "Dashboard tabs for visitors, top/side/collapsible, per-dashboard visibility, Controls as signed-in tab (#378)"
       ]
     }
   ]
