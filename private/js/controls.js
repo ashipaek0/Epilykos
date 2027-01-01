@@ -216,6 +216,7 @@ function settingRow(dev, s) {
   if (isSwitch) options.push(...(dev.kind === 'bms' ? [{ value:'on',label:'On' },{ value:'off',label:'Off' }] : [{ value:true,label:'On' },{ value:false,label:'Off' }]));
   if (isSwitch || isSelect) for (const o of options) { const opt = document.createElement('option'); opt.value = String(o.value); opt.textContent = o.label; input.appendChild(opt); }
   if (s.type === 'number') Object.assign(input, { min: s.min, max: s.max, step: s.step });
+  if (isTime && s.step) input.step = s.step;
   const show = v => isSwitch ? (v === true || v === 'on' ? 'On' : v === false || v === 'off' ? 'Off' : '—') : isSelect ? ((options.find(o => String(o.value) === String(v)) || {}).label || `Unknown (${v})`) : fmt(v, s.unit);
   const cur = row.querySelector('.ct-current');
   const msg = document.createElement('tr');

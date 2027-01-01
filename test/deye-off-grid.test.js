@@ -35,7 +35,7 @@ function reset() {
   set(169, -40); set(178, 820); set(200, 1);
   set(210, 100); set(211, 140); set(217, 20); set(218, 50); set(219, 35);
   set(230, 40); set(232, 1); set(248, 0x00FE); set(250, 730); set(268, 5); set(274, 0x14);
-  set(202, 5600);
+  set(202, 5600); set(166, -350);        // micro-inverters on the generator port feeding in
 }
 
 /** The answer to a Modbus request (unit, function, data) without its CRC, or null for silence. */
@@ -123,7 +123,7 @@ const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address(
   assert.equal(w.inverter_temperature, 38.2); assert.equal(w.battery_temperature, -5, 'stored as 1000 + tenths');
   assert.equal(w.battery_voltage, 53.12); assert.equal(w.battery_soc, 76); assert.equal(w.grid_power, -40);
   assert.equal(w.battery_power, -1500, 'discharging is negative here, as the dashboards expect');
-  assert.equal(w.battery_current, 28.25);
+  assert.equal(w.battery_current, 28.25); assert.equal(w.generator_power, -350);
   assert.ok(device.requests.every(r => r.fn === 3 && r.n <= 16), 'reads only, none longer than 16 registers');
   console.log('ok - readings, identity and state, wired and through the stick');
 
@@ -167,6 +167,13 @@ const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address(
     assert.equal((await change(name, 'absorption_voltage', 56.4, 56)).success, true);
     assert.equal(regs.get(202), 5640);
 
+    // A time set on the panel may sit between two steps: it can still be changed.
+    set(251, 1003);
+    assert.equal((await controls.readSetting(name, 'slot2_start')).inRange, true);
+    assert.equal((await change(name, 'slot2_start', '10:05', '10:03')).success, true);
+    set(252, 2460);
+    assert.equal((await controls.readSetting(name, 'slot3_start')).inRange, false, 'not a time of day');
+
     // Refused before anything is sent.
     const before = device.writes.length;
     assert.match((await change(name, 'grid_charge_current', 141)).error, /between 0 and 140/);
@@ -174,6 +181,7 @@ const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(s.address(
     assert.match((await change(name, 'grid_charge_current', '')).error, /number/);
     assert.match((await change(name, 'absorption_voltage', 64)).error, /between 40 and 60/);
     assert.match((await change(name, 'slot1_start', '24:00')).error, /HH:MM/);
+    assert.match((await change(name, 'slot1_start', '08:03')).error, /steps of 5 minutes/);
     assert.match((await change(name, 'energy_priority', 7)).error, /Battery, Load/);
     assert.match((await change(name, 'battery_shutdown_soc', 35)).error, /below Low-battery warning \(35 %\)/);
     assert.match((await change(name, 'battery_low_soc', 20)).error, /above Battery shut-down charge/);

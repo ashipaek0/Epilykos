@@ -5,7 +5,7 @@
   "default_port": 8899,
   "default_unit_id": 1,
   "status": "unverified",
-  "source": "Deye's single-phase hybrid map, as tabulated separately in davidrapan/ha-solarman (deye_hybrid) and kellerza/sunsynk (single_phase), which agree on every register here. Three-phase models (LP3, HP3) use a different map.",
+  "source": "Deye's single-phase hybrid map, as tabulated separately in davidrapan/ha-solarman (deye_hybrid) and kellerza/sunsynk (single_phase), which agree on every register here, as does Deye's Modbus RTU Protocol V118 (January 2022). Three-phase models (LP3, HP3) use a different map.",
   "decode": "modbus",
   "max_read_words": 16,
   "moved": {"0x0065": "0x00BA", "0x006B": "0x00A9", "0x0070": "0x00B2", "0x0074": "0x005B", "0x0100": "0x00B8", "0x0101": "0x00BE", "0x0105": "0x00B7", "0x0106": "0x00BF", "0x0045": "0x006C", "0x0049": "0x0054", "0x004B": "0x004C"},

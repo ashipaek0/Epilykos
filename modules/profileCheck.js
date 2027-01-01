@@ -112,6 +112,7 @@ function checkSettings(profile, add) {
     if (kind === 'value' && !([w.min, w.max, w.step, w.scale].every(Number.isFinite) && w.min < w.max && w.step > 0 && w.scale > 0)) add('error', id, 'A value needs min, max, step and scale.');
     if (kind === 'bitfield' && !(isInt(w.mask) && w.mask > 0 && w.mask <= 65535)) add('error', id, 'A switch needs mask, its bits of the register.');
     if (kind === 'enum' && !(w.options && Object.keys(w.options).length > 1)) add('error', id, 'A choice needs options.');
+    if (w.step_minutes !== undefined && !(kind === 'time_hhmm' && isInt(w.step_minutes) && w.step_minutes > 0 && 60 % w.step_minutes === 0)) add('error', id, 'step_minutes is for a time, and must divide an hour evenly.');
     for (const other of [].concat(w.below || [], w.above || [])) if (!names.has(other)) add('error', id, `is compared with "${other}", which is not in the list.`);
   });
 }

@@ -13,7 +13,7 @@
  *   value      { unit, min, max, step, scale, below, above }   below / above: names of settings it must stay under / over
  *   enum       { options: { "0": "Off", ... }, mask }
  *   bitfield   { mask }                                        a switch: the bits that are set when it is on
- *   time_hhmm  a time of day held as the decimal number HHMM (7:30 is 730)
+ *   time_hhmm  { step_minutes }   a time of day held as the decimal number HHMM (7:30 is 730)
  *
  * The device is reached through `client`: { read(address) → word, write(address, word) }.
  */
@@ -41,6 +41,7 @@ function descriptor(w) {
     writable: false, blockedReason: 'Read the device to check its model and the current value',
   };
   if (out.type === 'number') Object.assign(out, { min: w.min, max: w.max, step: w.step, scale: w.scale || 1 });
+  if (out.type === 'time' && w.step_minutes) out.step = w.step_minutes * 60;   // a time box counts in seconds
   if (out.type === 'select') Object.assign(out, { allowed: Object.keys(w.options).map(Number), labels: w.options });
   return out;
 }
@@ -63,6 +64,7 @@ function encode(w, value) {
   }
   if (kind === 'time_hhmm') {
     if (typeof value !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) throw new Error('Use HH:MM from 00:00 to 23:59');
+    if (w.step_minutes && Number(value.slice(3)) % w.step_minutes) throw new Error(`Must be in steps of ${w.step_minutes} minutes`);
     return Number(value.replace(':', ''));
   }
   // Cards and automations send numbers as text.
@@ -79,11 +81,12 @@ function encode(w, value) {
   return Math.round(n / (w.scale || 1));
 }
 
-/** Whether a word holds something this setting can mean. A number set on the panel may sit between two steps. */
+/** Whether a word holds something this setting can mean. A number or time set on the panel may sit between two steps. */
 function inRange(w, word) {
   const v = decode(w, word);
   if (kindOf(w) === 'value') return v >= w.min && v <= w.max;
   if (kindOf(w) === 'bitfield') return (word & w.mask) === 0 || v;
+  if (kindOf(w) === 'time_hhmm') return word % 100 < 60 && word < 2400;
   try { return encode(w, v) === (word & maskOf(w)); } catch { return false; }
 }
 

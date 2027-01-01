@@ -3,7 +3,7 @@
   "connection": "rtu",
   "defaultUnitId": 1,
   "status": "unverified",
-  "source": "Deye's single-phase hybrid map, as tabulated separately in davidrapan/ha-solarman (deye_hybrid) and kellerza/sunsynk (single_phase), which agree on every register here. Three-phase models (LP3, HP3) use a different map.",
+  "source": "Deye's single-phase hybrid map, as tabulated separately in davidrapan/ha-solarman (deye_hybrid) and kellerza/sunsynk (single_phase), which agree on every register here, as does Deye's Modbus RTU Protocol V118 (January 2022). Three-phase models (LP3, HP3) use a different map.",
   "max_read_words": 16,
   "moved": {"167": 154, "168": 193, "175": 178, "188": 187, "192": 79},
   "registers": [

@@ -66,6 +66,8 @@ assert.ok(has(withSettings([setting()], { write_function: 5 }), /6 or 16/));
 assert.ok(has(withSettings([setting({ max: undefined })]), /min, max, step and scale/));
 assert.ok(has(withSettings([setting({ kind: 'bitfield' })]), /needs mask/));
 assert.ok(has(withSettings([setting({ kind: 'enum' })]), /needs options/));
+assert.ok(has(withSettings([setting({ kind: 'time_hhmm', step_minutes: 7 })]), /divide an hour/));
+assert.ok(has(withSettings([setting({ step_minutes: 5 })]), /divide an hour/));
 assert.ok(has(withSettings([setting({ register: 'x' })]), /address from 0 to 65535/));
 assert.ok(has(withSettings([setting({ description: '' })]), /label and a description/));
 assert.ok(has(withSettings([setting({ below: 'gone' })]), /not in the list/));
