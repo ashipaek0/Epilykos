@@ -1,6 +1,6 @@
 {
   "note": "Written by scripts/measure-card-sizes.js: the smallest size each card can be drawn at on a computer screen (12-column grid, 50 px rows, at 1,400 px) before something is cut off. Re-run it after changing a card's look.",
-  "measuredAt": "2026-12-21",
+  "measuredAt": "2027-01-01",
   "grid": {
     "columns": 12,
     "rowHeight": 50,
@@ -889,6 +889,36 @@
       "recommended": {
         "w": 6,
         "h": 10
+      },
+      "defaultFits": true
+    },
+    "sun-tracker": {
+      "min": {
+        "w": 3,
+        "h": 12
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 14
+      },
+      "recommended": {
+        "w": 6,
+        "h": 14
+      },
+      "defaultFits": true
+    },
+    "sky-map": {
+      "min": {
+        "w": 4,
+        "h": 12
+      },
+      "measuredAt": {
+        "heightAtWidth": 6,
+        "widthAtHeight": 13
+      },
+      "recommended": {
+        "w": 6,
+        "h": 13
       },
       "defaultFits": true
     }
