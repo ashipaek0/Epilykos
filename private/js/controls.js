@@ -195,7 +195,8 @@ let devices = [];
 function settingRow(dev, s) {
   const row = document.createElement('tr');
   const id = `ct-${dev.name}-${s.name}`.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const isSwitch = s.type === 'switch', isSelect = s.type === 'select', isTime = s.type === 'time';
+  const onOff = dev.kind === 'bms' && !s.register_setting;   // its charging and discharging switches
+  const isClock = s.type === 'clock', isSwitch = s.type === 'switch', isSelect = s.type === 'select' || isClock, isTime = s.type === 'time';
   row.innerHTML = `<th scope="row"><div class="ct-set-name"></div><div class="ct-help"></div></th>
     <td class="ct-current" aria-live="polite">—</td>
     <td><label class="pv-visually-hidden" for="${id}"></label>${isSwitch || isSelect
@@ -213,10 +214,12 @@ function settingRow(dev, s) {
   // A value may have a name of its own (charger priority 2 is "Solar and utility (SNU)").
   const named = (o, labels) => typeof o === 'object' ? o : { value: o, label: (labels && labels[o]) || String(o) };
   const options = (s.allowed || []).map(o => named(o, s.labels));
-  if (isSwitch) options.push(...(dev.kind === 'bms' ? [{ value:'on',label:'On' },{ value:'off',label:'Off' }] : [{ value:true,label:'On' },{ value:false,label:'Off' }]));
+  if (isSwitch) options.push(...(onOff ? [{ value:'on',label:'On' },{ value:'off',label:'Off' }] : [{ value:true,label:'On' },{ value:false,label:'Off' }]));
+  if (isClock) options.push({ value: 'now', label: 'The time now' });
   if (isSwitch || isSelect) for (const o of options) { const opt = document.createElement('option'); opt.value = String(o.value); opt.textContent = o.label; input.appendChild(opt); }
   if (s.type === 'number') Object.assign(input, { min: s.min, max: s.max, step: s.step });
-  const show = v => isSwitch ? (v === true || v === 'on' ? 'On' : v === false || v === 'off' ? 'Off' : '—') : isSelect ? ((options.find(o => String(o.value) === String(v)) || {}).label || `Unknown (${v})`) : fmt(v, s.unit);
+  if (isTime && s.step) input.step = s.step;
+  const show = v => isClock ? v || 'Not set' : isSwitch ? (v === true || v === 'on' ? 'On' : v === false || v === 'off' ? 'Off' : '—') : isSelect ? ((options.find(o => String(o.value) === String(v)) || {}).label || `Unknown (${v})`) : fmt(v, s.unit);
   const cur = row.querySelector('.ct-current');
   const msg = document.createElement('tr');
   msg.className = 'ct-row-msg'; msg.innerHTML = '<td colspan="4" role="status" aria-live="polite"></td>';
@@ -271,22 +274,24 @@ function settingRow(dev, s) {
     if ((isSwitch || isSelect || pickList) && value === '') { say('Choose a value.', true); input.focus(); return; }
     if (!isSwitch && !isSelect && !pickList && (value === '' || !input.checkValidity())) { say(isTime ? 'Enter a time from 00:00 to 23:59.' : `Enter a value from ${input.min} to ${input.max}${s.unit ? ' '+s.unit : ''}, in steps of ${input.step}.`, true); input.focus(); return; }
     if (shown === null) { say('Read the current value before changing this setting.', true); return; }
-    const wanted = isSwitch ? (dev.kind === 'bms' ? value : value === 'true') : (isSelect || pickList) ? ((options.find(o => String(o.value) === value) || {}).value) : isTime ? value : Number(value);
+    const wanted = isSwitch ? (onOff ? value : value === 'true') : (isSelect || pickList) ? ((options.find(o => String(o.value) === value) || {}).value) : isTime ? value : Number(value);
     if (wanted === shown) { say('That is already the current value.'); return; }
     const cutsPower = isSwitch && s.name === 'discharging' && (wanted === 'off' || wanted === false);
+    const caution = s.caution ? ` ${s.caution}` : '';
     inflight = true; change.dataset.busy = 'true'; change.disabled = true;
     try {
       const yes = await ask({
-        title: isSwitch ? `Turn ${s.label.toLowerCase()} ${wanted}?` : `Change ${s.label}?`,
+        title: isSwitch ? `Turn ${s.label.toLowerCase()} ${show(wanted).toLowerCase()}?` : `Change ${s.label}?`,
         text: cutsPower ? `${dev.name}: the pack stops supplying power, so everything it powers goes off now (possibly including this system). You may need to reach the pack to turn it back on.`
-          : isSwitch ? `${dev.name}: ${s.label.toLowerCase()} goes from ${show(shown)} to ${show(wanted)} straight away.`
-            : `${dev.name}: from ${show(shown)} to ${show(wanted)}. The inverter starts using it straight away.`,
-        ok: isSwitch ? `Turn ${wanted}` : 'Change', danger: true,
-        check: cutsPower ? 'I understand this cuts the power this battery supplies' : ''
+          : isClock ? `${dev.name}: its clock is set to the time on the system Epilykos runs on.`
+          : isSwitch ? `${dev.name}: ${s.label.toLowerCase()} goes from ${show(shown)} to ${show(wanted)} straight away.${caution}`
+            : `${dev.name}: from ${show(shown)} to ${show(wanted)}. The ${dev.kind.startsWith('bms') ? 'battery' : 'inverter'} starts using it straight away.${caution}`,
+        ok: isSwitch ? `Turn ${show(wanted).toLowerCase()}` : 'Change', danger: true,
+        check: cutsPower ? 'I understand this cuts the power this battery supplies' : caution ? 'I understand what this can do' : ''
       });
       if (!yes || blocked || change.dataset.locked === 'true') return;
       say('Changing…');
-      const r = await api('/change', { device: dev.name, setting: s.name, value: wanted, expected: shown });
+      const r = await api('/change', { device: dev.name, setting: s.name, value: wanted, expected: shown, ...(caution && { confirmed: true }) });
       if (r.ok) { shown = r.data.value; cur.textContent = show(shown); say(r.data.unchanged ? 'It was already set to that.' : `Done. The device now reports ${show(shown)}.`); }
       else {
         if (r.data.current !== undefined) { shown = r.data.current; cur.textContent = show(shown); }
@@ -315,12 +320,24 @@ async function loadDevices() {
     head.className = 'ct-section-head';
     head.innerHTML = '<h3></h3><button type="button" class="st-btn">Read all</button>';
     head.querySelector('h3').textContent = `${dev.name} · ${dev.profileName}`;
-    const table = document.createElement('table');
-    table.className = 'ct-table ct-settings';
-    table.innerHTML = '<thead><tr><th scope="col">Setting</th><th scope="col">Now</th><th scope="col">New value</th><th scope="col"><span class="pv-visually-hidden">Actions</span></th></tr></thead><tbody></tbody>';
-    const reads = [];
-    for (const s of dev.settings) { const [row, msg, read] = settingRow(dev, s); table.tBodies[0].append(row, msg); reads.push(read); }
-    head.querySelector('button').addEventListener('click', async () => { for (const read of reads) await read(); });
+    // One table, or for a long list one under each heading, read when it is opened.
+    const reads = [], lists = [];
+    for (const group of new Set(dev.settings.map(s => s.group || ''))) {
+      const table = document.createElement('table');
+      table.className = 'ct-table ct-settings';
+      table.innerHTML = '<thead><tr><th scope="col">Setting</th><th scope="col">Now</th><th scope="col">New value</th><th scope="col"><span class="pv-visually-hidden">Actions</span></th></tr></thead><tbody></tbody>';
+      const own = [];
+      for (const s of dev.settings.filter(x => (x.group || '') === group)) { const [row, msg, read] = settingRow(dev, s); table.tBodies[0].append(row, msg); own.push(read); }
+      reads.push(...own);
+      const wrap = document.createElement('div'); wrap.className = 'ct-table-wrap'; wrap.appendChild(table);
+      if (!group) { lists.push(wrap); continue; }
+      const fold = document.createElement('details'); fold.className = 'ct-group';
+      const title = document.createElement('summary'); title.textContent = group;
+      let seen = false;
+      fold.addEventListener('toggle', async () => { if (!fold.open || seen || fold.dataset.all) return; seen = true; for (const read of own) await read(); });
+      fold.append(title, wrap); lists.push(fold);
+    }
+    head.querySelector('button').addEventListener('click', async () => { for (const fold of card.querySelectorAll('.ct-group')) { fold.dataset.all = 'true'; fold.open = true; } for (const read of reads) await read(); });
     if (/^luxpower-geta/.test(String(dev.profile))) {
       const verify = document.createElement('button'); verify.type = 'button'; verify.className = 'st-btn'; verify.textContent = 'Download verification';
       const note = document.createElement('p'); note.className = 'ct-help'; note.setAttribute('role', 'status');
@@ -338,8 +355,7 @@ async function loadDevices() {
       head.appendChild(verify); card.appendChild(note);
     }
 
-    const wrap = document.createElement('div'); wrap.className = 'ct-table-wrap'; wrap.appendChild(table);
-    card.append(head, wrap);
+    card.append(head, ...lists);
     box.appendChild(card);
   }
   const without = devices.filter(d => !d.settings.length && d.kind !== 'modbus');

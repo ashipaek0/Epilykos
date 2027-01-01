@@ -5,6 +5,9 @@
  *   modbus-rtu — register maps (e.g. Cworth / PACE)
  *   jbd        — JBD / Jiabaida smart BMS UART/RS485 (modules/bms-decoders/jbd.js)
  *   jk-rs485   — JK-BMS "4E 57" RS485 / GPS-port protocol (modules/bms-decoders/jk.js)
+ *   jk-modbus  — JK-BMS "RS485 Modbus" protocol, JK-PB inverter boards (modules/bms-decoders/jkModbus.js); the
+ *                profile also lists the board's settings, which the Controls page changes
+ *   jk-can     — JK-BMS CAN protocol through a USB CAN adapter (modules/bms-decoders/jkCan.js)
  *   pace-v25   — PACE "paceic" ASCII protocol v0x25 (modules/bms-decoders/pace.js)
  *
  * Dedicated poller for BMS devices connected over a direct serial Modbus-RTU
@@ -30,7 +33,7 @@ const { SerialPort } = require('serialport');
 const { defaultSerialPath } = require('./serialDefaults');
 const fs = require('fs');
 const path = require('path');
-const { getConfig, queueMetricValue } = require('./database');
+const { getConfig, queueMetricValue, queueBatteryValue } = require('./database');
 const { unitOfBmsKey } = require('./bmsUnits');
 const { logger } = require('./logger');
 const databaseWork = require('./databaseWork');
@@ -45,6 +48,8 @@ const {
 } = require('./modbus-frame');
 const jbd = require('./bms-decoders/jbd');
 const jk = require('./bms-decoders/jk');
+const jkModbus = require('./bms-decoders/jkModbus');
+const jkCan = require('./bms-decoders/jkCan');
 const pace = require('./bms-decoders/pace');
 
 let bmsWiredPollInterval = null;
@@ -61,6 +66,24 @@ let availableProfiles = new Map();
 
 // ── Profile Loading (mirrors rs232.js loadRs232Profiles) ─────────────────
 
+/** A profile file's content with its defaults filled in. */
+function normalizeProfile(id, profile) {
+  return {
+    id,
+    name: profile.name || id,
+    protocol: profile.protocol || 'modbus-rtu',
+    transport: profile.transport || 'rs232',
+    defaults: profile.defaults || { baud: 9600, dataBits: 8, stopBits: 1, parity: 'none' },
+    metrics: profile.metrics || [],
+    byte_order: profile.byte_order || null,
+    default_unit_id: profile.default_unit_id || null,
+    // Settings, for the profiles that list them (modules/registerSettings.js).
+    identity: profile.identity || null,
+    capabilities: profile.capabilities || null,
+    writable_registers: profile.writable_registers || [],
+  };
+}
+
 function loadBmsWiredProfiles() {
   const profilesDir = path.join(__dirname, '../profiles/rs232');
   availableProfiles = new Map();
@@ -69,18 +92,8 @@ function loadBmsWiredProfiles() {
   for (const file of files) {
     try {
       const raw = fs.readFileSync(path.join(profilesDir, file), 'utf8');
-      const profile = JSON.parse(raw);
       const id = file.replace('.json', '');
-      availableProfiles.set(id, {
-        id,
-        name: profile.name || file,
-        protocol: profile.protocol || 'modbus-rtu',
-        transport: profile.transport || 'rs232',
-        defaults: profile.defaults || { baud: 9600, dataBits: 8, stopBits: 1, parity: 'none' },
-        metrics: profile.metrics || [],
-        byte_order: profile.byte_order || null,
-        default_unit_id: profile.default_unit_id || null,
-      });
+      availableProfiles.set(id, normalizeProfile(id, JSON.parse(raw)));
     } catch (e) {
       logger.error(`BMS-wired: failed to parse RS232 profile ${file}: ${e.message}`);
     }
@@ -104,17 +117,7 @@ function loadProfileById(id) {
   const profilePath = path.join(__dirname, '../profiles/rs232', `${safeId}.json`);
   if (!fs.existsSync(profilePath)) return null;
   try {
-    const profile = JSON.parse(fs.readFileSync(profilePath, 'utf8'));
-    return {
-      id: safeId,
-      name: profile.name || safeId,
-      protocol: profile.protocol || 'modbus-rtu',
-      transport: profile.transport || 'rs232',
-      defaults: profile.defaults || { baud: 9600, dataBits: 8, stopBits: 1, parity: 'none' },
-      metrics: profile.metrics || [],
-      byte_order: profile.byte_order || null,
-      default_unit_id: profile.default_unit_id || null,
-    };
+    return normalizeProfile(safeId, JSON.parse(fs.readFileSync(profilePath, 'utf8')));
   } catch (e) {
     logger.error(`BMS-wired: failed to parse profile ${safeId}: ${e.message}`);
     return null;
@@ -264,7 +267,45 @@ async function readPace(port, device) {
   return pace.decodeAnalog(info);
 }
 
-const FRAMED_READERS = { jbd: readJbd, 'jk-rs485': readJk, 'pace-v25': readPace };
+/** A JK board's address: 1 to 247 (0 makes the board the master of its own bus, so it answers nobody). */
+const jkUnit = device => Math.min(Math.max(parseInt(device && device.modbus_unit_id, 10) || 1, 1), 247);
+const jkClient = (port, device) => jkModbus.createClient((request, codec) => readFramed(port, request, codec), jkUnit(device));
+
+const readJkModbus = (port, device) => jkModbus.readAll(jkClient(port, device));
+const readJkCan = (port, device) => jkCan.read(port, parseInt(device && device.modbus_unit_id, 10) || 0);
+
+const FRAMED_READERS = { jbd: readJbd, 'jk-rs485': readJk, 'jk-modbus': readJkModbus, 'jk-can': readJkCan, 'pace-v25': readPace };
+
+// ── One user of a serial port at a time ───────────────────────────────────
+
+const portQueue = new Map();   // serial path → the last job waiting for it
+
+/** Runs job() once everything already waiting for this serial port is done: a poll, a test and a setting can coincide. */
+function onPort(device, job) {
+  const key = device.serial_path || defaultSerialPath();
+  const run = (portQueue.get(key) || Promise.resolve()).then(job);
+  const settled = run.catch(() => {});
+  portQueue.set(key, settled);
+  settled.then(() => { if (portQueue.get(key) === settled) portQueue.delete(key); });
+  return run;
+}
+
+/**
+ * Runs fn(client, profile) with a client for modules/registerSettings.js, all of it on one opening of the port.
+ * Only for a battery whose profile lists settings.
+ */
+async function withRegisterClient(deviceName, fn) {
+  let devices = [];
+  try { devices = JSON.parse(getConfig('bms_devices') || '[]'); } catch { devices = []; }
+  const device = devices.find(d => d && d.name === deviceName && d.transport === 'wired');
+  if (!device || !device.enabled) return { error: 'Battery not found or turned off' };
+  const profile = loadProfileById(device.profile);
+  if (!profile || profile.protocol !== 'jk-modbus') return { error: 'This battery has no settings that can be changed' };
+  return onPort(device, async () => {
+    const port = await openSerialPort(device, profile);
+    try { return await fn(jkClient(port, device), profile); } finally { await closeSerialPort(port); }
+  });
+}
 
 /** Decode profile metrics from a map of register address to uint16 value. */
 function decodeProfileRegisters(profile, registerData) {
@@ -305,10 +346,16 @@ async function pollWiredDevice(device, profile) {
       const now = Math.floor(Date.now() / 1000);
       const wiredMappings = device.mappings || {};
       let writeCount = 0;
+      const listed = new Map(profile.metrics.map(m => [m.field || m.name, m]));
+      if (!written.has(device.name)) written.set(device.name, {});
       for (const [key, value] of Object.entries(data)) {
-        if (typeof value !== 'number' || !Number.isFinite(value)) continue;
-        queueMetricValue(`bms_${device.name}_${key}`.replace(/[^a-zA-Z0-9_]/g, '_'), value, now, unitOfBmsKey(key));
-        if (wiredMappings[key]) queueMetricValue(wiredMappings[key], value, now, unitOfBmsKey(key));
+        if (typeof value !== 'string' && !Number.isFinite(value)) continue;
+        const metric = `bms_${device.name}_${key}`.replace(/[^a-zA-Z0-9_]/g, '_');
+        const entry = listed.get(key) || {};
+        if (entry.record && require('./dongle').unchangedSinceLastWrite(written.get(device.name), entry, metric, value)) continue;
+        const unit = unitOfBmsKey(key) || entry.unit || (/^cell_voltage_\d+$/.test(key) ? 'V' : undefined);
+        queueBatteryValue(metric, value, now, unit);
+        if (wiredMappings[key]) queueBatteryValue(wiredMappings[key], value, now, unit);
         writeCount++;
       }
       logger.info(`BMS-wired poll ${device.name} (${profile.protocol}): ${writeCount} metrics`);
@@ -361,6 +408,7 @@ async function pollWiredDevice(device, profile) {
  * (bmsInterval.js). Bank aggregation is NOT done here; that stays central in bms.js.
  */
 const due = createDueTracker();   // when each battery was last tried
+const written = new Map();        // battery → what was last saved of the readings that hardly ever change (record: 'on_change')
 
 async function pollBmsWired({ dueOnly = false } = {}) {
   if (bmsWiredPollingActive) {
@@ -387,17 +435,17 @@ async function pollBmsWired({ dueOnly = false } = {}) {
         logger.warn(`BMS-wired ${device.name}: no serial_path set — skipping`);
         continue;
       }
+      due.mark(device);   // the attempt counts, so a failing battery waits its interval too
       const profile = availableProfiles.get(device.profile);
       if (!profile) {
-        logger.error(`BMS-wired ${device.name}: profile '${device.profile}' not found — skipping`);
+        logger.error(`BMS-wired ${device.name}: profile '${device.profile}' not found, so it is not read. Choose another in Settings`);
         continue;
       }
       // Devices on one serial port or RS485 bus are read in turn: one that
       // doesn't answer is tried less often so its timeouts don't hold up the rest.
-      due.mark(device);   // the attempt counts, so a failing battery waits its interval too
       if (backoff.skip(device.name)) continue;
       try {
-        await pollWiredDevice(device, profile);
+        await onPort(device, () => pollWiredDevice(device, profile));
         if (!databaseWork.isCurrent()) return;
         backoff.record(device.name, true);
       } catch (err) {
@@ -429,7 +477,9 @@ async function pollBmsWired({ dueOnly = false } = {}) {
  * @param {object} device — wired BMS device config (see body shape above)
  * @returns {Promise<object>} { <field>: value, ... }
  */
-async function testBmsWiredConnection(device) {
+const testBmsWiredConnection = device => onPort(device, () => readOnce(device));
+
+async function readOnce(device) {
   const profile = loadProfileById(device.profile);
   if (!profile) throw new Error(`Profile '${device.profile}' not found`);
 
@@ -537,7 +587,9 @@ module.exports = {
   loadBmsWiredProfiles,
   testBmsWiredConnection,
   getBmsWiredFields,
+  withRegisterClient,
+  getProfileById: loadProfileById,
   decodeProfileRegisters,
   // Framed-protocol readers (JBD / JK) — exported for tests with a fake port.
-  _readers: { readFramed, readJbd, readJk, readPace },
+  _readers: { readFramed, readJbd, readJk, readPace, readJkModbus, readJkCan, jkClient },
 };

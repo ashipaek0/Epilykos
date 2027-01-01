@@ -48,6 +48,21 @@ function buildModbusWriteRequest(unitId, startAddr, value) {
   return buf;
 }
 
+/** Build a Modbus RTU "write multiple registers" request (FC 0x10) for one register: some devices take no FC 0x06. */
+function buildModbusWriteMultipleRequest(unitId, startAddr, values) {
+  const words = [].concat(values);
+  const end = 7 + words.length * 2;
+  const buf = Buffer.alloc(end + 2);
+  buf[0] = unitId;
+  buf[1] = 0x10;
+  buf.writeUInt16BE(startAddr, 2);
+  buf.writeUInt16BE(words.length, 4);   // registers
+  buf[6] = words.length * 2;            // bytes
+  words.forEach((word, i) => buf.writeUInt16BE(word & 0xFFFF, 7 + i * 2));
+  buf.writeUInt16LE(modbusCrc16(buf.slice(0, end)), end);
+  return buf;
+}
+
 /**
  * Total Modbus-RTU frame length for a (partial) response buffer.
  * Layout: slave(1) + func(1) + byteCount(1) + data(byteCount) + crcLo(1) + crcHi(1).
@@ -75,13 +90,13 @@ function parseModbusReadResponse(buf) {
 }
 
 /**
- * Parse a Modbus RTU write single register response.
- * @returns {{address: number, value: number}}
+ * Parse a Modbus RTU write response (FC 0x06 or 0x10).
+ * @returns {{address: number, value: number}} for FC 0x10 the value is the number of registers written
  * @throws on exception code, CRC mismatch, or incomplete response
  */
 function parseModbusWriteResponse(buf) {
+  if (buf.length >= 3 && buf[1] & 0x80) throw new Error(`Modbus exception ${buf[2]}`);   // a refusal is only 5 bytes long
   if (buf.length < 8) throw new Error('response too short');
-  if (buf[1] & 0x80) throw new Error(`Modbus exception ${buf[2]}`);
   const expectedCrc = modbusCrc16(buf.slice(0, 6));
   const actualCrc = buf.readUInt16LE(6);
   if (expectedCrc !== actualCrc) throw new Error('CRC mismatch');
@@ -117,6 +132,7 @@ module.exports = {
   modbusCrc16,
   buildModbusReadRequest,
   buildModbusWriteRequest,
+  buildModbusWriteMultipleRequest,
   parseModbusReadResponse,
   parseModbusWriteResponse,
   frameByteCount,

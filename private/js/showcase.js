@@ -48,6 +48,8 @@ const OPTIONS = {
   'speedometer': [text('title', 'Title'), text('caption', 'Line under the dial')],
   'flow-rows': [text('title', 'Title'), yes('showBars', 'Show the bars'), text('idleText', 'Idle word'), num('idleBelow', 'Idle below (W)', 0, 100000)],
   'hardware-software': [text('title', 'Title')],
+  'sun-tracker': [text('title', 'Title')],
+  'sky-map': [text('title', 'Title')],
   'equipment': [text('title', 'Title'), yes('showSources', 'Show where each value came from'), yes('showChecks', 'Show the Checks tab')],
   'prepaid-meter': [text('title', 'Title'), yes('showFacts', 'Show the facts'), yes('showHistory', 'Show the latest entries'), num('segments', 'Segments (0 for one bar)', 0, 40)],
   'meter-card': [text('label', 'Label'), num('segments', 'Segments (0 for one bar)', 0, 40), num('lowAt', 'Red at or below (%)', 0, 100), num('warnAt', 'Amber at or below (%)', 0, 100)],

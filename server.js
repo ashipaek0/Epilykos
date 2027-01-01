@@ -236,6 +236,7 @@ const restoreLifecycle = {
     clearForecastCache();
     require('./modules/circuitBreaker').resetAll();
     require('./routes/logs').init();
+    try { require('./modules/profileMoves').moveSavedMappings(); } catch (e) { logger.warn('Moving saved mappings failed:', e.message); }   // also for a restored older backup
     restartRs232Streaming();
     updateInverterMetrics();
     startExternalPolling(); startBmsPolling(); startBmsWiredPolling(); startDonglePolling();
@@ -565,6 +566,7 @@ app.use('/api/presets', isAuthenticated, require('./routes/presets'));   // read
 app.use('/api/ha-discovery', isAuthenticated, require('./routes/haDiscovery'));   // Settings → Home Assistant
 app.use('/api/influx', isAuthenticated, require('./routes/influx'));               // Settings → InfluxDB
 app.use('/api/prepaid', require('./routes/prepaid'));   // the balance: public unless private; changes and settings: signed in
+app.use('/api/sun', require('./routes/sun'));   // the Sun tracker and Sky map cards: public only when shared, with the place rounded; sharing: signed in
 app.use('/api/hardware', require('./routes/hardware'));   // the Hardware and software card: public only when shared; sharing: signed in
 app.use('/api/equipment', require('./routes/equipment'));   // the Equipment card: public only when shared; serials, details and settings: signed in
 app.use('/api/recap', require('./routes/recap'));       // the annual recap: signed in, or visitors when shared; settings: signed in

@@ -161,7 +161,7 @@ test('restore does not overlap an outstanding Bluetooth BMS read with replacemen
 test('restore does not overlap an outstanding wired BMS port open with replacement polling', async () => {
   const input = fixture(), { SerialPort } = require('serialport'), wired = require('../modules/bmsWired');
   const originalOpen = SerialPort.prototype.open;
-  const devices = [{ name: 'wired-pack', enabled: true, transport: 'wired', serial_path: '/fixture/no-hardware', profile: 'bms-modbus-rtu' }];
+  const devices = [{ name: 'wired-pack', enabled: true, transport: 'wired', serial_path: '/fixture/no-hardware', profile: 'cworth-ce-h6k-bms' }];
   database.setConfig('bms_devices', JSON.stringify(devices));
   const candidate = new Database(input); candidate.prepare('INSERT INTO config VALUES(?,?)').run('bms_devices', JSON.stringify(devices)); candidate.close();
   let finish, started, calls = 0; const waiting = new Promise(r => { started = r; });

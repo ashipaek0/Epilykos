@@ -891,6 +891,12 @@ function queueMetricValue(metric, rawValue, timestamp, unit) {
   });
 }
 
+/** Queue a battery's reading. Text stays text: a firmware version "15.40" is not the number 15.4. */
+function queueBatteryValue(metric, value, timestamp, unit) {
+  if (typeof value === 'string') queueMetricWrite({ metric, value_text: value, value_type: 'string', timestamp, unit });
+  else queueMetricValue(metric, value, timestamp, unit);
+}
+
 /**
  * Writes every queued reading in one transaction: into the history (metrics) and as the latest
  * value (latest_metrics). Returns how many were written. A failed write keeps the queue intact.
@@ -992,6 +998,7 @@ module.exports = {
   DB_PATH,
   queueMetricWrite,
   queueMetricValue,
+  queueBatteryValue,
   flushMetrics,
   flushSync,
   clearMetricBuffer,

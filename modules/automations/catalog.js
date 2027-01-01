@@ -37,7 +37,7 @@ function buildCatalog() {
   try { devices = require('../deviceControls').listDevices(); } catch (_) { devices = []; }
   for (const d of devices) {
     for (const s of d.settings || []) {
-      if (!['switch', 'number', 'select'].includes(s.type)) continue;   // times of day are not offered
+      if (!['switch', 'number', 'select'].includes(s.type) || s.caution) continue;   // times of day are not offered, nor what needs confirming by hand
       const entry = { key: keyOf('device', d.name, s.name), source: 'device', device: d.name, entity: s.name, label: s.label || s.name,
         group: `Inverter and battery · ${d.name}`, kind: s.type, metric: '', deviceKind: d.kind, unit: s.unit || '', ops: s.type === 'switch' ? ['on', 'off'] : s.type === 'number' ? ['set', 'lower', 'raise', 'keep_under'] : ['set'] };
       if (s.type === 'number') Object.assign(entry, { min: s.min, max: s.max, step: s.step });

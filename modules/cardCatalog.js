@@ -94,6 +94,8 @@ const OPTIONS = {
     },
     example: { title: 'Inverter', metric: 'output_power', unit: 'W', rows: [{ label: 'Battery', metric: 'battery_voltage', unit: 'V' }] },
   },
+  'sun-tracker': { options: { title: title() }, example: {} },
+  'sky-map': { options: { title: title() }, example: {} },
   'hardware-software': { options: { title: title() }, example: {} },
   'equipment': { options: { title: title(), showSources: bool('Show the small "from device / you entered / calculated" labels'), showChecks: bool('Show the Checks tab (signed-in users only)') }, example: {} },
   'prepaid-meter': { options: { title: title(), showFacts: bool(), showHistory: bool(), segments: int('', 1, 60), decimals: int('', 0, 6), words: { type: 'object', description: 'Wording overrides (left, daysText, outText, …)' } }, example: {} },

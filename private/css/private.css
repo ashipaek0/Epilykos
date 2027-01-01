@@ -177,6 +177,9 @@
 .ct-table th, .ct-table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--st-line-soft); vertical-align: middle; }
 .ct-table tbody tr:last-child > * { border-bottom: none; }
 .ct-table thead th { font-size: .7rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--st-muted); background: var(--st-hover); }
+.ct-group + .ct-group { margin-top: 4px; }
+.ct-group > summary { padding: 10px 2px; cursor: pointer; font-size: .9rem; font-weight: 700; color: var(--st-text); }
+.ct-group[open] > .ct-table-wrap { margin-bottom: 12px; }
 .ct-settings tbody th { font-weight: 400; min-width: 14rem; }
 .ct-set-name { font-weight: 700; }
 .ct-settings .ct-help { margin: 2px 0 0; }

@@ -2487,8 +2487,6 @@
           var name = p.name || id;
           var hay = String(name).toLowerCase() + ' ' + String(id).toLowerCase();
           if (hay.indexOf('bms') === -1) return;
-          // Unverified skeleton maps stay out of the wizard (a saved device keeps its choice).
-          if (p.placeholder && state.sources.bmsWired.profile !== id) return;
           found = true;
           state.sources.bmsWired.profileInfo = state.sources.bmsWired.profileInfo || {};
           state.sources.bmsWired.profileInfo[id] = p;
@@ -2614,7 +2612,8 @@
     if (g) {
       g.style.display = p && ['jbd', 'jk-rs485'].indexOf(p.protocol) >= 0 ? 'none' : '';
       var lbl = g.querySelector('label');
-      if (lbl) lbl.textContent = p && p.protocol === 'pace-v25' ? 'Pack address (DIP switch)' : 'Modbus unit id';
+      if (lbl)
+        lbl.textContent = p && p.protocol === 'pace-v25' ? 'Pack address (DIP switch)' : p && /^jk-/.test(p.protocol) ? 'BMS address' : 'Modbus unit id';
     }
     if (!userChange || !p || !p.defaults) return;
     var d = p.defaults;

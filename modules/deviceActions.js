@@ -186,8 +186,11 @@ async function performAction(spec, ctx = {}) {
         // read back); changeSetting logs it, so return its answer as is.
         const listed = deviceControls.listedSettingFor(device, entity);
         if (listed) {
+          // The card sends what the register holds; a switch sends 1 or 0.
           const raw = Number(params?.value);
-          const changed = await deviceControls.changeSetting({ device, setting: listed.name, value: Number.isFinite(raw) ? Number((raw * listed.scale).toPrecision(12)) : params?.value }, req, opts);
+          let value = Number.isFinite(raw) ? Number((raw * (listed.scale || 1)).toPrecision(12)) : params?.value;
+          if (listed.register_setting && listed.type === 'switch') value = raw === 1 ? true : raw === 0 ? false : params?.value;
+          const changed = await deviceControls.changeSetting({ device, setting: listed.name, value }, req, opts);
           return reply(changed.success ? 200 : changed.written ? 502 : 400, changed);
         }
         const registerAddr = typeof entity === 'string' && entity.includes(':') ? entity.split(':').pop() : entity;

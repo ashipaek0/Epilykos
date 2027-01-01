@@ -33,6 +33,8 @@ export const SHOWCASE_BLOCKS = [
   { type: 'prepaid-meter', config: { showHistory: true } },
   { type: 'equipment', config: {} },
   { type: 'hardware-software', config: {} },
+  { type: 'sun-tracker', config: {} },
+  { type: 'sky-map', config: {} },
   { type: 'meter-card', config: { label: 'Made today', metric: 'daily_solar', maxMetric: 'forecast_solar_today', notes: ['~{max} expected today'] } },
   { type: 'device-card', config: { title: 'Inverter', subtitle: 'AC output', icon: 'mdi:flash', metric: 'consumption', showBar: true, barMetric: 'load_percent', barCaption: '{pct}% of capacity',
     statuses: [{ metric: 'grid_status', when: 'on', text: 'Grid connected', color: '#22c55e' }, { metric: '', text: 'Off grid', color: '#f59e0b' }],
