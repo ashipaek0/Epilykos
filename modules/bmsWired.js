@@ -33,7 +33,7 @@ const { SerialPort } = require('serialport');
 const { defaultSerialPath } = require('./serialDefaults');
 const fs = require('fs');
 const path = require('path');
-const { getConfig, queueMetricValue, queueMetricWrite } = require('./database');
+const { getConfig, queueMetricValue, queueBatteryValue } = require('./database');
 const { unitOfBmsKey } = require('./bmsUnits');
 const { logger } = require('./logger');
 const databaseWork = require('./databaseWork');
@@ -336,12 +336,6 @@ function decodeProfileRegisters(profile, registerData) {
 
 // ── Device Poll (mirror rs232.js pollModbusRtuDevice, publish bms_*) ──────
 
-/** Text stays text: a firmware version "15.40" is not the number 15.4. */
-function store(metric, value, timestamp, unit) {
-  if (typeof value === 'string') queueMetricWrite({ metric, value_text: value, value_type: 'string', timestamp, unit });
-  else queueMetricValue(metric, value, timestamp, unit);
-}
-
 async function pollWiredDevice(device, profile) {
   const port = await openSerialPort(device, profile);
   try {
@@ -360,8 +354,8 @@ async function pollWiredDevice(device, profile) {
         const entry = listed.get(key) || {};
         if (entry.record && require('./dongle').unchangedSinceLastWrite(written.get(device.name), entry, metric, value)) continue;
         const unit = unitOfBmsKey(key) || entry.unit || (/^cell_voltage_\d+$/.test(key) ? 'V' : undefined);
-        store(metric, value, now, unit);
-        if (wiredMappings[key]) store(wiredMappings[key], value, now, unit);
+        queueBatteryValue(metric, value, now, unit);
+        if (wiredMappings[key]) queueBatteryValue(wiredMappings[key], value, now, unit);
         writeCount++;
       }
       logger.info(`BMS-wired poll ${device.name} (${profile.protocol}): ${writeCount} metrics`);

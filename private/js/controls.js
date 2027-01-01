@@ -195,6 +195,7 @@ let devices = [];
 function settingRow(dev, s) {
   const row = document.createElement('tr');
   const id = `ct-${dev.name}-${s.name}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const onOff = dev.kind === 'bms' && !s.register_setting;   // its charging and discharging switches
   const isClock = s.type === 'clock', isSwitch = s.type === 'switch', isSelect = s.type === 'select' || isClock, isTime = s.type === 'time';
   row.innerHTML = `<th scope="row"><div class="ct-set-name"></div><div class="ct-help"></div></th>
     <td class="ct-current" aria-live="polite">—</td>
@@ -213,7 +214,7 @@ function settingRow(dev, s) {
   // A value may have a name of its own (charger priority 2 is "Solar and utility (SNU)").
   const named = (o, labels) => typeof o === 'object' ? o : { value: o, label: (labels && labels[o]) || String(o) };
   const options = (s.allowed || []).map(o => named(o, s.labels));
-  if (isSwitch) options.push(...(dev.kind === 'bms' ? [{ value:'on',label:'On' },{ value:'off',label:'Off' }] : [{ value:true,label:'On' },{ value:false,label:'Off' }]));
+  if (isSwitch) options.push(...(onOff ? [{ value:'on',label:'On' },{ value:'off',label:'Off' }] : [{ value:true,label:'On' },{ value:false,label:'Off' }]));
   if (isClock) options.push({ value: 'now', label: 'The time now' });
   if (isSwitch || isSelect) for (const o of options) { const opt = document.createElement('option'); opt.value = String(o.value); opt.textContent = o.label; input.appendChild(opt); }
   if (s.type === 'number') Object.assign(input, { min: s.min, max: s.max, step: s.step });
@@ -273,7 +274,7 @@ function settingRow(dev, s) {
     if ((isSwitch || isSelect || pickList) && value === '') { say('Choose a value.', true); input.focus(); return; }
     if (!isSwitch && !isSelect && !pickList && (value === '' || !input.checkValidity())) { say(isTime ? 'Enter a time from 00:00 to 23:59.' : `Enter a value from ${input.min} to ${input.max}${s.unit ? ' '+s.unit : ''}, in steps of ${input.step}.`, true); input.focus(); return; }
     if (shown === null) { say('Read the current value before changing this setting.', true); return; }
-    const wanted = isSwitch ? (dev.kind === 'bms' ? value : value === 'true') : (isSelect || pickList) ? ((options.find(o => String(o.value) === value) || {}).value) : isTime ? value : Number(value);
+    const wanted = isSwitch ? (onOff ? value : value === 'true') : (isSelect || pickList) ? ((options.find(o => String(o.value) === value) || {}).value) : isTime ? value : Number(value);
     if (wanted === shown) { say('That is already the current value.'); return; }
     const cutsPower = isSwitch && s.name === 'discharging' && (wanted === 'off' || wanted === false);
     const caution = s.caution ? ` ${s.caution}` : '';
@@ -284,7 +285,7 @@ function settingRow(dev, s) {
         text: cutsPower ? `${dev.name}: the pack stops supplying power, so everything it powers goes off now (possibly including this system). You may need to reach the pack to turn it back on.`
           : isClock ? `${dev.name}: its clock is set to the time on the system Epilykos runs on.`
           : isSwitch ? `${dev.name}: ${s.label.toLowerCase()} goes from ${show(shown)} to ${show(wanted)} straight away.${caution}`
-            : `${dev.name}: from ${show(shown)} to ${show(wanted)}. The ${dev.kind === 'bms-wired' ? 'battery' : 'inverter'} starts using it straight away.${caution}`,
+            : `${dev.name}: from ${show(shown)} to ${show(wanted)}. The ${dev.kind.startsWith('bms') ? 'battery' : 'inverter'} starts using it straight away.${caution}`,
         ok: isSwitch ? `Turn ${show(wanted).toLowerCase()}` : 'Change', danger: true,
         check: cutsPower ? 'I understand this cuts the power this battery supplies' : caution ? 'I understand what this can do' : ''
       });

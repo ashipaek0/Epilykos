@@ -19,6 +19,7 @@ Commands
   scan        {timeout, all}  discover devices; BMS types identified via aiobmsble
   read_bms    {address, timeout}             one aiobmsble sample, flattened to numbers,
                               plus "__kind" (the aiobmsble module, e.g. jbd_bms)
+                              and, for a JK pack, "__jk" (model, versions, alarm bits)
   modbus      {address, write_uuid, notify_uuid, frame, timeout}
                               send one Modbus-RTU frame over a GATT write/notify
                               pair and return the complete response frame (hex)
@@ -27,7 +28,10 @@ Commands
                               live values directly, e.g. Phocos Any-Grid)
   bms_switch  {address, bms_type, switch, on, charge_on, discharge_on, timeout}
                               turn a JBD or JK pack's charging or discharging
-                              on/off (the only BMS writes); returns the type
+                              on/off; returns the type
+  jk_settings {address, write, timeout}
+                              a JK pack's settings; with write ({command, length,
+                              value, model, software}) it changes one first
   disconnect  {address}       drop cached connections for one device
   disconnect_all
 """
@@ -234,6 +238,67 @@ def jk_command_frame(cmd, value=b""):
 JK_SWITCH_REGISTER = {"charge": 0x1D, "discharge": 0x1E}
 JK_SETTLE_S = 1.5  # pause after each JK command (the pack answers with its own frames)
 BMS_KINDS = {"jbd_bms": "jbd", "jikong_bms": "jk"}
+
+# JK02 frames: 55 AA EB 90, type, counter, data, sum; 300 bytes. Types: 1 settings, 2 readings, 3 device info.
+JK_HEAD = b"\x55\xaa\xeb\x90"
+JK_ACK = b"\xaa\x55\x90\xeb\xc8\x01"  # then the status: 1 accepted, 0 refused
+JK_FRAME = 300
+JK_ACK_S = 1.5    # an answer to a command normally takes under 0.5 s
+JK_STORE_S = 0.5  # from a change to asking for the settings again
+JK_ASK_S = 4.0    # a whole frame, before asking again
+JK_GAP_S = 0.3    # after a frame, before the next command
+_jk_info = {}     # address -> (connection object the info came from, info, tries, object tried)
+
+
+def jk_frame(buf, kind):
+    """The newest whole frame of a type in the bytes received, or None. The Bluetooth module adds "AT\r\n" between
+    notifications, so a frame that does not add up is tried again without it."""
+    buf = bytes(buf)
+    for data in (buf, buf.replace(b"AT\r\n", b"")):
+        at = data.rfind(JK_HEAD)
+        while at >= 0:
+            frame = data[at:at + JK_FRAME]
+            if len(frame) == JK_FRAME and frame[4] == kind and sum(frame[:-1]) & 0xFF == frame[-1]:
+                return frame
+            at = data.rfind(JK_HEAD, 0, at)
+    return None
+
+
+def jk_ack(buf):
+    """The status in the newest acknowledgement received, or None."""
+    buf = bytes(buf)
+    at = buf.rfind(JK_ACK)
+    while at >= 0:
+        frame = buf[at:at + 20]
+        if len(frame) == 20 and sum(frame[:-1]) & 0xFF == frame[-1]:
+            return frame[6]
+        at = buf.rfind(JK_ACK, 0, at)
+    return None
+
+
+def jk_info(frame):
+    """What a device info frame says about the board. The frame also holds the pack's passwords, in plain text: only
+    what is picked out here may leave this process."""
+    def text(a, b):
+        return frame[a:b].split(b"\0")[0].decode("ascii", "replace").strip()
+
+    return {
+        "model": text(6, 22), "hardware_version": text(22, 30), "software_version": text(30, 38),
+        "power_on_count": int.from_bytes(frame[42:46], "little"),
+        "commands": frame[150:182].hex(),  # bit N: the board takes command N; all zero on boards that don't say
+        "times": frame[266:268].hex(),  # charge and float voltage time: the two settings that are kept in this frame
+    }
+
+
+def jk_alarm_bits(frame, software):
+    """All the alarm bits of a readings frame: 32 from software 11 on, 16 before. (aiobmsble keeps 16.)"""
+    try:
+        major = int(str(software).split(".")[0])
+    except ValueError:
+        return None
+    if len(frame) < JK_FRAME or frame[4] != 2:
+        return None
+    return int.from_bytes(frame[166:170] if major >= 11 else frame[136:138], "little")
 
 
 def _remember(device, adv):
@@ -518,7 +583,38 @@ async def cmd_read_bms(args):
     if not data:
         raise HelperError("BMS returned no numeric values", "empty")
     data["__kind"] = type(bms).__module__.rsplit(".", 1)[-1]
+    if data["__kind"] == "jikong_bms":
+        extra = await _jk_extra(address, bms)
+        if extra:
+            data["__jk"] = extra
     return data
+
+
+async def _jk_extra(address, bms):
+    """The board's identity (asked for once per connection object) and all its alarm bits. Never fails the reading
+    that was already taken. aiobmsble (pinned) keeps its last whole frame in _msg."""
+    frame = bytes(getattr(bms, "_msg", b"") or b"")
+    known = _jk_info.get(address)
+    if known is None or known[0] is not bms:
+        tries = known[2] if known is not None and known[3] is bms else 0
+        info = None
+        if tries < 3:  # a board that never answers must not slow every reading down
+            try:
+                async with asyncio.timeout(6):
+                    await bms.device_info()
+                msg = bytes(getattr(bms, "_msg", b"") or b"")
+                if len(msg) >= JK_FRAME and msg[4] == 3:
+                    info = jk_info(msg)
+            except Exception:
+                log.debug("no device info from %s", address, exc_info=True)
+        known = _jk_info[address] = (bms if info else None, info, tries + 1, bms)
+    if not known[1]:
+        return None
+    out = dict(known[1])
+    bits = jk_alarm_bits(frame, out["software_version"])
+    if bits is not None:
+        out["alarm_bits"] = bits
+    return out
 
 
 class GattLink:
@@ -960,6 +1056,75 @@ async def cmd_bms_switch(args):
     return {"kind": kind}
 
 
+async def _jk_send(link, command, value=b""):
+    link.buf.clear()
+    link.event.clear()
+    await link.client.write_gatt_char(full_uuid("ffe1"), jk_command_frame(command, value), response=None)
+
+
+async def _jk_wait(link, pick, seconds):
+    """What pick finds in the bytes received, or None when it has not come in time."""
+    try:
+        async with asyncio.timeout(seconds):
+            while (got := pick(link.buf)) is None:
+                await link.event.wait()
+                link.event.clear()
+            return got
+    except TimeoutError:
+        return None
+
+
+async def _jk_ask(link, command, kind):
+    """Ask for a frame. The board drops a request that comes while it is still sending, so it is asked again."""
+    for _ in range(3):
+        await _jk_send(link, command)
+        frame = await _jk_wait(link, lambda buf: jk_frame(buf, kind), JK_ASK_S)
+        if frame is not None:
+            await asyncio.sleep(JK_GAP_S)
+            return frame
+    raise HelperError("The BMS did not answer. Close the JK app if it is connected, and try again.", "timeout")
+
+
+async def cmd_jk_settings(args):
+    """A JK pack's settings, as the bytes of its settings frame and the named parts of its device info. With write,
+    one setting is changed first, over the same connection, and only on the board the caller looked at. An error with
+    the code "not_sent" means nothing was written; any other leaves that open once a change was asked for."""
+    address = norm_address(args.get("address"))
+    timeout = min(max(float(args.get("timeout", 30)), 5.0), 60.0)
+    write = args.get("write")
+    if write is not None:
+        command, length, value = (write.get(k) for k in ("command", "length", "value")) if isinstance(write, dict) else (None,) * 3
+        whole = all(isinstance(v, int) and not isinstance(v, bool) for v in (command, length, value))
+        # 0x01-0x3B are the settings; above are calibration, presets, emergency, resets and passwords. 0xB3, 0xB4: times.
+        if not whole or not (1 <= command <= 0x3B or command in (0xB3, 0xB4)) or length not in (1, 4) or not 0 <= value < 1 << (8 * length):
+            raise HelperError("not a setting that can be changed", "not_sent")
+    sent = False
+    try:
+        async with asyncio.timeout(timeout):
+            await _drop_bms(address)  # one link per pack; the next poll reconnects
+            link = await _gatt_link(address, full_uuid("ffe1"), timeout)
+            info = jk_info(await _jk_ask(link, 0x97, 3))
+            if write is not None:
+                if info["model"] != write.get("model") or info["software_version"] != write.get("software"):
+                    raise HelperError("The board is not the one that was read before. Read it again.", "not_sent")
+                sent = True
+                await _jk_send(link, command, value.to_bytes(length, "little"))
+                if await _jk_wait(link, jk_ack, JK_ACK_S) == 0:
+                    raise HelperError("The BMS refused the change", "refused")
+                await asyncio.sleep(JK_STORE_S)
+                if command in (0xB3, 0xB4):
+                    info = jk_info(await _jk_ask(link, 0x97, 3))
+            settings = await _jk_ask(link, 0x96, 1)
+    except Exception as exc:
+        await _drop_gatt(address)
+        err = exc if isinstance(exc, HelperError) else _map_error(exc)
+        if write is not None and not sent and err.code != "not_sent":
+            err = HelperError(str(err), "not_sent")
+        raise err from exc
+    await _drop_gatt(address)
+    return {**info, "settings": settings[6:299].hex()}
+
+
 async def cmd_disconnect(args):
     address = norm_address(args.get("address"))
     await _drop_bms(address)
@@ -1005,6 +1170,7 @@ COMMANDS = {
     "gatt_read": cmd_gatt_read,
     "phocos_gatt_change": cmd_phocos_gatt_change,
     "bms_switch": cmd_bms_switch,
+    "jk_settings": cmd_jk_settings,
     "disconnect": cmd_disconnect,
     "disconnect_all": cmd_disconnect_all,
     "set_log_level": cmd_set_log_level,
@@ -1125,6 +1291,7 @@ def _self_test():
     f = jk_command_frame(0x1D, (1).to_bytes(4, "little"))
     assert len(f) == 20 and f[4] == 0x1D and f[5] == 4 and f[6:10] == b"\x01\x00\x00\x00" and f[-1] == sum(f[:-1]) & 0xFF
     _self_test_bms_switch()
+    _self_test_jk_settings()
     _self_test_gatt_link()
     assert full_uuid("2A03") == "00002a03-0000-1000-8000-00805f9b34fb"
     assert full_uuid("0x1810") == "00001810-0000-1000-8000-00805f9b34fb"
@@ -1199,6 +1366,124 @@ def _self_test_bms_switch():
         _, writes, _, err = run("jk", bad, [])
         assert err is not None and err.code == "bad_request" and writes == [], bad
 
+
+
+def _self_test_jk_settings():
+    """cmd_jk_settings and the extra JK readings against a fake board that answers the way the real ones do."""
+    g = globals()
+    names = ("_gatt_link", "_drop_gatt", "_drop_bms", "JK_ACK_S", "JK_STORE_S", "JK_ASK_S", "JK_GAP_S")
+    saved = {k: g[k] for k in names}
+    ffe1 = full_uuid("ffe1")
+
+    def frame(kind, fields):
+        raw = bytearray(JK_FRAME)
+        raw[:5] = JK_HEAD + bytes([kind])
+        for at, data in fields.items():
+            raw[at:at + len(data)] = data
+        raw[-1] = sum(raw[:-1]) & 0xFF
+        return bytes(raw)
+
+    info = {6: b"JK_PB2A16S20P", 22: b"19A", 30: b"19.05", 42: b"\x0c", 62: b"secret-pass", 118: b"123456", 150: b"\xfe\xff"}
+
+    class Board:
+        """Sends each frame in pieces with AT lines between them, and ignores the first `deaf` requests."""
+        def __init__(self, link, deaf=0, ack=1, silent=False, fields=None):
+            self.link, self.deaf, self.ack, self.silent, self.writes = link, deaf, ack, silent, []
+            self.info, self.settings = {**info, **(fields or {})}, {18: (3600).to_bytes(4, "little")}
+
+        def send(self, data):
+            for i in range(0, len(data), 128):
+                self.link.on_notify(None, data[i:i + 128])
+                self.link.on_notify(None, b"AT\r\n")
+
+        async def write_gatt_char(self, uuid, data, response=None):
+            assert uuid == ffe1
+            cmd = data[4]
+            self.writes.append(cmd)
+            if self.silent:
+                return
+            if self.deaf:
+                self.deaf -= 1
+                return
+            if cmd == 0x97:
+                self.send(frame(3, self.info))
+            elif cmd == 0x96:
+                self.send(frame(2, {}) + frame(1, self.settings) + frame(2, {}))
+            else:
+                if self.ack == 1 and cmd in (0xB3, 0xB4):
+                    self.info[266 + cmd - 0xB3] = data[6:7]
+                elif self.ack == 1:
+                    self.settings[6 + (cmd - 1) * 4] = bytes(data[6:10])
+                ack = JK_ACK + bytes([self.ack]) + bytes(12)
+                self.link.on_notify(None, ack + bytes([sum(ack) & 0xFF]))
+
+    def run(args, **board):
+        link = GattLink(None, "notify")
+        link.client = Board(link, **board)
+
+        async def fake_link(_a, _n, _t):
+            return link
+
+        async def fake_drop(_address, reset=False):
+            pass
+
+        g.update(_gatt_link=fake_link, _drop_gatt=fake_drop, _drop_bms=fake_drop, JK_ACK_S=0.05, JK_STORE_S=0, JK_ASK_S=0.05, JK_GAP_S=0)
+        try:
+            return asyncio.run(cmd_jk_settings({"address": "aa:bb:cc:00:00:01", **args})), link.client, None
+        except HelperError as exc:
+            return None, link.client, exc
+        finally:
+            g.update(saved)
+
+    res, board, err = run({}, deaf=1)
+    assert err is None and board.writes == [0x97, 0x97, 0x96], err  # asked again when it did not answer
+    assert res["model"] == "JK_PB2A16S20P" and res["software_version"] == "19.05" and res["power_on_count"] == 12
+    assert bytes.fromhex(res["settings"])[12:16] == (3600).to_bytes(4, "little")
+    assert "secret" not in json.dumps(res) and b"secret".hex() not in json.dumps(res) and b"123456".hex() not in json.dumps(res)
+    change = {"command": 4, "length": 4, "value": 3650, "model": "JK_PB2A16S20P", "software": "19.05"}
+    res, board, err = run({"write": change})
+    assert err is None and board.writes == [0x97, 4, 0x96] and bytes.fromhex(res["settings"])[12:16] == (3650).to_bytes(4, "little")
+    res, board, err = run({"write": {**change, "command": 0xB4, "length": 1, "value": 25}})
+    assert err is None and board.writes == [0x97, 0xB4, 0x97, 0x96] and res["times"] == "0019", (err, res)
+    _, board, err = run({"write": change}, ack=0)
+    assert err.code == "refused" and board.writes == [0x97, 4]
+    _, board, err = run({"write": change}, fields={30: b"10.07"})  # another board at this address
+    assert err.code == "not_sent" and board.writes == [0x97]
+    _, board, err = run({"write": change}, silent=True)
+    assert err.code == "not_sent" and 4 not in board.writes
+    for bad in ({"command": 0x6B}, {"command": 0x64}, {"command": 0xA3}, {"length": 2}, {"value": -1}, {"value": 1 << 32}, {"value": True}, {"length": 1}):
+        _, board, err = run({"write": {**change, **bad}})
+        assert err.code == "not_sent" and board.writes == [], bad
+    broken = bytearray(frame(1, {}))
+    broken[50] ^= 1
+    assert jk_frame(broken, 1) is None and jk_frame(broken + frame(1, {}), 1) is not None and jk_frame(frame(1, {})[:200], 1) is None
+
+    # Alarm bits: all 32 on new boards; on old ones 16, two bytes further on.
+    live = frame(2, {166: b"\x10\x00\x01\x00", 136: b"\x08\x00"})
+    assert jk_alarm_bits(live, "19.05") == 0x10010 and jk_alarm_bits(live, "10.07") == 8 and jk_alarm_bits(live, "") is None
+
+    class Bms:
+        def __init__(self, ok=True):
+            self.ok, self.asked, self._msg = ok, 0, live
+
+        async def device_info(self):
+            self.asked += 1
+            if not self.ok:
+                raise TimeoutError
+            self._msg = frame(3, info)
+
+    async def twice(bms, n=2):
+        got = []
+        for _ in range(n):
+            bms._msg = live
+            got.append(await _jk_extra("AA:00:00:00:00:07", bms))
+        return got
+
+    good, bad = Bms(), Bms(ok=False)
+    first, second = asyncio.run(twice(good))
+    assert first == second and first["alarm_bits"] == 0x10010 and first["model"] == "JK_PB2A16S20P" and good.asked == 1
+    assert asyncio.run(twice(bad, 5)) == [None] * 5 and bad.asked == 3
+    _jk_info.clear()
 
 
 def _self_test_gatt_link():

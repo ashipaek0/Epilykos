@@ -25,7 +25,9 @@
  *              Controls page only, after ticking that this is understood; cards, automations and the API are refused.
  *
  * The device is reached through `client`: { read(address, words) → number, write(address, word or words) }. Only the
- * clients of devices that have 32-bit settings need to take `words`.
+ * clients of devices that have 32-bit settings need to take `words`. A client that knows its device better than one register
+ * can tell has refusal(w) → why not, or null, which is used instead of the profile's identity. An error from write with
+ * the code 'not_sent' or 'refused' says the device did not change.
  */
 
 const addressOf = w => Number(w.register);
@@ -44,7 +46,8 @@ const shiftOf = w => (w.mask ? 31 - Math.clz32(w.mask & -w.mask) : 0);
 const bitsOf = (word, mask) => (word & mask) >>> 0;
 
 const readRegister = (client, w) => (w.words === 2 ? client.read(addressOf(w), 2) : client.read(addressOf(w)));
-const writeRegister = (client, w, v) => client.write(addressOf(w), w.words === 2 ? [v >>> 16, v & WORD] : v);
+// The setting and the whole number go along for a device that has a command for each setting (modules/jkBluetooth.js).
+const writeRegister = (client, w, v) => client.write(addressOf(w), w.words === 2 ? [v >>> 16, v & WORD] : v, w, v);
 
 /** True when a profile's settings are handled here. */
 function handles(profile) {
@@ -73,7 +76,7 @@ function decode(w, word) {
   if (kind === 'bitfield') return bitsOf(word, w.mask) === w.mask;
   if (kind === 'enum') return bitsOf(word, maskOf(w));
   if (kind === 'time_hhmm') return `${String(Math.floor(word / 100)).padStart(2, '0')}:${String(word % 100).padStart(2, '0')}`;
-  const size = fullOf(w) + 1;
+  const size = (maskOf(w) >>> shiftOf(w)) + 1;
   const raw = bitsOf(word, maskOf(w)) >>> shiftOf(w);
   const n = w.signed && raw >= size / 2 ? raw - size : raw;
   return Math.round(n * (w.scale || 1) * 1e6) / 1e6;
@@ -115,7 +118,8 @@ function inRange(w, word) {
 }
 
 /** Why this device must not be written to, or null when it is the kind the profile is for. */
-async function identityRefusal(client, profile) {
+async function identityRefusal(client, profile, w) {
+  if (client.refusal) return client.refusal(w);
   const { register, allowed, name } = profile.identity;
   const word = await client.read(Number(register));
   return has(allowed, String(word)) ? null
@@ -171,7 +175,7 @@ async function setClock(client, profile, w, value, mayWrite) {
 
 /** A setting's current value, and whether it can be changed on this device (and why not). */
 async function read(client, profile, w) {
-  const refusal = await identityRefusal(client, profile);
+  const refusal = await identityRefusal(client, profile, w);
   if (kindOf(w) === 'clock') {   // a clock that has lost the time is just what needs setting
     return { value: await readClock(client, w), raw: null, inRange: true, writable: !refusal, blockedReason: refusal };
   }
@@ -220,6 +224,7 @@ async function change(client, profile, w, { value, expected }, mayWrite = () => 
   // From here an error doesn't say whether the device took the change.
   try { await writeRegister(client, w, word); }
   catch (e) {
+    if (e.code === 'not_sent' || e.code === 'refused') return { success: false, before, error: `Nothing was changed: ${e.message}` };
     // The device's own refusal (a Modbus exception) is the one certain answer.
     if (/modbus exception/i.test(e.message)) return { success: false, before, error: `The device refused the change (${e.message})` };
     return { success: false, before, written: true, status: 'sent_unverified', error: `The change may have been sent: ${e.message}. Read it again before trying again.` };

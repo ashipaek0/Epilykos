@@ -9,7 +9,7 @@
  * Bluetooth runs inside this container (modules/ble.js). Setting BMS_BRIDGE_URL uses the old separate bms-bridge
  * container instead; that is deprecated and only kept so older installs keep working.
  */
-const { getConfig, queueMetricValue } = require('./database');
+const { getConfig, queueMetricValue, queueBatteryValue } = require('./database');
 const { logger } = require('./logger');
 const { createBackoff } = require('./pollBackoff');
 const { computeBankAggregates } = require('./bmsAggregator');
@@ -107,6 +107,10 @@ async function readDevice(address, bmsType = '') {
 }
 
 /** Queue one device's sample under bms_<name>_<key> plus any mapped names. */
+const RARELY = { record: 'on_change' };   // what the board is: stored when it changes, and now and then
+const RARE_KEYS = new Set(['model', 'hardware_version', 'software_version', 'power_on_count']);
+const written = new Map();   // battery name -> what was last stored of those
+
 function storeSample(device, data, now) {
   const mappings = device.mappings || {};
   const hasMappings = Object.keys(mappings).length > 0;
@@ -115,11 +119,15 @@ function storeSample(device, data, now) {
     if (typeof val === 'object' && !Array.isArray(val)) continue;
     // Always saved as bms_<name>_<key>: the banks are computed from these.
     const safeName = `bms_${device.name}_${key}`.replace(/[^a-zA-Z0-9_]/g, '_');
+    if (RARE_KEYS.has(key)) {
+      if (!written.has(device.name)) written.set(device.name, {});
+      if (require('./dongle').unchangedSinceLastWrite(written.get(device.name), RARELY, safeName, val)) continue;
+    }
     const unit = unitOfBmsKey(key);
-    queueMetricValue(safeName, val, now, unit);
+    queueBatteryValue(safeName, val, now, unit);
     // And under the user's own name for it, when there is one.
     if (hasMappings && mappings[key]) {
-      queueMetricValue(mappings[key], val, now, unit);
+      queueBatteryValue(mappings[key], val, now, unit);
     }
   }
 }
